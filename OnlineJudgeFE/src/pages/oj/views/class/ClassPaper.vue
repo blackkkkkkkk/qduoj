@@ -43,12 +43,16 @@
                         @click="removeQuestion(q)">删除</Button>
               </span>
             </div>
-            <div class="q-content">{{ q.content }}</div>
+            <div class="q-content" v-html="md(q.content)"></div>
             <ul v-if="q.options && q.options.length" class="q-options">
-              <li v-for="opt in q.options" :key="opt.key">{{ opt.key }}. {{ opt.text }}</li>
+              <li v-for="opt in q.options" :key="opt.key">
+                <span v-html="md(opt.key + '. ' + opt.text)"></span>
+              </li>
             </ul>
             <div class="q-answer">答案：{{ answerTextByValue(q.answer) }}</div>
-            <div class="q-analysis" v-if="q.analysis">解析：{{ q.analysis }}</div>
+            <div class="q-analysis" v-if="q.analysis">
+              解析：<span v-html="md(q.analysis)"></span>
+            </div>
           </div>
           <p v-if="questions.length === 0" class="empty">
             还没有题目，点击右上角「添加题目」开始组卷。
@@ -67,16 +71,16 @@
                 <Tag :color="typeInfo(q.question_type).color">{{ typeInfo(q.question_type).text }}</Tag>
                 <span class="q-score">{{ q.score }} 分</span>
               </div>
-              <div class="q-content">{{ q.content }}</div>
+              <div class="q-content" v-html="md(q.content)"></div>
               <div class="q-body">
                 <RadioGroup v-if="q.question_type === 'single'" v-model="answers[q.id]">
                   <Radio v-for="opt in q.options" :key="opt.key" :label="opt.key">
-                    {{ opt.key }}. {{ opt.text }}
+                    <span v-html="md(opt.key + '. ' + opt.text)"></span>
                   </Radio>
                 </RadioGroup>
                 <CheckboxGroup v-else-if="q.question_type === 'multiple'" v-model="answers[q.id]">
                   <Checkbox v-for="opt in q.options" :key="opt.key" :label="opt.key">
-                    {{ opt.key }}. {{ opt.text }}
+                    <span v-html="md(opt.key + '. ' + opt.text)"></span>
                   </Checkbox>
                 </CheckboxGroup>
                 <RadioGroup v-else-if="q.question_type === 'judge'" v-model="answers[q.id]">
@@ -113,14 +117,16 @@
                 </Tag>
                 <span class="q-score">{{ resultItem(q.id).score }} / {{ q.score }} 分</span>
               </div>
-              <div class="q-content">{{ q.content }}</div>
+              <div class="q-content" v-html="md(q.content)"></div>
               <ul v-if="q.options && q.options.length" class="q-options">
-                <li v-for="opt in q.options" :key="opt.key">{{ opt.key }}. {{ opt.text }}</li>
+                <li v-for="opt in q.options" :key="opt.key">
+                  <span v-html="md(opt.key + '. ' + opt.text)"></span>
+                </li>
               </ul>
               <div class="q-answer">你的答案：{{ givenText(q) }}</div>
               <div class="q-answer">正确答案：{{ answerTextByValue(resultItem(q.id).correct_answer) }}</div>
               <div class="q-analysis" v-if="resultItem(q.id).analysis">
-                解析：{{ resultItem(q.id).analysis }}
+                解析：<span v-html="md(resultItem(q.id).analysis)"></span>
               </div>
             </div>
             <div class="submit-bar">
@@ -188,6 +194,7 @@
           按下面的格式粘贴多道题即可一次导入；选择题选项每行一个（A. B. C. …），
           填空题题干用 <b>__</b> 表示空，多个空之间用「;」分隔，同一个空的多个可接受答案用「|」分隔。
           也支持直接粘贴 JSON 数组。
+          <b>题干、选项、解析支持 Markdown 语法</b>（**粗体**、`代码`、列表、代码块、链接等），显示时自动渲染。
         </Alert>
         <pre class="import-sample" v-text="importSample"></pre>
         <Input v-model="importText" type="textarea" :rows="12"
@@ -222,6 +229,7 @@
 
 <script>
   import api from '@oj/api'
+  import {renderMarkdown} from '@/utils/markdown'
 
   const STATUS = {
     not_start: {text: '未开始', color: 'default'},
@@ -304,6 +312,9 @@
       }
     },
     methods: {
+      md (text) {
+        return renderMarkdown(text)
+      },
       load () {
         this.exerciseId = this.$route.query.exercise_id || undefined
         api.getClassPaper(this.$route.params.paperId, this.exerciseId).then(res => {
@@ -798,7 +809,36 @@
       .q-content {
         font-size: 15px;
         margin-bottom: 10px;
-        white-space: pre-wrap;
+        /deep/ .md-code {
+          display: block;
+          background: #f8f8f9;
+          border: 1px solid #e8eaec;
+          padding: 10px;
+          margin: 8px 0;
+          white-space: pre-wrap;
+          font-family: Consolas, Monaco, monospace;
+          font-size: 13px;
+        }
+        /deep/ code {
+          background: #f4f4f5;
+          padding: 1px 4px;
+          border-radius: 3px;
+        }
+        /deep/ h1, /deep/ h2, /deep/ h3, /deep/ h4 {
+          margin: 10px 0 4px;
+        }
+        /deep/ ul, /deep/ ol {
+          padding-left: 22px;
+          margin: 4px 0;
+        }
+      }
+      .q-options,
+      .q-analysis,
+      .q-body {
+        /deep/ p {
+          display: inline;
+          margin: 0;
+        }
       }
       .q-options {
         margin-bottom: 10px;
@@ -821,7 +861,6 @@
       .q-analysis {
         color: #80848f;
         margin-top: 6px;
-        white-space: pre-wrap;
       }
     }
     .section-title {

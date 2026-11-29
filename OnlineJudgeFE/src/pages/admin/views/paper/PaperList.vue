@@ -60,6 +60,9 @@
         <el-form-item label="内容">
           <el-input v-model="importForm.content" type="textarea" :rows="12"
                     placeholder="粘贴题目文本，或 JSON 数组。文本格式示例：[单选] 题干&#10;A. 选项&#10;答案：A&#10;分值：5"/>
+          <div class="hint" style="margin-top: 4px">
+            题干、选项、解析支持 Markdown 语法（**粗体**、`代码`、列表、代码块、链接等），显示时自动渲染
+          </div>
           <el-button size="small" style="margin-top: 6px" @click="fillSample">填充示例</el-button>
         </el-form-item>
       </el-form>
@@ -93,13 +96,16 @@
       </p>
       <div v-for="(q, index) in currentPaper.questions" :key="q.id" class="q-item">
         <p class="q-title">
-          <b>{{ index + 1 }}. [{{ typeText(q.question_type) }}]</b> {{ q.content }}
+          <b>{{ index + 1 }}. [{{ typeText(q.question_type) }}]</b>
         </p>
+        <div class="q-content" v-html="md(q.content)"></div>
         <p v-if="q.options && q.options.length" class="q-options">
-          <span v-for="opt in q.options" :key="opt.key">{{ opt.key }}. {{ opt.text }}　　</span>
+          <span v-for="opt in q.options" :key="opt.key" v-html="md(opt.key + '. ' + opt.text)"></span>
         </p>
         <p class="q-answer">答案：{{ answerText(q.answer) }}</p>
-        <p v-if="q.analysis" class="q-analysis">解析：{{ q.analysis }}</p>
+        <p v-if="q.analysis" class="q-analysis">
+          解析：<span v-html="md(q.analysis)"></span>
+        </p>
       </div>
     </el-dialog>
   </div>
@@ -107,6 +113,7 @@
 
 <script>
   import api from '../../api'
+  import {renderMarkdown} from '@/utils/markdown'
 
   export default {
     name: 'paper-list',
@@ -134,6 +141,9 @@
       this.loadPapers()
     },
     methods: {
+      md (text) {
+        return renderMarkdown(text)
+      },
       loadCategories () {
         api.getPaperCategories().then(res => {
           this.categories = res.data.data
@@ -291,6 +301,10 @@
     .q-options {
       color: #333;
       margin-bottom: 6px;
+      :deep(p) {
+        display: inline;
+        margin: 0;
+      }
     }
     .q-answer {
       color: #19be6b;
@@ -298,6 +312,32 @@
     .q-analysis {
       color: #999;
       margin-top: 4px;
+      :deep(p) {
+        display: inline;
+        margin: 0;
+      }
+    }
+    .q-content {
+      font-size: 14px;
+      margin-bottom: 6px;
+      :deep(.md-code) {
+        background: #f8f8f9;
+        border: 1px solid #e8eaec;
+        padding: 10px;
+        margin: 8px 0;
+        white-space: pre-wrap;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 13px;
+      }
+      :deep(code) {
+        background: #f4f4f5;
+        padding: 1px 4px;
+        border-radius: 3px;
+      }
+      :deep(ul), :deep(ol) {
+        padding-left: 22px;
+        margin: 4px 0;
+      }
     }
   }
 </style>
