@@ -38,8 +38,8 @@ class UserChangeEmailSerializer(serializers.Serializer):
 class GenerateUserSerializer(serializers.Serializer):
     prefix = serializers.CharField(max_length=16, allow_blank=True)
     suffix = serializers.CharField(max_length=16, allow_blank=True)
-    number_from = serializers.IntegerField()
-    number_to = serializers.IntegerField()
+    number_from = serializers.IntegerField(required=False, allow_null=True, default=None)
+    number_to = serializers.IntegerField(required=False, allow_null=True, default=None)
     password_length = serializers.IntegerField(max_value=16, default=8)
 
 

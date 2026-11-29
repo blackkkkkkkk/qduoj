@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>计数排序动画 - 逐步演示 | 信息学oj</title>
+    <link rel="stylesheet" href="/anim/static/style.css">
+    <link rel="icon" href="/anim/assets/oj-favicon.ico" type="image/x-icon">
+    <meta name="description" content="计数排序：统计每个值出现次数，按值域顺序输出。可交互动画逐步演示每一步，附时间/空间复杂度与 C++ 参考代码。">
+    <meta name="keywords" content="计数排序动画, 计数排序, 排序算法动画, 算法可视化, C++ 参考代码, 信息学奥赛, CSP-J, CSP-S">
+    <meta property="og:title" content="计数排序动画 - 逐步演示 | 信息学oj">
+    <meta property="og:description" content="计数排序：统计每个值出现次数，按值域顺序输出。可交互动画逐步演示每一步，附时间/空间复杂度与 C++ 参考代码。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://algocode.com.cn/animations/counting-sort">
+    <meta property="og:image" content="https://algocode.com.cn/assets/og-cover.png">
+    <link rel="canonical" href="https://algocode.com.cn/animations/counting-sort">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "LearningResource",
+        "name": "计数排序动画 - 逐步演示",
+        "description": "计数排序：统计每个值出现次数，按值域顺序输出。可交互动画逐步演示每一步，附时间/空间复杂度与 C++ 参考代码。",
+        "url": "https://algocode.com.cn/animations/counting-sort",
+        "inLanguage": "zh-CN",
+        "learningResourceType": "Animation",
+        "educationalLevel": "信息学奥赛（CSP-J/S、NOIP）",
+        "teaches": "计数排序"
+    }
+    </script>
+    <style>
+        .anim-hero { padding: 2.6rem 0 1.6rem; background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.2), transparent 42%), linear-gradient(135deg, #2d8cf0 0%, #1c6ac4 100%); }
+        .anim-hero .container { max-width: 1100px; }
+        .anim-crumb { font-size: 0.88rem; color: rgba(255,255,255,0.9); margin-bottom: 0.9rem; }
+        .anim-crumb a { color: rgba(255,255,255,0.9); text-decoration: none; }
+        .anim-crumb a:hover { text-decoration: underline; }
+        .anim-hero h1 { font-size: 1.9rem; color: #fff; margin: 0 0 0.4rem; }
+        .anim-hero .anim-sub { color: rgba(255,255,255,0.95); margin: 0 0 0.8rem; }
+        .anim-hero-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .anim-hero-badges span { background: rgba(255,255,255,0.18); color: #fff; font-size: 0.78rem; padding: 0.22rem 0.7rem; border-radius: 999px; }
+        .anim-stage { background: #f8f9fa; padding: 1.8rem 0 3rem; }
+        .anim-stage-grid { display: grid; grid-template-columns: 220px 1fr; gap: 1.2rem; align-items: start; }
+        .anim-main-col { display: flex; flex-direction: column; gap: 1.8rem; min-width: 0; }
+        .anim-nav-tree { background: #fff; border: 1px solid #e4e8ec; border-radius: 12px; padding: 0.7rem; }
+        .anim-nav-cat { display: flex; justify-content: space-between; align-items: center; margin: 0.7rem 0.3rem 0.3rem; font-size: 0.78rem; font-weight: 600; color: #999; }
+        .anim-nav-cat:first-child { margin-top: 0.1rem; }
+        .anim-nav-cat-count { font-weight: 400; }
+        .anim-nav-item { display: block; padding: 0.42rem 0.6rem; border-radius: 8px; font-size: 0.9rem; color: #333; text-decoration: none; }
+        .anim-nav-item:hover { background: #f1f3f5; }
+        .anim-nav-active { background: #2d8cf0; color: #fff; }
+        .anim-nav-active:hover { background: #2d8cf0; }
+        .anim-nav-disabled { color: #bbb; cursor: default; }
+        .anim-nav-disabled:hover { background: transparent; }
+        .anim-nav-disabled i { float: right; font-style: normal; font-size: 0.72rem; border: 1px solid #ddd; border-radius: 4px; padding: 0 0.3rem; }
+        @media (max-width: 768px) {
+            .anim-stage-grid { grid-template-columns: 1fr; }
+            .anim-nav-tree { position: static; max-height: none; }
+        }
+        .anim-stage .container { max-width: 1100px; }
+        .anim-frame { position: relative; border: 1px solid #e4e8ec; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 12px 32px rgba(45,140,240,0.16); }
+        .anim-frame iframe { display: block; width: 960px; height: 720px; border: 0; transform-origin: 0 0; }
+        .anim-frame-skeleton { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem; background: #fff; color: #888; font-size: 0.95rem; transition: opacity 0.35s ease; }
+        .anim-frame.ready .anim-frame-skeleton { opacity: 0; pointer-events: none; }
+        .anim-spinner { width: 34px; height: 34px; border: 3px solid #f1d5c8; border-top-color: #2d8cf0; border-radius: 50%; animation: anim-spin 0.9s linear infinite; }
+        @keyframes anim-spin { to { transform: rotate(360deg); } }
+        .anim-doc-wrap { padding: 2.2rem 0 3rem; }
+        .anim-doc-wrap .container { max-width: 1100px; }
+        /* 正文复用 .statement 排版；仅补 CodeMirror 展示块的边框 */
+        .anim-cpp { border: 1px solid #e9ecef; border-radius: 6px; margin: 0.75rem 0; overflow: hidden; }
+        .anim-cpp .cm-editor { outline: none; background: #f6f8fa; }
+        .anim-cpp .cm-scroller { font-family: 'JetBrains Mono', 'Consolas', monospace; line-height: 1.6; }
+        @media (max-width: 768px) {
+            .anim-hero h1 { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container navbar-container">
+            <a href="/" class="navbar-brand">
+                <img src="/anim/assets/oj-logo.svg" alt="信息学oj Logo" class="navbar-logo">
+                <span style="font-weight:700;font-size:18px;color:#2d8cf0;margin-left:8px;letter-spacing:.5px">信息学oj</span>
+            </a>
+            <button class="nav-toggle" onclick="toggleNav()">☰</button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="/">首页</a></li>
+                <li><a href="/problem">问题</a></li>
+                <li><a href="/class">班级</a></li>
+                <li><a href="/status">状态</a></li>
+                <li><a href="/anim/animations/" class="active">算法动画</a></li>
+                <li><a href="/">返回 OJ</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="anim-hero">
+        <div class="container">
+            <p class="anim-crumb"><a href="/">首页</a> / <a href="/animations">算法动画</a> / 计数排序</p>
+            <h1>计数排序动画</h1>
+            <p class="anim-sub">统计每个值出现次数，按值域顺序输出</p>
+            <div class="anim-hero-badges">
+                <span>时间复杂度 O(n + k)</span>
+                <span>空间复杂度 O(k)</span>
+                <span>稳定</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="anim-stage">
+        <div class="container">
+            <div class="anim-stage-grid">
+            <nav class="anim-nav-tree" aria-label="算法动画分类"><div class="anim-nav-cat"><span class="anim-nav-cat-name">排序</span><span class="anim-nav-cat-count">8</span></div><a class="anim-nav-item" href="/anim/animations/bubble-sort">冒泡排序</a><a class="anim-nav-item" href="/anim/animations/quick-sort">快速排序</a><a class="anim-nav-item" href="/anim/animations/merge-sort">归并排序</a><a class="anim-nav-item" href="/anim/animations/insertion-sort">插入排序</a><a class="anim-nav-item" href="/anim/animations/selection-sort">选择排序</a><a class="anim-nav-item" href="/anim/animations/heap-sort">堆排序</a><a class="anim-nav-item anim-nav-active" href="/anim/animations/counting-sort">计数排序</a><a class="anim-nav-item" href="/anim/animations/radix-sort">基数排序</a><div class="anim-nav-cat"><span class="anim-nav-cat-name">查找</span><span class="anim-nav-cat-count">2</span></div><a class="anim-nav-item" href="/anim/animations/binary-search">二分查找</a><a class="anim-nav-item" href="/anim/animations/linear-search">顺序查找</a><div class="anim-nav-cat"><span class="anim-nav-cat-name">树</span><span class="anim-nav-cat-count">4</span></div><a class="anim-nav-item" href="/anim/animations/binary-tree-preorder">二叉树先序遍历</a><a class="anim-nav-item" href="/anim/animations/binary-tree-inorder">二叉树中序遍历</a><a class="anim-nav-item" href="/anim/animations/binary-tree-postorder">二叉树后序遍历</a><a class="anim-nav-item" href="/anim/animations/binary-tree-level-order">二叉树层次遍历</a><span class="anim-nav-item anim-nav-disabled" title="即将上线">二叉搜索树插入<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">AVL 旋转<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">哈夫曼树<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">图</span><span class="anim-nav-cat-count">4</span></div><a class="anim-nav-item" href="/anim/animations/breadth-first-search">广度优先搜索</a><a class="anim-nav-item" href="/anim/animations/dfs">深度优先搜索</a><a class="anim-nav-item" href="/anim/animations/maze-dfs">迷宫深度优先搜索</a><a class="anim-nav-item" href="/anim/animations/dijkstra">Dijkstra 最短路</a><span class="anim-nav-item anim-nav-disabled" title="即将上线">拓扑排序<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">Kruskal 最小生成树<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">动态规划</span><span class="anim-nav-cat-count">0</span></div><span class="anim-nav-item anim-nav-disabled" title="即将上线">0-1 背包<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">最长公共子序列<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">最长递增子序列<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">零钱兑换<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">数据结构</span><span class="anim-nav-cat-count">3</span></div><a class="anim-nav-item" href="/anim/animations/stack">栈</a><a class="anim-nav-item" href="/anim/animations/queue">队列</a><a class="anim-nav-item" href="/anim/animations/segment-tree">线段树</a><span class="anim-nav-item anim-nav-disabled" title="即将上线">哈希表<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">二叉堆<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">并查集<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">字符串</span><span class="anim-nav-cat-count">0</span></div><span class="anim-nav-item anim-nav-disabled" title="即将上线">KMP 匹配<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">Manacher 最长回文<i>规划中</i></span></nav>
+            <div class="anim-main-col">
+                <div class="anim-frame" id="animFrame">
+                    <iframe src="/anim/animation-apps/counting-sort/" title="计数排序动画演示" allowfullscreen></iframe>
+                    <div class="anim-frame-skeleton">
+                        <div class="anim-spinner"></div>
+                        <div>动画加载中…</div>
+                    </div>
+                </div>
+                <div class="statement anim-doc">
+                    <h1>计数排序（Counting Sort）</h1>
+<h2>算法原理</h2>
+<p>计数排序（Counting Sort）压根<strong>不比较元素</strong>——它直接问"每个值出现了几次"。设值域为 <code>0..k</code>：开 k 个计数桶，扫一遍输入，值 <code>v</code> 出现一次就往桶 <code>v</code> 里投一颗珠子；然后按桶序 <code>0 → k-1</code> 输出——桶 <code>c[0]=2</code>，就向输出<strong>连续写两个 0</strong>；桶里是几就写几遍。写完的序列天然有序，因为<strong>输出的次序就是值的大小次序</strong>——位置不是比出来的，是数出来的。</p>
+<p>本动画在 10 个元素、值域 0..9 上演示完整两幕：<strong>计数</strong>（逐卡投珠，桶内数字涨到 <code>[2,0,3,0,2,1,0,1,0,1]</code>）与<strong>倾倒</strong>（按桶序把卡片逐张直飞输出行的连续空槽，桶每落一张卡数字减一，减到 0 即"倒空"退居背景）。同值卡片带小写角标（0ᵃ/0ᵇ、2ᵃ/2ᵇ/2ᶜ、4ᵃ/4ᵇ），同值卡按<strong>输入顺序</strong>依次飞出——输出后角标次序不变，这就是计数排序的<strong>稳定性</strong>，肉眼可见。</p>
+<p>节拍（动画严格按此演示）：</p>
+<ol>
+<li><strong>计数</strong>：从左到右扫输入，值 <code>v</code> 对应桶 <code>v</code> 计数 +1；输入行不动，卡片等倾倒幕才起飞；</li>
+<li><strong>倾倒</strong>：按桶序 <code>0→9</code>，当前桶按输入序逐张出卡，直飞输出行的下一个连续空槽（一拍一卡）；</li>
+<li>空桶（计数 0）无卡可倒，直接跳过；桶倒空即降透明退场；</li>
+<li>输出行填满——有序，且同值保持原相对次序。</li>
+</ol>
+<h2>动画怎么看</h2>
+<ul>
+<li><strong>橙色卡</strong>：当前活动卡（计数拍正在读的卡 / 倾倒拍正在飞的卡），全屏唯一；飞行途中由橙渐变绿，落定即绿；</li>
+<li><strong>金色小球</strong>：计数拍的投珠，从卡底飞落桶顶，落点即散；</li>
+<li><strong>桶内大数字</strong>：两段生命——计数幕往上涨（pop 连击就是"计数"的具象），倾倒幕逐次减一，减到 0 桶变暗；</li>
+<li><strong>金框桶</strong>：当前正在倾倒的桶，接力棒随桶序 0→9 右移；空桶 1/3/6/8 从倾倒开始就一直暗着——没货的桶不参与输出；</li>
+<li><strong>绿卡（带 ✓）</strong>：已落位的输出卡，终身不褪；落位槽从左到右一格不跳；</li>
+<li><strong>右下小字母角标</strong>：同值卡的身份（4ᵃ/4ᵇ……）——终幕按 0 组→2 组→4 组逐卡金脉冲验证：角标次序与输入一致，稳定性成立。</li>
+</ul>
+<h2>复杂度分析</h2>
+<table><thead><tr><th>项目</th><th>复杂度</th><th>说明</th></tr></thead><tbody>
+<tr><td>时间</td><td>O(n + k)</td><td>计数扫一遍输入 O(n)，倾倒扫一遍值域 O(k)（k = 值域大小）；全程零元素比较</td></tr>
+<tr><td>空间</td><td>O(k)</td><td>k 个计数桶 + 输出数组</td></tr>
+<tr><td>稳定性</td><td>稳定</td><td>同值卡按输入序依次倾倒，相对次序原样保留（本动画的角标就是证据）</td></tr>
+</tbody></table>
+<h2>C++ 参考代码</h2>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+// 计数排序（稳定倾倒版）：值域 [0, k)
+// 逐值输出 count[v] 个 v——同值按输入序，天然稳定
+void countingSort(const vector&lt;int&gt;&amp; a, int k, vector&lt;int&gt;&amp; out) {
+    vector&lt;int&gt; count(k, 0);
+    for (int x : a) count[x]++;          // 1) 计数：值 v 投进桶 v
+
+    out.clear();
+    for (int v = 0; v &lt; k; v++)          // 2) 倾倒：按桶序 0..k-1
+        for (int t = 0; t &lt; count[v]; t++)
+            out.push_back(v);            //    桶里几个就连续输出几个 v
+}
+
+int main() {
+    vector&lt;int&gt; a = {4, 2, 7, 0, 4, 9, 2, 5, 0, 2};
+    vector&lt;int&gt; out;
+    countingSort(a, 10, out);
+    for (int x : out) cout &lt;&lt; x &lt;&lt; ' ';  // 输出：0 0 2 2 2 4 4 5 7 9
+    cout &lt;&lt; endl;
+    return 0;
+}
+</code></pre>
+<h2>什么时候用计数排序</h2>
+<p>计数排序的适用条件写在复杂度里：<strong>值域 k 要小</strong>。元素是 0..100 万以外的稠密小整数（年龄、分数、字符、哈希桶序号）时，它用 O(n + k) 的时间与零比较把任何基于比较的 O(n log n) 甩开——n 越大优势越明显，因为比较排序的下界 Ω(n log n) 对它不适用。它最常见的身份其实是<strong>基数排序（Radix Sort）的内核</strong>：按位稳定排序用的正是计数排序，"先按个位、再按十位"逐位倒腾，稳定性在那里不是美德而是命门——这也是本动画用角标可视化稳定性的原因。反过来，值域巨大而元素稀疏（比如任意 int）时，k 一大桶数组就吃光内存，此时换桶排/基数组合或直接回到比较排序。写法上最易错的是值域边界的开闭与"倾倒按桶序、同值按输入序"——本动画的投珠拍与角标亮波正是这两处的可视化。</p>
+
+                </div>
+            </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+    <div class="container">
+        <p>&copy; 2026 信息学oj. 算法动画演示</p>
+        <p>算法动画合集 &middot; 仅供学习使用</p>
+    </div>
+</footer>
+
+
+    <script>
+        function toggleNav() {
+            document.getElementById('navMenu').classList.toggle('active');
+        }
+        // 固定 960x720 设计尺寸按容器宽度等比缩放（归并/快排固定宽舞台
+        // 在窄容器下右侧卡片会被裁掉；缩放让整幅画面完整可见）
+        (function () {
+            var frame = document.getElementById("animFrame");
+            var iframe = frame.querySelector("iframe");
+            function fit() {
+                var s = Math.min(1, frame.clientWidth / 960);
+                iframe.style.transform = "scale(" + s + ")";
+                frame.style.height = Math.round(720 * s) + "px";
+            }
+            fit();
+            window.addEventListener("resize", fit);
+        })();
+        // wasm 就绪（iframe load）后撤掉骨架；8s 兜底避免极端情况下骨架常驻
+        (function () {
+            var frame = document.getElementById('animFrame');
+            var iframe = frame.querySelector('iframe');
+            function ready() { frame.classList.add('ready'); }
+            iframe.addEventListener('load', ready);
+            setTimeout(ready, 8000);
+        })();
+    </script>
+    <!-- 正文里的 C++ 代码块：CodeMirror 只读高亮（与 OJ 页同一份内置包） -->
+    <script type="module">
+        import { EditorView, EditorState, basicSetup, cpp } from "/static/codemirror/cm-all.mjs";
+
+        document.querySelectorAll('.anim-doc pre code[class*="language-cpp"]').forEach(function (code) {
+            var pre = code.parentElement;
+            var view = new EditorView({
+                doc: code.textContent,
+                extensions: [
+                    basicSetup,
+                    cpp(),
+                    EditorView.editable.of(false),
+                    EditorState.readOnly.of(true)
+                ]
+            });
+            view.dom.classList.add('anim-cpp');
+            pre.replaceWith(view.dom);
+        });
+    </script>
+</body>
+</html>

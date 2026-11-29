@@ -14,9 +14,17 @@
         <Icon type="trophy"></Icon>
         {{$t('m.Contests')}}
       </Menu-item>
+      <Menu-item name="/class">
+        <Icon type="ios-people"></Icon>
+        {{$t('m.Classes')}}
+      </Menu-item>
       <Menu-item name="/status">
         <Icon type="ios-pulse-strong"></Icon>
         {{$t('m.NavStatus')}}
+      </Menu-item>
+      <Menu-item name="/anim/animations/">
+        <Icon type="ios-film"></Icon>
+        算法动画
       </Menu-item>
       <Submenu name="rank">
         <template slot="title">
@@ -96,7 +104,9 @@
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),
       handleRoute (route) {
-        if (route && route.indexOf('admin') < 0) {
+        if (route && route.indexOf('/anim/') === 0) {
+          window.open(route, '_blank')
+        } else if (route && route.indexOf('admin') < 0) {
           this.$router.push(route)
         } else {
           window.open('/admin/')

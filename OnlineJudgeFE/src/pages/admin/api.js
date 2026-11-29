@@ -296,6 +296,27 @@ export default {
     return ajax('export_problem', 'post', {
       data
     })
+  },
+  getPaperCategories () {
+    return ajax('admin/paper/category', 'get')
+  },
+  createPaperCategory (data) {
+    return ajax('admin/paper/category', 'post', {data})
+  },
+  deletePaperCategory (id) {
+    return ajax('admin/paper/category', 'delete', {params: {id}})
+  },
+  getAdminPapers (params) {
+    return ajax('admin/paper', 'get', {params})
+  },
+  getAdminPaper (id) {
+    return ajax('admin/paper', 'get', {params: {id}})
+  },
+  importPaper (data) {
+    return ajax('admin/paper', 'post', {data})
+  },
+  deleteAdminPaper (id) {
+    return ajax('admin/paper', 'delete', {params: {id}})
   }
 }
 

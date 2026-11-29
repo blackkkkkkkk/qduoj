@@ -278,6 +278,179 @@ export default {
     return ajax('admin/contest/acm_helper', 'put', {
       data
     })
+  },
+
+  // 班级 / 题单
+  getMyClasses (params) {
+    return ajax('my_classes', 'get', {params})
+  },
+  getPublicClasses (params) {
+    return ajax('public_classes', 'get', {params})
+  },
+  createClass (data) {
+    return ajax('class', 'post', {data})
+  },
+  getClassDetail (id) {
+    return ajax('class', 'get', {params: {id}})
+  },
+  updateClass (data) {
+    return ajax('class', 'put', {data})
+  },
+  deleteClass (id) {
+    return ajax('class', 'delete', {params: {id}})
+  },
+  joinClass (data) {
+    return ajax('class/join', 'post', {data})
+  },
+  leaveClass (classId) {
+    return ajax('class/leave', 'delete', {params: {class_id: classId}})
+  },
+  getClassMembers (classId) {
+    return ajax('class/members', 'get', {params: {class_id: classId}})
+  },
+  addClassMembers (data) {
+    return ajax('class/member', 'post', {data})
+  },
+  updateClassMember (data) {
+    return ajax('class/member/role', 'put', {data})
+  },
+  removeClassMember (classId, userId) {
+    return ajax('class/member/remove', 'delete', {params: {class_id: classId, user_id: userId}})
+  },
+  getClassExercises (classId) {
+    return ajax('class/exercises', 'get', {params: {class_id: classId}})
+  },
+  createExercise (data) {
+    return ajax('class/exercise', 'post', {data})
+  },
+  getExercise (id) {
+    return ajax('class/exercise', 'get', {params: {id}})
+  },
+  updateExercise (data) {
+    return ajax('class/exercise', 'put', {data})
+  },
+  deleteExercise (id) {
+    return ajax('class/exercise', 'delete', {params: {id}})
+  },
+  addExerciseProblem (data) {
+    return ajax('class/exercise_problem', 'post', {data})
+  },
+  batchAddExerciseProblems (data) {
+    return ajax('class/exercise_problem/batch', 'post', {data})
+  },
+  setExerciseBundle (data) {
+    return ajax('class/exercise_problem/bundle', 'put', {data})
+  },
+  updateExerciseProblems (data) {
+    return ajax('class/exercise_problem', 'put', {data})
+  },
+  removeExerciseProblem (exerciseId, problemId) {
+    return ajax('class/exercise_problem', 'delete', {params: {exercise_id: exerciseId, problem_id: problemId}})
+  },
+  getExerciseProgress (exerciseId) {
+    return ajax('class/exercise_progress', 'get', {params: {exercise_id: exerciseId}})
+  },
+  getExerciseSubmissions (params) {
+    return ajax('class/exercise_submissions', 'get', {params})
+  },
+  getExerciseSubmission (exerciseId, id) {
+    return ajax('class/exercise_submission', 'get', {params: {exercise_id: exerciseId, id}})
+  },
+  getExerciseSubmissionCase (exerciseId, submissionId, testCase) {
+    return ajax('class/exercise_submission_case', 'get',
+      {params: {exercise_id: exerciseId, submission_id: submissionId, test_case: testCase}})
+  },
+  getExerciseRank (exerciseId) {
+    return ajax('class/exercise_rank', 'get', {params: {exercise_id: exerciseId}})
+  },
+  getSolutionList (params) {
+    return ajax('solutions', 'get', {params})
+  },
+  getSolution (id) {
+    return ajax('solution', 'get', {params: {id}})
+  },
+  createSolution (data) {
+    return ajax('solution', 'post', {data})
+  },
+  updateSolution (data) {
+    return ajax('solution', 'put', {data})
+  },
+  deleteSolution (id) {
+    return ajax('solution', 'delete', {params: {id}})
+  },
+  likeSolution (id) {
+    return ajax('solution/like', 'post', {data: {id}})
+  },
+  createSolutionComment (data) {
+    return ajax('solution/comment', 'post', {data})
+  },
+  deleteSolutionComment (id) {
+    return ajax('solution/comment', 'delete', {params: {id}})
+  },
+  getSolutionPermission () {
+    return ajax('solution/permission', 'get')
+  },
+  setMemberSolutionPermission (data) {
+    return ajax('class/member/solution_permission', 'post', {data})
+  },
+  searchClassProblems (params) {
+    return ajax('class/problem_selector', 'get', {params})
+  },
+  getClassInvitations (params) {
+    return ajax('class/invitations', 'get', {params})
+  },
+  acceptClassInvitation (id) {
+    return ajax('class/invitation/accept', 'post', {data: {id}})
+  },
+  rejectClassInvitation (id) {
+    return ajax('class/invitation/reject', 'post', {data: {id}})
+  },
+  cancelClassInvitation (id) {
+    return ajax('class/invitation', 'delete', {params: {id}})
+  },
+  getClassPapers (classId) {
+    return ajax('class/papers', 'get', {params: {class_id: classId}})
+  },
+  createClassPaper (data) {
+    return ajax('class/paper', 'post', {data})
+  },
+  getClassPaper (id, exerciseId) {
+    return ajax('class/paper', 'get', {params: {id, exercise_id: exerciseId}})
+  },
+  updateClassPaper (data) {
+    return ajax('class/paper', 'put', {data})
+  },
+  deleteClassPaper (id) {
+    return ajax('class/paper', 'delete', {params: {id}})
+  },
+  addPaperQuestion (data) {
+    return ajax('class/paper/question', 'post', {data})
+  },
+  updatePaperQuestion (data) {
+    return ajax('class/paper/question', 'put', {data})
+  },
+  deletePaperQuestion (id) {
+    return ajax('class/paper/question', 'delete', {params: {id}})
+  },
+  submitPaper (data) {
+    return ajax('class/paper/submit', 'post', {data})
+  },
+  getPaperSubmissions (paperId, exerciseId) {
+    return ajax('class/paper/submissions', 'get',
+      {params: {paper_id: paperId, exercise_id: exerciseId}})
+  },
+  getExercisePaperSelector (params) {
+    return ajax('class/paper_selector', 'get', {params})
+  },
+  getPaperCategories () {
+    return ajax('class/paper_categories', 'get')
+  },
+  addExercisePaper (data) {
+    return ajax('class/exercise_paper', 'post', {data})
+  },
+  removeExercisePaper (exerciseId, paperId) {
+    return ajax('class/exercise_paper', 'delete',
+      {params: {exercise_id: exerciseId, paper_id: paperId}})
   }
 }
 

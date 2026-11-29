@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深度优先搜索动画 - 逐步演示 | 信息学oj</title>
+    <link rel="stylesheet" href="/anim/static/style.css">
+    <link rel="icon" href="/anim/assets/oj-favicon.ico" type="image/x-icon">
+    <meta name="description" content="深度优先搜索：一条路走到黑，走不动了回溯换方向。可交互动画逐步演示每一步，附时间/空间复杂度与 C++ 参考代码。">
+    <meta name="keywords" content="深度优先搜索动画, 深度优先搜索, 排序算法动画, 算法可视化, C++ 参考代码, 信息学奥赛, CSP-J, CSP-S">
+    <meta property="og:title" content="深度优先搜索动画 - 逐步演示 | 信息学oj">
+    <meta property="og:description" content="深度优先搜索：一条路走到黑，走不动了回溯换方向。可交互动画逐步演示每一步，附时间/空间复杂度与 C++ 参考代码。">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://algocode.com.cn/animations/dfs">
+    <meta property="og:image" content="https://algocode.com.cn/assets/og-cover.png">
+    <link rel="canonical" href="https://algocode.com.cn/animations/dfs">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "LearningResource",
+        "name": "深度优先搜索动画 - 逐步演示",
+        "description": "深度优先搜索：一条路走到黑，走不动了回溯换方向。可交互动画逐步演示每一步，附时间/空间复杂度与 C++ 参考代码。",
+        "url": "https://algocode.com.cn/animations/dfs",
+        "inLanguage": "zh-CN",
+        "learningResourceType": "Animation",
+        "educationalLevel": "信息学奥赛（CSP-J/S、NOIP）",
+        "teaches": "深度优先搜索"
+    }
+    </script>
+    <style>
+        .anim-hero { padding: 2.6rem 0 1.6rem; background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.2), transparent 42%), linear-gradient(135deg, #2d8cf0 0%, #1c6ac4 100%); }
+        .anim-hero .container { max-width: 1100px; }
+        .anim-crumb { font-size: 0.88rem; color: rgba(255,255,255,0.9); margin-bottom: 0.9rem; }
+        .anim-crumb a { color: rgba(255,255,255,0.9); text-decoration: none; }
+        .anim-crumb a:hover { text-decoration: underline; }
+        .anim-hero h1 { font-size: 1.9rem; color: #fff; margin: 0 0 0.4rem; }
+        .anim-hero .anim-sub { color: rgba(255,255,255,0.95); margin: 0 0 0.8rem; }
+        .anim-hero-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .anim-hero-badges span { background: rgba(255,255,255,0.18); color: #fff; font-size: 0.78rem; padding: 0.22rem 0.7rem; border-radius: 999px; }
+        .anim-stage { background: #f8f9fa; padding: 1.8rem 0 3rem; }
+        .anim-stage-grid { display: grid; grid-template-columns: 220px 1fr; gap: 1.2rem; align-items: start; }
+        .anim-main-col { display: flex; flex-direction: column; gap: 1.8rem; min-width: 0; }
+        .anim-nav-tree { background: #fff; border: 1px solid #e4e8ec; border-radius: 12px; padding: 0.7rem; }
+        .anim-nav-cat { display: flex; justify-content: space-between; align-items: center; margin: 0.7rem 0.3rem 0.3rem; font-size: 0.78rem; font-weight: 600; color: #999; }
+        .anim-nav-cat:first-child { margin-top: 0.1rem; }
+        .anim-nav-cat-count { font-weight: 400; }
+        .anim-nav-item { display: block; padding: 0.42rem 0.6rem; border-radius: 8px; font-size: 0.9rem; color: #333; text-decoration: none; }
+        .anim-nav-item:hover { background: #f1f3f5; }
+        .anim-nav-active { background: #2d8cf0; color: #fff; }
+        .anim-nav-active:hover { background: #2d8cf0; }
+        .anim-nav-disabled { color: #bbb; cursor: default; }
+        .anim-nav-disabled:hover { background: transparent; }
+        .anim-nav-disabled i { float: right; font-style: normal; font-size: 0.72rem; border: 1px solid #ddd; border-radius: 4px; padding: 0 0.3rem; }
+        @media (max-width: 768px) {
+            .anim-stage-grid { grid-template-columns: 1fr; }
+            .anim-nav-tree { position: static; max-height: none; }
+        }
+        .anim-stage .container { max-width: 1100px; }
+        .anim-frame { position: relative; border: 1px solid #e4e8ec; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 12px 32px rgba(45,140,240,0.16); }
+        .anim-frame iframe { display: block; width: 960px; height: 720px; border: 0; transform-origin: 0 0; }
+        .anim-frame-skeleton { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem; background: #fff; color: #888; font-size: 0.95rem; transition: opacity 0.35s ease; }
+        .anim-frame.ready .anim-frame-skeleton { opacity: 0; pointer-events: none; }
+        .anim-spinner { width: 34px; height: 34px; border: 3px solid #f1d5c8; border-top-color: #2d8cf0; border-radius: 50%; animation: anim-spin 0.9s linear infinite; }
+        @keyframes anim-spin { to { transform: rotate(360deg); } }
+        .anim-doc-wrap { padding: 2.2rem 0 3rem; }
+        .anim-doc-wrap .container { max-width: 1100px; }
+        /* 正文复用 .statement 排版；仅补 CodeMirror 展示块的边框 */
+        .anim-cpp { border: 1px solid #e9ecef; border-radius: 6px; margin: 0.75rem 0; overflow: hidden; }
+        .anim-cpp .cm-editor { outline: none; background: #f6f8fa; }
+        .anim-cpp .cm-scroller { font-family: 'JetBrains Mono', 'Consolas', monospace; line-height: 1.6; }
+        @media (max-width: 768px) {
+            .anim-hero h1 { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container navbar-container">
+            <a href="/" class="navbar-brand">
+                <img src="/anim/assets/oj-logo.svg" alt="信息学oj Logo" class="navbar-logo">
+                <span style="font-weight:700;font-size:18px;color:#2d8cf0;margin-left:8px;letter-spacing:.5px">信息学oj</span>
+            </a>
+            <button class="nav-toggle" onclick="toggleNav()">☰</button>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="/">首页</a></li>
+                <li><a href="/problem">问题</a></li>
+                <li><a href="/class">班级</a></li>
+                <li><a href="/status">状态</a></li>
+                <li><a href="/anim/animations/" class="active">算法动画</a></li>
+                <li><a href="/">返回 OJ</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="anim-hero">
+        <div class="container">
+            <p class="anim-crumb"><a href="/">首页</a> / <a href="/animations">算法动画</a> / 深度优先搜索</p>
+            <h1>深度优先搜索动画</h1>
+            <p class="anim-sub">一条路走到黑，走不动了回溯换方向</p>
+            <div class="anim-hero-badges">
+                <span>时间复杂度 O(V + E)</span>
+                <span>空间复杂度 O(V)</span>
+                <span>稳定</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="anim-stage">
+        <div class="container">
+            <div class="anim-stage-grid">
+            <nav class="anim-nav-tree" aria-label="算法动画分类"><div class="anim-nav-cat"><span class="anim-nav-cat-name">排序</span><span class="anim-nav-cat-count">8</span></div><a class="anim-nav-item" href="/anim/animations/bubble-sort">冒泡排序</a><a class="anim-nav-item" href="/anim/animations/quick-sort">快速排序</a><a class="anim-nav-item" href="/anim/animations/merge-sort">归并排序</a><a class="anim-nav-item" href="/anim/animations/insertion-sort">插入排序</a><a class="anim-nav-item" href="/anim/animations/selection-sort">选择排序</a><a class="anim-nav-item" href="/anim/animations/heap-sort">堆排序</a><a class="anim-nav-item" href="/anim/animations/counting-sort">计数排序</a><a class="anim-nav-item" href="/anim/animations/radix-sort">基数排序</a><div class="anim-nav-cat"><span class="anim-nav-cat-name">查找</span><span class="anim-nav-cat-count">2</span></div><a class="anim-nav-item" href="/anim/animations/binary-search">二分查找</a><a class="anim-nav-item" href="/anim/animations/linear-search">顺序查找</a><div class="anim-nav-cat"><span class="anim-nav-cat-name">树</span><span class="anim-nav-cat-count">4</span></div><a class="anim-nav-item" href="/anim/animations/binary-tree-preorder">二叉树先序遍历</a><a class="anim-nav-item" href="/anim/animations/binary-tree-inorder">二叉树中序遍历</a><a class="anim-nav-item" href="/anim/animations/binary-tree-postorder">二叉树后序遍历</a><a class="anim-nav-item" href="/anim/animations/binary-tree-level-order">二叉树层次遍历</a><span class="anim-nav-item anim-nav-disabled" title="即将上线">二叉搜索树插入<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">AVL 旋转<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">哈夫曼树<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">图</span><span class="anim-nav-cat-count">4</span></div><a class="anim-nav-item" href="/anim/animations/breadth-first-search">广度优先搜索</a><a class="anim-nav-item anim-nav-active" href="/anim/animations/dfs">深度优先搜索</a><a class="anim-nav-item" href="/anim/animations/maze-dfs">迷宫深度优先搜索</a><a class="anim-nav-item" href="/anim/animations/dijkstra">Dijkstra 最短路</a><span class="anim-nav-item anim-nav-disabled" title="即将上线">拓扑排序<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">Kruskal 最小生成树<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">动态规划</span><span class="anim-nav-cat-count">0</span></div><span class="anim-nav-item anim-nav-disabled" title="即将上线">0-1 背包<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">最长公共子序列<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">最长递增子序列<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">零钱兑换<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">数据结构</span><span class="anim-nav-cat-count">3</span></div><a class="anim-nav-item" href="/anim/animations/stack">栈</a><a class="anim-nav-item" href="/anim/animations/queue">队列</a><a class="anim-nav-item" href="/anim/animations/segment-tree">线段树</a><span class="anim-nav-item anim-nav-disabled" title="即将上线">哈希表<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">二叉堆<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">并查集<i>规划中</i></span><div class="anim-nav-cat"><span class="anim-nav-cat-name">字符串</span><span class="anim-nav-cat-count">0</span></div><span class="anim-nav-item anim-nav-disabled" title="即将上线">KMP 匹配<i>规划中</i></span><span class="anim-nav-item anim-nav-disabled" title="即将上线">Manacher 最长回文<i>规划中</i></span></nav>
+            <div class="anim-main-col">
+                <div class="anim-frame" id="animFrame">
+                    <iframe src="/anim/animation-apps/dfs/" title="深度优先搜索动画演示" allowfullscreen></iframe>
+                    <div class="anim-frame-skeleton">
+                        <div class="anim-spinner"></div>
+                        <div>动画加载中…</div>
+                    </div>
+                </div>
+                <div class="statement anim-doc">
+                    <h1>深度优先搜索（Depth-First Search）</h1>
+<h2>算法原理</h2>
+<p>深度优先搜索（DFS）是图上遍历的"一条路走到黑"策略：从起点出发，沿一个方向不断深入未访问的邻居，直到无路可走，再<strong>回溯</strong>到最近一个还有选择的节点换方向——访问顺序与<strong>栈</strong>天然对应：递归调用栈，或显式的工作栈。这与广度优先搜索（队列驱动、层层扩散）形成鲜明对照：DFS 不保证首次到达即最短，但它贴着"深度"走，是连通性、拓扑排序、割点桥、迷宫求解等一大批算法的地基。</p>
+<p>本动画在 6 节点 7 边的无向图上做一次完整 DFS（起点 0，邻居按编号升序尝试）：</p>
+<pre><code class="language-text">邻接表：0:[1,2]  1:[0,3,4]  2:[0,4]  3:[1,5]  4:[1,2,5]  5:[3,4]
+访问序：0 → 1 → 3 → 5 → 4 → 2（一拍入栈一节点）
+回溯序：2 → 4 → 5 → 3 → 1（一拍弹栈退一步）
+</code></pre>
+<p>节拍（动画严格按此演示）：<strong>访问</strong>拍——光点沿边滑入新节点、节点入栈；<strong>回溯</strong>拍——当前节点四邻已尽，光点沿原边退回上一层、栈弹出一格；全部 6 节点访问完毕，栈清空，收大✓。全片 13 拍，栈深峰值 5（0-1-3-5-4 这条纵深链）。</p>
+<h2>动画怎么看</h2>
+<ul>
+<li><strong>橙色节点</strong>：当前在栈上的节点（正在被探索的路径）；</li>
+<li><strong>淡绿节点</strong>：访问过、但已随回溯弹出栈的节点——DFS 的"走过了"痕迹；</li>
+<li><strong>暗节点</strong>：尚未触及；</li>
+<li><strong>点阵虚线边</strong>：路径边亮青色；两端都访问过的边转淡绿；没走过的边保持暗色。本拍移动的边，12 个小点在整拍内<strong>一个接一个亮起</strong>——光波沿边推进，方向即探索方向；</li>
+<li><strong>右侧栈列</strong>：与图同拍的镜像——入栈时卡片推入栈顶、回溯时弹出淡出，栈底在下、栈顶在上；</li>
+<li><strong>warning 光点</strong>：探查者本尊，访问拍沿线滑入，回溯拍沿线退回。</li>
+</ul>
+<h2>复杂度分析</h2>
+<table><thead><tr><th>项目</th><th>复杂度</th><th>说明</th></tr></thead><tbody>
+<tr><td>时间</td><td>O(V + E)</td><td>每个节点入栈/出栈各一次，每条边恰被检查两次（无向图两端各一）</td></tr>
+<tr><td>空间</td><td>O(V)</td><td>栈深最坏为 V——本动画峰值 5，正是链状纵深的最坏形态缩影</td></tr>
+<tr><td>最短路径</td><td>不保证</td><td>首次到达 ≠ 最少边数；需要最短路请用 BFS（无权）或 Dijkstra（带权）</td></tr>
+</tbody></table>
+<h2>C++ 参考代码</h2>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; adj = {
+    {1, 2},    // 0
+    {0, 3, 4}, // 1
+    {0, 4},    // 2
+    {1, 5},    // 3
+    {1, 2, 5}, // 4
+    {3, 4},    // 5
+};
+vector&lt;bool&gt; visited(6, false);
+
+// 递归 DFS：调用栈本身就是那根"栈"
+void dfs(int u) {
+    visited[u] = true;
+    cout &lt;&lt; "访问 " &lt;&lt; u &lt;&lt; endl;      // 入栈
+    for (int v : adj[u])
+        if (!visited[v])
+            dfs(v);
+    cout &lt;&lt; "回溯 " &lt;&lt; u &lt;&lt; endl;      // 弹栈
+}
+
+int main() {
+    dfs(0);                            // 访问序 0 1 3 5 4 2
+    return 0;
+}
+</code></pre>
+<h2>什么时候用深度优先搜索</h2>
+<p>问"<strong>能不能到达</strong>""<strong>连通块有几个</strong>""<strong>所有方案/所有路径</strong>"时，DFS 是最顺手的工具：迷宫求解、岛屿数量、括号生成、全排列，骨架都是它。图上要<strong>拓扑排序</strong>（有向无环图）、找<strong>强连通分量</strong>、判<strong>二分图</strong>，标准实现也建立在 DFS 之上。它的短板同样鲜明：无权图最短路要用 BFS，带权图要用 Dijkstra——DFS 第一次摸到的路只是"一条路"，不是"最短的路"。写法上最大的坑是<strong>递归深度</strong>：链状图上递归栈会打满，工程里常用显式栈改迭代版；本动画右侧的栈列正是把"递归调用栈"画成了看得见的一格一格。</p>
+
+                </div>
+            </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+    <div class="container">
+        <p>&copy; 2026 信息学oj. 算法动画演示</p>
+        <p>算法动画合集 &middot; 仅供学习使用</p>
+    </div>
+</footer>
+
+
+    <script>
+        function toggleNav() {
+            document.getElementById('navMenu').classList.toggle('active');
+        }
+        // 固定 960x720 设计尺寸按容器宽度等比缩放（归并/快排固定宽舞台
+        // 在窄容器下右侧卡片会被裁掉；缩放让整幅画面完整可见）
+        (function () {
+            var frame = document.getElementById("animFrame");
+            var iframe = frame.querySelector("iframe");
+            function fit() {
+                var s = Math.min(1, frame.clientWidth / 960);
+                iframe.style.transform = "scale(" + s + ")";
+                frame.style.height = Math.round(720 * s) + "px";
+            }
+            fit();
+            window.addEventListener("resize", fit);
+        })();
+        // wasm 就绪（iframe load）后撤掉骨架；8s 兜底避免极端情况下骨架常驻
+        (function () {
+            var frame = document.getElementById('animFrame');
+            var iframe = frame.querySelector('iframe');
+            function ready() { frame.classList.add('ready'); }
+            iframe.addEventListener('load', ready);
+            setTimeout(ready, 8000);
+        })();
+    </script>
+    <!-- 正文里的 C++ 代码块：CodeMirror 只读高亮（与 OJ 页同一份内置包） -->
+    <script type="module">
+        import { EditorView, EditorState, basicSetup, cpp } from "/static/codemirror/cm-all.mjs";
+
+        document.querySelectorAll('.anim-doc pre code[class*="language-cpp"]').forEach(function (code) {
+            var pre = code.parentElement;
+            var view = new EditorView({
+                doc: code.textContent,
+                extensions: [
+                    basicSetup,
+                    cpp(),
+                    EditorView.editable.of(false),
+                    EditorState.readOnly.of(true)
+                ]
+            });
+            view.dom.classList.add('anim-cpp');
+            pre.replaceWith(view.dom);
+        });
+    </script>
+</body>
+</html>

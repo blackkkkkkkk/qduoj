@@ -27,15 +27,7 @@
         </CarouselItem>
       </Carousel>
     </panel>
-    <!-- ↓↓↓ 新增 ↓↓↓ -->
-    <Alert class="python-banner" show-icon closable>
-      <template slot="desc">
-        <span class="python-banner-text">
-          <Icon type="social-python" class="python-icon"></Icon>
-          <b>Python</b> 老刘是世界第一开发
-        </span>
-      </template>
-    </Alert>
+
     <Announcements class="announcement"></Announcements>
     <RecentRank class="recent-rank"></RecentRank>
     </Col>

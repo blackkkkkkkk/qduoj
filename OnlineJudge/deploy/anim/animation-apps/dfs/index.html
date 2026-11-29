@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=0" />
+        <title>动画示例</title>
+        <script>
+            // 调试辅助（发布前可移除）：捕获加载期的错误与 panic
+            window.__errs = [];
+            window.addEventListener("error", (e) => window.__errs.push(String(e.message)));
+            window.addEventListener("unhandledrejection", (e) =>
+                window.__errs.push("rejection: " + String(e.reason)),
+            );
+            const __origError = console.error;
+            console.error = (...args) => {
+                window.__errs.push(args.map(String).join(" "));
+                __origError(...args);
+            };
+        </script>
+        <!-- wasm-opt 实测对 gzip/brotli 传输体积无益（重排损失压缩友好性），关闭；
+             体积优化靠 Cargo.toml [profile.release] 的 LTO+strip+opt-level=z -->
+        
+<script type="module">
+import init, * as bindings from '../_app/animations-1b126d3ce81a7b94.js';
+const wasm = await init({ module_or_path: '../_app/animations-1b126d3ce81a7b94_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+            html,
+            body {
+                margin: 0;
+                height: 100%;
+            }
+            canvas {
+                display: block;
+                width: 100%;
+                height: 100%;
+                touch-action: none;
+                outline: none;
+                -webkit-user-select: none;
+                user-select: none;
+            }
+
+            /* ── wasm 加载期遮罩：转圈 + 文案，应用首帧后淡出 ──────────────────
+               生产环境 wasm 走 br/gzip 压缩传输，fetch 流是解压后字节而
+               Content-Length 是压缩体积，比例对不上——真百分比进度条做不了诚实版，
+               故用不定长指示器（业界通行做法） */
+            #boot {
+                position: fixed;
+                inset: 0;
+                z-index: 9;
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+                align-items: center;
+                justify-content: center;
+                font: 14px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+                background: #17191f;
+                color: #9aa0ab;
+                transition: opacity 0.4s ease;
+                pointer-events: none;
+            }
+            @media (prefers-color-scheme: light) {
+                #boot {
+                    background: #f7f7f8;
+                }
+            }
+            #boot .ring {
+                width: 36px;
+                height: 36px;
+                border-radius: 50%;
+                border: 3px solid rgba(110, 148, 255, 0.25);
+                border-top-color: rgb(110, 148, 255);
+                animation: boot-spin 0.9s linear infinite;
+            }
+            #boot.failed {
+                color: #e05555;
+            }
+            #boot.failed .ring {
+                animation-play-state: paused;
+                border-top-color: #e05555;
+            }
+            @keyframes boot-spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+        </style>
+    <link rel="modulepreload" href="../_app/animations-1b126d3ce81a7b94.js" crossorigin="anonymous" integrity="sha384-J9hLSNzEPrqzSvoKymPz94BYfZJcsXKncqR2Dzwswt8q9NtKsT5mBAwc8MEe1HfB"><link rel="preload" href="../_app/animations-1b126d3ce81a7b94_bg.wasm" crossorigin="anonymous" integrity="sha384-TKpZx1p8T+YaqiWGx2LUF9SYxTU8kRy8v2oPu1VOoI8SESEqG+vQBS9q3et8Yvp0" as="fetch" type="application/wasm"></head>
+    <body>
+        <div id="boot">
+            <div class="ring"></div>
+            <div id="boot-text">加载中…</div>
+        </div>
+        <script>
+            // TrunkApplicationStarted 由 trunk 引导脚本在 wasm init() resolve 后派发；
+            // 淡出时首帧已就绪。任何加载期错误则把遮罩切成失败态。
+            window.addEventListener("TrunkApplicationStarted", () => {
+                const boot = document.getElementById("boot");
+                if (!boot) return;
+                boot.style.opacity = "0";
+                setTimeout(() => boot.remove(), 450);
+            });
+            window.addEventListener("error", markBootFailed);
+            window.addEventListener("unhandledrejection", markBootFailed);
+            function markBootFailed() {
+                const boot = document.getElementById("boot");
+                if (!boot || boot.classList.contains("failed")) return;
+                boot.classList.add("failed");
+                const extra =
+                    window.__errs && window.__errs.length ? "（" + window.__errs[0] + "）" : "";
+                document.getElementById("boot-text").textContent = "加载失败，请刷新重试" + extra;
+            }
+        </script>
+    </body>
+</html>

@@ -23,7 +23,7 @@
     data () {
       return {
         pictures: pictureContext.keys().sort().map(key => pictureContext(key)),
-        height: 320,
+        height: 340,
         interval: 5000
       }
     }
@@ -33,7 +33,8 @@
 <style scoped lang="less">
   .picture-carousel-card {
     overflow: hidden;
-    border-radius: 4px;
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(45, 140, 240, 0.14);
   }
 
   .picture-carousel-image {

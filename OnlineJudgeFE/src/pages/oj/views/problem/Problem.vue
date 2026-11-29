@@ -120,6 +120,12 @@
            {{$t('m.Submissions')}}
         </VerticalMenu-item>
 
+        <VerticalMenu-item v-if="!this.contestID"
+                           :route="{name: 'problem-solutions', params: {problemID: problemID}}">
+          <Icon type="ios-paper"></Icon>
+          题解
+        </VerticalMenu-item>
+
         <template v-if="this.contestID">
           <VerticalMenu-item v-if="!this.contestID || OIContestRealTimePermission"
                              :route="{name: 'contest-rank', params: {contestID: contestID}}">
@@ -299,8 +305,9 @@
           if (this.code !== '') {
             return
           }
-          // try to load problem template
-          this.language = this.problem.languages[0]
+          // try to load problem template, default to C++ when available
+          this.language = this.problem.languages.indexOf('C++') !== -1
+            ? 'C++' : this.problem.languages[0]
           let template = this.problem.template
           if (template && template[this.language]) {
             this.code = template[this.language]

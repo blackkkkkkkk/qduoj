@@ -1,0 +1,703 @@
+<template>
+  <Row type="flex">
+    <Col :span="24">
+      <Panel id="exercise-detail" shadow>
+        <div slot="title">
+          <span class="back" @click="goClass">{{ exercise.class_name }}</span>
+          <Icon type="ios-arrow-forward"></Icon>
+          <span class="title-name">{{ exercise.title }}</span>
+          <Tag :color="statusInfo.color">{{ statusInfo.text }}</Tag>
+          <Tag v-if="!exercise.visible" color="default">草稿</Tag>
+        </div>
+        <div slot="extra" v-if="exercise.can_manage">
+          <Button type="primary" icon="plus" @click="openPicker">添加题目</Button>
+          <Button style="margin-left: 8px" @click="openEdit">编辑</Button>
+          <Button style="margin-left: 8px" @click="togglePublish">{{ exercise.visible ? '撤回' : '发布' }}</Button>
+          <Button type="error" style="margin-left: 8px" @click="removeExercise">删除</Button>
+        </div>
+
+        <div class="exercise-meta">
+          <span>规则：{{ exercise.rule_type }}</span>
+          <span>开始：{{ formatTime(exercise.start_time) }}</span>
+          <span>结束：{{ exercise.end_time ? formatTime(exercise.end_time) : '长期开放' }}</span>
+          <span>题目数：{{ problems.length }}</span>
+          <a class="switch" @click="$router.push({name: 'class-details', params: {classId: exercise.class_id}})">返回班级</a>
+        </div>
+
+        <p class="description" v-if="exercise.description">{{ exercise.description }}</p>
+
+        <div class="class-tabs">
+          <span :class="{active: view === 'problems'}" @click="view = 'problems'">题目</span>
+          <span :class="{active: view === 'status'}" @click="view = 'status'">状态</span>
+          <span :class="{active: view === 'rank'}" @click="view = 'rank'">榜单</span>
+        </div>
+
+        <template v-if="view === 'problems'">
+          <div class="problem-toolbar">
+            <Button size="small" icon="ios-copy" @click="copyProblemIds">复制题目 ID</Button>
+          </div>
+          <Table :columns="exercise.can_manage ? problemColumns : problemColumnsStudent"
+                 :data="problems" border>
+          </Table>
+
+          <template v-if="papers.length || exercise.can_manage">
+            <div class="paper-section-head">
+              <h3 class="section-title">试卷</h3>
+              <div>
+                <Button size="small" icon="ios-copy" @click="copyPaperIds">复制试卷 ID</Button>
+                <Button v-if="exercise.can_manage" type="primary" icon="plus" size="small"
+                        style="margin-left: 8px" @click="openPaperPicker">添加试卷</Button>
+              </div>
+            </div>
+            <p v-if="papers.length === 0" class="empty">还没有加入试卷，可从后台导入的全局试卷库中选择。</p>
+            <Table v-else :columns="paperColumns" :data="papers" border></Table>
+          </template>
+
+          <template v-if="exercise.can_manage">
+            <h3 class="section-title">完成情况</h3>
+            <Table :columns="progressColumns" :data="progress" border></Table>
+          </template>
+        </template>
+
+        <ExerciseStatus v-if="view === 'status' && exercise.id" :exercise-id="exercise.id"
+                        :can-manage="exercise.can_manage"/>
+        <ExerciseRank v-if="view === 'rank' && exercise.id" :exercise-id="exercise.id"/>
+      </Panel>
+
+      <Modal v-model="pickerVisible" title="添加题目" :mask-closable="false" width="760">
+        <div class="picker-bar" style="margin-bottom: 10px">
+          <Input v-model="problemIdsInput" style="width: 430px"
+                 placeholder="按题目 ID 添加，逗号分隔，如 Z1012,Z1013"
+                 @on-enter="addByProblemIds"/>
+          <Button type="primary" style="margin-left: 8px" :loading="batchAdding"
+                  @click="addByProblemIds">按 ID 添加</Button>
+        </div>
+        <div class="picker-bar">
+          <Input v-model="keyword" placeholder="按题号或标题搜索公开题目" style="width: 320px"
+                 @on-enter="search"/>
+          <Button type="primary" style="margin-left: 8px" @click="search">搜索</Button>
+          <span class="score-label">分值</span>
+          <InputNumber v-model="addScore" :min="0" :max="1000" style="width: 90px"></InputNumber>
+        </div>
+        <Table :columns="pickerColumns" :data="pickerRows" border height="360">
+        </Table>
+        <div slot="footer">
+          <Button @click="pickerVisible = false">关闭</Button>
+        </div>
+      </Modal>
+
+      <Modal v-model="paperPickerVisible" title="添加试卷" :mask-closable="false" width="760">
+        <div class="picker-bar" style="margin-bottom: 10px">
+          <Input v-model="paperIdsInput" style="width: 430px"
+                 placeholder="按试卷 ID 添加，逗号分隔，如 3,11"
+                 @on-enter="addPapersByIds"/>
+          <Button type="primary" style="margin-left: 8px" :loading="paperAdding"
+                  @click="addPapersByIds">按 ID 添加</Button>
+        </div>
+        <div class="picker-bar">
+          <Select v-model="paperCategoryId" clearable placeholder="全部分类" style="width: 180px"
+                  @on-change="searchPapers">
+            <Option v-for="item in paperCategories" :key="item.id" :value="item.id">{{ item.name }}</Option>
+          </Select>
+          <Input v-model="paperKeyword" placeholder="搜索试卷标题" style="width: 260px; margin-left: 8px"
+                 @on-enter="searchPapers"/>
+          <Button type="primary" style="margin-left: 8px" @click="searchPapers">搜索</Button>
+        </div>
+        <Table :columns="paperPickerColumns" :data="paperPickerRows" border height="360">
+        </Table>
+        <div slot="footer">
+          <Button @click="paperPickerVisible = false">关闭</Button>
+        </div>
+      </Modal>
+
+      <Modal v-model="bundleVisible" title="对拍模式（捆绑测试点）" :mask-closable="false" width="640">
+        <Form :label-width="90">
+          <FormItem label="开启对拍">
+            <i-switch v-model="bundleForm.bundle_mode"/>
+            <span class="hint">开启后，组内测试点全部通过才获得该组分</span>
+          </FormItem>
+          <FormItem label="捆绑分组" v-if="bundleForm.bundle_mode">
+            <Input v-model="bundleForm.bundlesText" type="textarea" :rows="6"
+                   placeholder="每行一组，格式：测试点编号=分值，例如：1,2=30&#10;3,4=30&#10;5=40"/>
+            <p class="bundle-hint">
+              本题共 {{ bundleForm.test_case_count }} 个测试点；组内任一测试点不通过，整组不得分。
+            </p>
+          </FormItem>
+        </Form>
+        <div slot="footer">
+          <Button @click="bundleVisible = false">取消</Button>
+          <Button type="primary" @click="saveBundle">保存</Button>
+        </div>
+      </Modal>
+
+      <Modal v-model="editVisible" title="编辑题单" :mask-closable="false" width="620">
+        <Form :label-width="90">
+          <FormItem label="题单名称"><Input v-model="editForm.title"/></FormItem>
+          <FormItem label="说明"><Input v-model="editForm.description" type="textarea" :rows="3"/></FormItem>
+          <FormItem label="规则">
+            <RadioGroup v-model="editForm.rule_type">
+              <Radio label="ACM">ACM</Radio>
+              <Radio label="OI">OI</Radio>
+            </RadioGroup>
+          </FormItem>
+          <FormItem label="开始时间">
+            <DatePicker v-model="editForm.start_time" type="datetime" format="yyyy-MM-dd HH:mm"></DatePicker>
+          </FormItem>
+          <FormItem label="结束时间">
+            <DatePicker v-model="editForm.end_time" type="datetime" format="yyyy-MM-dd HH:mm"></DatePicker>
+          </FormItem>
+        </Form>
+        <div slot="footer">
+          <Button @click="editVisible = false">取消</Button>
+          <Button type="primary" :loading="saving" @click="saveEdit">保存</Button>
+        </div>
+      </Modal>
+    </Col>
+  </Row>
+</template>
+
+<script>
+  import api from '@oj/api'
+  import ExerciseStatus from './ExerciseStatus.vue'
+  import ExerciseRank from './ExerciseRank.vue'
+
+  const STATUS = {
+    not_start: {text: '未开始', color: 'default'},
+    underway: {text: '进行中', color: 'green'},
+    ended: {text: '已结束', color: 'red'}
+  }
+
+  const RESULTS = {
+    0: {text: '通过', color: 'green'},
+    '-1': {text: '答案错误', color: 'red'},
+    '-2': {text: '编译错误', color: 'orange'},
+    1: {text: '超时', color: 'orange'},
+    2: {text: '超时', color: 'orange'},
+    3: {text: '内存超限', color: 'orange'},
+    4: {text: '运行错误', color: 'red'},
+    5: {text: '系统错误', color: 'red'},
+    6: {text: '等待', color: 'default'},
+    7: {text: '判题中', color: 'default'},
+    8: {text: '部分通过', color: 'orange'}
+  }
+
+  export default {
+    name: 'class-exercise',
+    components: {ExerciseStatus, ExerciseRank},
+    data () {
+      return {
+        view: 'problems',
+        exercise: {},
+        problems: [],
+        progress: [],
+        pickerVisible: false,
+        keyword: '',
+        addScore: 100,
+        pickerRows: [],
+        problemIdsInput: '',
+        batchAdding: false,
+        paperIdsInput: '',
+        paperAdding: false,
+        bundleVisible: false,
+        bundleForm: {},
+        editVisible: false,
+        saving: false,
+        editForm: {},
+        problemColumns: [
+          {title: '#', width: 60, render: (h, params) => h('span', params.index + 1)},
+          {title: '题目', render: (h, params) => h('a', {
+            style: {color: '#2d8cf0'},
+            on: {click: () => this.goProblem(params.row)}
+          }, params.row._id + ' · ' + params.row.title)},
+          {title: '难度', key: 'difficulty', width: 100},
+          {title: '分值', key: 'score', width: 80},
+          {title: '对拍', width: 100, render: (h, params) => params.row.bundle_mode
+            ? h('Tag', {props: {color: 'purple'}}, '已开启')
+            : h('span', '—')},
+          {title: '我的结果', width: 120, render: (h, params) => {
+            const value = params.row.my_result
+            if (value === null || value === undefined) {
+              return h('Tag', {props: {color: 'default'}}, '未提交')
+            }
+            return h('Tag', {props: {color: this.resultColor(value)}}, this.resultText(value))
+          }},
+          {title: '操作', width: 300, render: (h, params) => h('div', [
+            h('Button', {
+              props: {size: 'small', disabled: params.index === 0},
+              on: {click: () => this.move(params.index, -1)}
+            }, '上移'),
+            h('Button', {
+              props: {size: 'small', disabled: params.index === this.problems.length - 1},
+              style: {marginLeft: '4px'},
+              on: {click: () => this.move(params.index, 1)}
+            }, '下移'),
+            h('Button', {
+              props: {size: 'small'},
+              style: {marginLeft: '4px'},
+              on: {click: () => this.openBundle(params.row)}
+            }, '捆绑'),
+            h('Button', {
+              props: {size: 'small', type: 'error'},
+              style: {marginLeft: '4px'},
+              on: {click: () => this.removeProblem(params.row)}
+            }, '移除')
+          ])}
+        ],
+        problemColumnsStudent: [
+          {title: '#', width: 60, render: (h, params) => h('span', params.index + 1)},
+          {title: '题目', render: (h, params) => h('a', {
+            style: {color: '#2d8cf0'},
+            on: {click: () => this.goProblem(params.row)}
+          }, params.row._id + ' · ' + params.row.title)},
+          {title: '难度', key: 'difficulty', width: 100},
+          {title: '分值', key: 'score', width: 80},
+          {title: '对拍', width: 100, render: (h, params) => params.row.bundle_mode
+            ? h('Tag', {props: {color: 'purple'}}, '捆绑计分')
+            : h('span', '—')},
+          {title: '我的结果', width: 120, render: (h, params) => {
+            const value = params.row.my_result
+            if (value === null || value === undefined) {
+              return h('Tag', {props: {color: 'default'}}, '未提交')
+            }
+            return h('Tag', {props: {color: this.resultColor(value)}}, this.resultText(value))
+          }}
+        ],
+        pickerColumns: [
+          {title: '题号', key: '_id', width: 100},
+          {title: '标题', key: 'title'},
+          {title: '难度', key: 'difficulty', width: 100},
+          {title: '操作', width: 90, render: (h, params) => h('Button', {
+            props: {size: 'small', type: 'primary', disabled: this.existingIds.indexOf(params.row.id) !== -1},
+            on: {click: () => this.addProblem(params.row)}
+          }, this.existingIds.indexOf(params.row.id) !== -1 ? '已添加' : '添加')}
+        ],
+        progressColumns: [
+          {title: '成员', key: 'username'},
+          {title: '姓名', key: 'real_name'},
+          {title: '角色', width: 100, render: (h, params) => h('Tag', {
+            props: {color: params.row.role === 'teacher' ? 'blue' : 'green'}
+          }, params.row.role === 'teacher' ? '教师' : '学生')},
+          {title: '解决数', key: 'solved_count', width: 100},
+          {title: '已完成题目', render: (h, params) => h('span', params.row.solved.length
+            ? params.row.solved.map(id => this.problemLabel(id)).join('、') : '—')}
+        ],
+        papers: [],
+        paperPickerVisible: false,
+        paperCategories: [],
+        paperCategoryId: '',
+        paperKeyword: '',
+        paperPickerRows: [],
+        paperColumns: [
+          {title: '试卷', render: (h, params) => h('a', {
+            style: {color: '#2d8cf0'},
+            on: {click: () => this.goPaper(params.row)}
+          }, params.row.title)},
+          {title: '分类', width: 120, render: (h, params) => h('span', params.row.category_name || '未分类')},
+          {title: '题数', key: 'question_count', width: 80},
+          {title: '总分', key: 'total_score', width: 80},
+          {title: '我的成绩', width: 120, render: (h, params) => h('span',
+            params.row.my_best === null || params.row.my_best === undefined
+              ? '未作答' : params.row.my_best + ' / ' + params.row.total_score)},
+          {title: '操作', width: 140, render: (h, params) => {
+            if (this.exercise.can_manage) {
+              return h('Button', {
+                props: {size: 'small', type: 'error'},
+                on: {click: () => this.removePaper(params.row)}
+              }, '移除')
+            }
+            return h('Button', {
+              props: {size: 'small', type: 'primary'},
+              on: {click: () => this.goPaper(params.row)}
+            }, '去答题')
+          }}
+        ],
+        paperPickerColumns: [
+          {title: '试卷', key: 'title'},
+          {title: '分类', width: 120, render: (h, params) => h('span', params.row.category_name || '未分类')},
+          {title: '题数', key: 'question_count', width: 80},
+          {title: '总分', key: 'total_score', width: 80},
+          {title: '操作', width: 100, render: (h, params) => h('Button', {
+            props: {
+              size: 'small',
+              type: 'primary',
+              disabled: this.papers.some(item => item.id === params.row.id)
+            },
+            on: {click: () => this.addPaper(params.row)}
+          }, this.papers.some(item => item.id === params.row.id) ? '已添加' : '添加')}
+        ]
+      }
+    },
+    computed: {
+      statusInfo () {
+        return STATUS[this.exercise.status] || STATUS.underway
+      },
+      existingIds () {
+        return this.problems.map(item => item.id)
+      }
+    },
+    mounted () {
+      this.load()
+    },
+    watch: {
+      '$route' () {
+        this.load()
+      }
+    },
+    methods: {
+      load () {
+        api.getExercise(this.$route.params.exerciseId).then(res => {
+          this.exercise = res.data.data
+          this.problems = this.exercise.problems || []
+          this.papers = this.exercise.papers || []
+          if (this.exercise.can_manage) {
+            this.loadProgress()
+          }
+        }, () => {
+          this.$router.push({name: 'class-list'})
+        })
+      },
+      loadProgress () {
+        api.getExerciseProgress(this.exercise.id).then(res => {
+          this.progress = res.data.data.members
+        }, () => {})
+      },
+      formatTime (value) {
+        return value ? new Date(value).toLocaleString() : ''
+      },
+      goClass () {
+        this.$router.push({name: 'class-details', params: {classId: this.exercise.class_id}})
+      },
+      goProblem (row) {
+        this.$router.push({name: 'problem-details', params: {problemID: row._id}})
+      },
+      resultText (value) {
+        return (RESULTS[value] || RESULTS[String(value)] || {text: '未知'}).text
+      },
+      resultColor (value) {
+        return (RESULTS[value] || RESULTS[String(value)] || {color: 'default'}).color
+      },
+      problemLabel (id) {
+        const item = this.problems.find(problem => problem.id === id)
+        return item ? item._id : id
+      },
+      openPicker () {
+        this.keyword = ''
+        this.pickerRows = []
+        this.pickerVisible = true
+        this.search()
+      },
+      search () {
+        api.searchClassProblems({keyword: this.keyword, limit: 50}).then(res => {
+          this.pickerRows = res.data.data.results
+        }, () => {})
+      },
+      addProblem (row) {
+        api.addExerciseProblem({exercise_id: this.exercise.id, problem_id: row.id, score: this.addScore})
+          .then(() => {
+            this.$info('已添加')
+            this.load()
+          }, () => {})
+      },
+      addByProblemIds () {
+        const ids = (this.problemIdsInput || '').trim()
+        if (!ids) {
+          this.$error('请输入题目 ID，多个用逗号分隔')
+          return
+        }
+        this.batchAdding = true
+        api.batchAddExerciseProblems({exercise_id: this.exercise.id, ids}).then(res => {
+          this.batchAdding = false
+          const result = res.data.data
+          this.$info('成功添加 ' + result.added.length + ' 道，失败 ' + result.failed.length + ' 道')
+          if (result.failed.length) {
+            this.$error(result.failed.map(item => item.id + '：' + item.reason).join('；'))
+          }
+          this.problemIdsInput = ''
+          this.load()
+        }, () => {
+          this.batchAdding = false
+        })
+      },
+      addPapersByIds () {
+        const tokens = (this.paperIdsInput || '').split(/[,，\s]+/).filter(item => item)
+        if (!tokens.length) {
+          this.$error('请输入试卷 ID，多个用逗号分隔')
+          return
+        }
+        this.paperAdding = true
+        let success = 0
+        let failed = 0
+        const next = (index) => {
+          if (index >= tokens.length) {
+            this.paperAdding = false
+            this.$info('成功添加 ' + success + ' 份，失败 ' + failed + ' 份')
+            this.paperIdsInput = ''
+            this.load()
+            return
+          }
+          const paperId = parseInt(tokens[index], 10)
+          if (!paperId) {
+            failed++
+            next(index + 1)
+            return
+          }
+          api.addExercisePaper({exercise_id: this.exercise.id, paper_id: paperId}).then(() => {
+            success++
+          }, () => {
+            failed++
+          }).then(() => next(index + 1))
+        }
+        next(0)
+      },
+      copyProblemIds () {
+        this.copyText(this.problems.map(item => item._id).join(','), '题目 ID ')
+      },
+      copyPaperIds () {
+        this.copyText(this.papers.map(item => item.id).join(','), '试卷 ID ')
+      },
+      copyText (text, label) {
+        if (!text) {
+          this.$error('没有可复制的 ID')
+          return
+        }
+        this.$copyText(text).then(() => {
+          this.$info(label + '已复制')
+        }, () => {
+          this.$error('复制失败')
+        })
+      },
+      openBundle (row) {
+        this.bundleForm = {
+          exercise_id: this.exercise.id,
+          problem_id: row.id,
+          bundle_mode: !!row.bundle_mode,
+          bundlesText: (row.bundles || [])
+            .map(item => (item.cases || []).join(',') + '=' + item.score).join('\n'),
+          test_case_count: row.test_case_count || 0
+        }
+        this.bundleVisible = true
+      },
+      parseBundles (text) {
+        const bundles = []
+        ;(text || '').split('\n').forEach(line => {
+          const trimmed = line.trim()
+          if (!trimmed) return
+          const matched = trimmed.match(/^([\d,，\s]+)[=＝]\s*(\d+)$/)
+          if (!matched) return
+          const cases = matched[1].split(/[,，\s]+/).map(item => item.trim()).filter(item => item)
+          if (cases.length) {
+            bundles.push({cases, score: parseInt(matched[2], 10)})
+          }
+        })
+        return bundles
+      },
+      saveBundle () {
+        const form = this.bundleForm
+        const bundles = this.parseBundles(form.bundlesText)
+        if (form.bundle_mode && bundles.length === 0) {
+          this.$error('请至少配置一组捆绑测试点，格式如：1,2=30')
+          return
+        }
+        api.setExerciseBundle({
+          exercise_id: form.exercise_id,
+          problem_id: form.problem_id,
+          bundle_mode: !!form.bundle_mode,
+          bundles: form.bundle_mode ? bundles : []
+        }).then(() => {
+          this.$info('已保存')
+          this.bundleVisible = false
+          this.load()
+        }, () => {})
+      },
+      goPaper (row) {
+        this.$router.push({
+          name: 'class-paper',
+          params: {paperId: row.id},
+          query: {exercise_id: this.exercise.id}
+        })
+      },
+      openPaperPicker () {
+        this.paperPickerVisible = true
+        this.paperKeyword = ''
+        this.paperCategoryId = ''
+        api.getPaperCategories().then(res => {
+          this.paperCategories = res.data.data
+        }, () => {})
+        this.searchPapers()
+      },
+      searchPapers () {
+        api.getExercisePaperSelector({
+          keyword: this.paperKeyword,
+          category_id: this.paperCategoryId || undefined,
+          limit: 50
+        }).then(res => {
+          this.paperPickerRows = res.data.data.results
+        }, () => {})
+      },
+      addPaper (row) {
+        api.addExercisePaper({exercise_id: this.exercise.id, paper_id: row.id}).then(() => {
+          this.$info('试卷已加入题单')
+          this.load()
+        }, () => {})
+      },
+      removePaper (row) {
+        this.$Modal.confirm({
+          title: '移除试卷',
+          content: '确定从题单中移除「' + row.title + '」？',
+          onOk: () => {
+            api.removeExercisePaper(this.exercise.id, row.id).then(() => {
+              this.load()
+            }, () => {})
+          }
+        })
+      },
+      removeProblem (row) {
+        api.removeExerciseProblem(this.exercise.id, row.id).then(() => {
+          this.load()
+        }, () => {})
+      },
+      move (index, direction) {
+        const target = index + direction
+        if (target < 0 || target >= this.problems.length) return
+        const list = this.problems.slice()
+        const tmp = list[index]
+        list[index] = list[target]
+        list[target] = tmp
+        api.updateExerciseProblems({
+          exercise_id: this.exercise.id,
+          problems: list.map((item, order) => ({problem_id: item.id, score: item.score, order_index: order}))
+        }).then(() => {
+          this.load()
+        }, () => {})
+      },
+      togglePublish () {
+        api.updateExercise({
+          id: this.exercise.id,
+          title: this.exercise.title,
+          description: this.exercise.description,
+          rule_type: this.exercise.rule_type,
+          start_time: this.exercise.start_time,
+          end_time: this.exercise.end_time,
+          visible: !this.exercise.visible,
+          real_time_rank: this.exercise.real_time_rank
+        }).then(() => {
+          this.$info(this.exercise.visible ? '已撤回' : '已发布')
+          this.load()
+        }, () => {})
+      },
+      openEdit () {
+        this.editForm = {
+          id: this.exercise.id,
+          title: this.exercise.title,
+          description: this.exercise.description,
+          rule_type: this.exercise.rule_type,
+          start_time: this.exercise.start_time ? new Date(this.exercise.start_time) : new Date(),
+          end_time: this.exercise.end_time ? new Date(this.exercise.end_time) : null,
+          visible: this.exercise.visible,
+          real_time_rank: this.exercise.real_time_rank
+        }
+        this.editVisible = true
+      },
+      saveEdit () {
+        const data = Object.assign({}, this.editForm, {
+          start_time: this.editForm.start_time ? new Date(this.editForm.start_time).toISOString() : null,
+          end_time: this.editForm.end_time ? new Date(this.editForm.end_time).toISOString() : null
+        })
+        this.saving = true
+        api.updateExercise(data).then(() => {
+          this.saving = false
+          this.editVisible = false
+          this.load()
+        }, () => {
+          this.saving = false
+        })
+      },
+      removeExercise () {
+        this.$Modal.confirm({
+          title: '删除题单',
+          content: '确定删除该题单？',
+          onOk: () => {
+            api.deleteExercise(this.exercise.id).then(() => {
+              this.goClass()
+            }, () => {})
+          }
+        })
+      }
+    }
+  }
+</script>
+
+<style lang="less" scoped>
+  #exercise-detail {
+    .back {
+      cursor: pointer;
+      color: #2d8cf0;
+      margin-right: 6px;
+    }
+    .title-name {
+      font-size: 18px;
+      margin-right: 8px;
+    }
+    .class-tabs {
+      border-bottom: 1px solid #e8eaec;
+      margin: 12px 0 16px;
+      span {
+        display: inline-block;
+        padding: 8px 16px;
+        cursor: pointer;
+        color: #515a6e;
+        &.active {
+          color: #2d8cf0;
+          border-bottom: 2px solid #2d8cf0;
+        }
+      }
+    }
+    .exercise-meta {
+      color: #666;
+      margin-bottom: 8px;
+      span {
+        margin-right: 20px;
+      }
+      .switch {
+        color: #2d8cf0;
+      }
+    }
+    .description {
+      color: #666;
+      margin-bottom: 12px;
+      white-space: pre-wrap;
+    }
+    .problem-title {
+      color: #2d8cf0;
+    }
+    .section-title {
+      margin: 22px 0 10px;
+    }
+    .paper-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 22px;
+      .section-title {
+        margin: 0;
+      }
+    }
+    .problem-toolbar {
+      text-align: right;
+      margin-bottom: 8px;
+    }
+    .bundle-hint {
+      color: #80848f;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .picker-bar {
+      display: flex;
+      align-items: center;
+      .score-label {
+        margin: 0 8px 0 16px;
+        color: #666;
+      }
+    }
+  }
+</style>

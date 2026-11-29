@@ -1,0 +1,223 @@
+from django.db import models
+from django.db.models import JSONField
+from django.utils.timezone import now
+
+from account.models import User
+from problem.models import Problem
+from utils.constants import ContestRuleType
+from utils.models import RichTextField
+
+
+class ClassMemberRole:
+    TEACHER = "teacher"
+    STUDENT = "student"
+
+
+class ExerciseStatus:
+    NOT_START = "not_start"
+    UNDERWAY = "underway"
+    ENDED = "ended"
+
+
+class ClassInfo(models.Model):
+    name = models.TextField()
+    description = RichTextField(default="")
+    # null / blank 表示不需要密码即可加入
+    join_password = models.TextField(null=True, blank=True)
+    # 是否在"班级广场"里公开展示
+    visible = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    create_time = models.DateTimeField(auto_now_add=True)
+    last_update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "class_info"
+        ordering = ("-create_time",)
+
+    def is_teacher(self, user):
+        if not user.is_authenticated:
+            return False
+        if user.is_super_admin() or self.created_by_id == user.id:
+            return True
+        return self.members.filter(user_id=user.id, role=ClassMemberRole.TEACHER).exists()
+
+    def has_password(self):
+        return bool(self.join_password)
+
+
+class ClassMember(models.Model):
+    class_info = models.ForeignKey(ClassInfo, related_name="members", on_delete=models.CASCADE)
+    user = models.ForeignKey(User, related_name="class_memberships", on_delete=models.CASCADE)
+    role = models.TextField(default=ClassMemberRole.STUDENT)
+    join_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "class_member"
+        unique_together = (("class_info", "user"),)
+        ordering = ("role", "join_time")
+
+    @property
+    def is_teacher(self):
+        return self.role == ClassMemberRole.TEACHER or self.class_info.created_by_id == self.user_id
+
+
+class ClassExercise(models.Model):
+    class_info = models.ForeignKey(ClassInfo, related_name="exercises", on_delete=models.CASCADE)
+    title = models.TextField()
+    description = RichTextField(default="")
+    rule_type = models.TextField(default=ContestRuleType.ACM)
+    start_time = models.DateTimeField()
+    # null 表示长期开放
+    end_time = models.DateTimeField(null=True, blank=True)
+    # false = 草稿，仅教师可见
+    visible = models.BooleanField(default=False)
+    real_time_rank = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    create_time = models.DateTimeField(auto_now_add=True)
+    last_update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "class_exercise"
+        ordering = ("-start_time", "-id")
+
+    @property
+    def status(self):
+        cur = now()
+        if cur < self.start_time:
+            return ExerciseStatus.NOT_START
+        if self.end_time and cur > self.end_time:
+            return ExerciseStatus.ENDED
+        return ExerciseStatus.UNDERWAY
+
+
+class ClassExerciseProblem(models.Model):
+    exercise = models.ForeignKey(ClassExercise, related_name="exercise_problems", on_delete=models.CASCADE)
+    problem = models.ForeignKey(Problem, related_name="class_exercise_links", on_delete=models.CASCADE)
+    order_index = models.IntegerField(default=0)
+    score = models.IntegerField(default=100)
+    # 对拍模式（捆绑测试点）：bundles 形如 [{"cases": ["1", "2"], "score": 30}]
+    bundle_mode = models.BooleanField(default=False)
+    bundles = JSONField(default=list)
+
+    class Meta:
+        db_table = "class_exercise_problem"
+        unique_together = (("exercise", "problem"),)
+        ordering = ("order_index", "id")
+
+
+class ClassInvitationStatus:
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
+class ClassInvitation(models.Model):
+    """教师发出的班级邀请，需要学生同意后才会成为班级成员。"""
+    class_info = models.ForeignKey(ClassInfo, related_name="invitations", on_delete=models.CASCADE)
+    user = models.ForeignKey(User, related_name="class_invitations", on_delete=models.CASCADE)
+    invited_by = models.ForeignKey(User, related_name="sent_class_invitations", on_delete=models.CASCADE)
+    status = models.TextField(default=ClassInvitationStatus.PENDING)
+    create_time = models.DateTimeField(auto_now_add=True)
+    update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "class_invitation"
+        unique_together = (("class_info", "user"),)
+        ordering = ("-create_time",)
+
+
+class PaperQuestionType:
+    SINGLE = "single"        # 单选
+    MULTIPLE = "multiple"    # 多选
+    JUDGE = "judge"          # 判断
+    FILL = "fill"            # 填空
+
+
+PAPER_QUESTION_TYPES = (
+    PaperQuestionType.SINGLE,
+    PaperQuestionType.MULTIPLE,
+    PaperQuestionType.JUDGE,
+    PaperQuestionType.FILL,
+)
+
+
+class PaperCategory(models.Model):
+    name = models.TextField()
+    order_index = models.IntegerField(default=0)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "paper_category"
+        ordering = ("order_index", "id")
+
+
+class ClassPaper(models.Model):
+    """试卷：class_info 为空表示全局试卷库（管理员后台导入），否则属于某个班级。"""
+    class_info = models.ForeignKey(ClassInfo, related_name="papers", null=True, blank=True,
+                                   on_delete=models.CASCADE)
+    category = models.ForeignKey(PaperCategory, related_name="papers", null=True, blank=True,
+                                 on_delete=models.SET_NULL)
+    title = models.TextField()
+    description = RichTextField(default="")
+    start_time = models.DateTimeField()
+    end_time = models.DateTimeField(null=True, blank=True)
+    visible = models.BooleanField(default=False)
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    create_time = models.DateTimeField(auto_now_add=True)
+    last_update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "class_paper"
+        ordering = ("-start_time", "-id")
+
+    @property
+    def status(self):
+        cur = now()
+        if cur < self.start_time:
+            return ExerciseStatus.NOT_START
+        if self.end_time and cur > self.end_time:
+            return ExerciseStatus.ENDED
+        return ExerciseStatus.UNDERWAY
+
+
+class ClassPaperQuestion(models.Model):
+    paper = models.ForeignKey(ClassPaper, related_name="questions", on_delete=models.CASCADE)
+    question_type = models.TextField(default=PaperQuestionType.SINGLE)
+    content = models.TextField()
+    # [{"key": "A", "text": "..."}]，判断题为空列表，前端固定显示正确/错误
+    options = JSONField(default=list)
+    # single: "A" / multiple: ["A", "C"] / judge: true / fill: ["答案1", "答案2"]
+    answer = JSONField(default=list)
+    score = models.IntegerField(default=5)
+    analysis = models.TextField(default="", blank=True)
+    order_index = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "class_paper_question"
+        ordering = ("order_index", "id")
+
+
+class ClassPaperSubmission(models.Model):
+    paper = models.ForeignKey(ClassPaper, related_name="submissions", on_delete=models.CASCADE)
+    user = models.ForeignKey(User, related_name="paper_submissions", on_delete=models.CASCADE)
+    answers = JSONField(default=dict)
+    score = models.IntegerField(default=0)
+    detail = JSONField(default=list)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "class_paper_submission"
+        ordering = ("-create_time",)
+
+
+class ClassExercisePaper(models.Model):
+    """班级题单里挂载的试卷（全局试卷库或班级自己创建的试卷）。"""
+    exercise = models.ForeignKey(ClassExercise, related_name="exercise_papers", on_delete=models.CASCADE)
+    paper = models.ForeignKey(ClassPaper, related_name="exercise_links", on_delete=models.CASCADE)
+    order_index = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "class_exercise_paper"
+        unique_together = (("exercise", "paper"),)
+        ordering = ("order_index", "id")
+

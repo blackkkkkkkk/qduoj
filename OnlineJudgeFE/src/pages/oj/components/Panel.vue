@@ -24,7 +24,7 @@
       padding: {
         required: false,
         type: Number,
-        default: 0
+        default: 24
       },
       disHover: {
         required: false,
@@ -45,7 +45,7 @@
 
   .panel-title {
     .section-title;
-    padding: 5px 15px;
+    padding: 5px 24px;
   }
 
   .panel-extra {

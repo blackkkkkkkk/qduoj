@@ -139,19 +139,20 @@
             </el-form-item>
           </el-col>
           <el-col :span="4">
-            <el-form-item label="Start Number" prop="number_from" required>
-              <el-input-number v-model="formGenerateUser.number_from" style="width: 100%"></el-input-number>
+            <el-form-item label="Start Number">
+              <el-input-number v-model="formGenerateUser.number_from" :min="1" placeholder="可留空"
+                               style="width: 100%"></el-input-number>
             </el-form-item>
           </el-col>
           <el-col :span="4">
-            <el-form-item label="End Number" prop="number_to" required>
-              <el-input-number v-model="formGenerateUser.number_to" style="width: 100%"></el-input-number>
+            <el-form-item label="End Number">
+              <el-input-number v-model="formGenerateUser.number_to" :min="1" placeholder="可留空"
+                               style="width: 100%"></el-input-number>
             </el-form-item>
           </el-col>
           <el-col :span="4">
-            <el-form-item label="Password Length" prop="password_length" required>
-              <el-input v-model="formGenerateUser.password_length"
-                        placeholder="Password Length"></el-input>
+            <el-form-item label="Default Password">
+              <el-input value="12345678" disabled></el-input>
             </el-form-item>
           </el-col>
         </el-row>
@@ -159,15 +160,21 @@
         <el-form-item>
           <el-button type="primary" @click="generateUser" icon="el-icon-fa-users" :loading="loadingGenerate">Generate & Export
           </el-button>
-          <span class="userPreview" v-if="formGenerateUser.number_from && formGenerateUser.number_to &&
-                                          formGenerateUser.number_from <= formGenerateUser.number_to">
-            The usernames will be {{formGenerateUser.prefix + formGenerateUser.number_from + formGenerateUser.suffix}},
-            <span v-if="formGenerateUser.number_from + 1 < formGenerateUser.number_to">
-              {{formGenerateUser.prefix + (formGenerateUser.number_from + 1) + formGenerateUser.suffix + '...'}}
-            </span>
-            <span v-if="formGenerateUser.number_from + 1 <= formGenerateUser.number_to">
-              {{formGenerateUser.prefix + formGenerateUser.number_to + formGenerateUser.suffix}}
-            </span>
+          <span class="userPreview" v-if="formGenerateUser.prefix || formGenerateUser.suffix ||
+                                          formGenerateUser.number_from || formGenerateUser.number_to">
+            <template v-if="formGenerateUser.number_from && formGenerateUser.number_to &&
+                            formGenerateUser.number_from <= formGenerateUser.number_to">
+              The usernames will be
+              <b>{{formGenerateUser.prefix + formGenerateUser.number_from + formGenerateUser.suffix}}</b>
+              <template v-if="formGenerateUser.number_to > formGenerateUser.number_from">
+                ~ <b>{{formGenerateUser.prefix + formGenerateUser.number_to + formGenerateUser.suffix}}</b>
+              </template>
+            </template>
+            <template v-else>
+              The username will be
+              <b>{{formGenerateUser.prefix + formGenerateUser.suffix}}</b>
+              （编号留空时只生成一个用户）
+            </template>
           </span>
         </el-form-item>
       </el-form>
@@ -283,9 +290,8 @@
         formGenerateUser: {
           prefix: '',
           suffix: '',
-          number_from: 0,
-          number_to: 0,
-          password_length: 8
+          number_from: null,
+          number_to: null
         }
       }
     },

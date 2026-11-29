@@ -18,7 +18,9 @@ import {
 } from '../views'
 
 import * as Contest from '@oj/views/contest'
+import * as Class from '@oj/views/class'
 import * as Setting from '@oj/views/setting'
+import * as Solution from '@oj/views/solution'
 
 export default [
   {
@@ -112,6 +114,42 @@ export default [
         component: Contest.ACMContestHelper
       }
     ]
+  },
+  {
+    name: 'class-list',
+    path: '/class',
+    meta: {requiresAuth: true, title: 'Classes'},
+    component: Class.ClassList
+  },
+  {
+    name: 'problem-solutions',
+    path: '/problem/:problemID/solutions',
+    meta: {title: 'Problem Solutions'},
+    component: Solution.SolutionList
+  },
+  {
+    name: 'solution-detail',
+    path: '/solution/:solutionId',
+    meta: {title: 'Solution'},
+    component: Solution.SolutionDetail
+  },
+  {
+    name: 'class-exercise',
+    path: '/class/exercise/:exerciseId',
+    meta: {requiresAuth: true, title: 'Class Exercise'},
+    component: Class.ClassExercise
+  },
+  {
+    name: 'class-paper',
+    path: '/class/paper/:paperId',
+    meta: {requiresAuth: true, title: 'Class Paper'},
+    component: Class.ClassPaper
+  },
+  {
+    name: 'class-details',
+    path: '/class/:classId',
+    meta: {requiresAuth: true, title: 'Class Details'},
+    component: Class.ClassDetail
   },
   {
     name: 'acm-rank',

@@ -162,11 +162,29 @@ class GenerateUserAPI(APIView):
         Generate User
         """
         data = request.data
-        number_max_length = max(len(str(data["number_from"])), len(str(data["number_to"])))
-        if number_max_length + len(data["prefix"]) + len(data["suffix"]) > 32:
-            return self.error("Username should not more than 32 characters")
-        if data["number_from"] > data["number_to"]:
-            return self.error("Start number must be lower than end number")
+        prefix = data["prefix"]
+        suffix = data["suffix"]
+        number_from = data.get("number_from")
+        number_to = data.get("number_to")
+
+        if number_from is None and number_to is None:
+            # 不填编号：只生成一个用户，用户名 = 前缀 + 后缀
+            if not prefix and not suffix:
+                return self.error("Please fill in the prefix or suffix, or provide number range")
+            if len(prefix) + len(suffix) > 32:
+                return self.error("Username should not more than 32 characters")
+            usernames = [f"{prefix}{suffix}"]
+        else:
+            start = number_from if number_from is not None else number_to
+            end = number_to if number_to is not None else number_from
+            start = max(1, start)
+            end = max(1, end)
+            if start > end:
+                return self.error("Start number must be lower than end number")
+            number_max_length = max(len(str(start)), len(str(end)))
+            if number_max_length + len(prefix) + len(suffix) > 32:
+                return self.error("Username should not more than 32 characters")
+            usernames = [f"{prefix}{number}{suffix}" for number in range(start, end + 1)]
 
         file_id = rand_str(8)
         filename = f"/tmp/{file_id}.xlsx"
@@ -178,9 +196,9 @@ class GenerateUserAPI(APIView):
         i = 1
 
         user_list = []
-        for number in range(data["number_from"], data["number_to"] + 1):
-            raw_password = rand_str(data["password_length"])
-            user = User(username=f"{data['prefix']}{number}{data['suffix']}", password=make_password(raw_password))
+        raw_password = "12345678"
+        for username in usernames:
+            user = User(username=username, password=make_password(raw_password))
             user.raw_password = raw_password
             user_list.append(user)
 

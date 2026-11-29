@@ -1,0 +1,257 @@
+import json
+import re
+from datetime import timedelta
+
+from django.utils.dateparse import parse_datetime
+from django.utils.timezone import now
+
+from account.decorators import admin_role_required
+from utils.api import APIView, validate_serializer
+
+from ..models import (ClassPaper, ClassPaperQuestion, PaperCategory, PaperQuestionType)
+from ..serializers import (PaperListSerializer, PaperQuestionSerializer,
+                           PaperCategorySerializer, ImportPaperSerializer,
+                           CreatePaperCategorySerializer, EditPaperCategorySerializer,
+                           EditAdminPaperSerializer)
+
+QUESTION_TYPE_MAP = {
+    "单选": PaperQuestionType.SINGLE,
+    "多选": PaperQuestionType.MULTIPLE,
+    "判断": PaperQuestionType.JUDGE,
+    "填空": PaperQuestionType.FILL,
+}
+
+
+def to_bool(value):
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("true", "1", "t", "yes", "正确", "对")
+
+
+def normalize_question(item):
+    qtype = item.get("question_type") or item.get("type") or PaperQuestionType.SINGLE
+    options = []
+    for index, opt in enumerate(item.get("options") or []):
+        if isinstance(opt, str):
+            options.append({"key": chr(65 + index), "text": opt})
+        else:
+            options.append({"key": opt.get("key") or chr(65 + index), "text": opt.get("text", "")})
+    answer = item.get("answer")
+    if answer is None:
+        answer = item.get("answerText", "")
+    if qtype == PaperQuestionType.SINGLE:
+        matched = re.search(r"[A-H]", str(answer).upper())
+        answer = matched.group(0) if matched else ""
+    elif qtype == PaperQuestionType.MULTIPLE:
+        if isinstance(answer, list):
+            answer = [str(value).strip().upper() for value in answer]
+        else:
+            answer = re.findall(r"[A-H]", str(answer).upper())
+    elif qtype == PaperQuestionType.JUDGE:
+        answer = to_bool(answer)
+    elif qtype == PaperQuestionType.FILL:
+        if not isinstance(answer, list):
+            answer = re.split(r"[;；]", str(answer))
+        answer = [str(value).strip() for value in answer]
+    try:
+        score = int(item.get("score") or 5)
+    except (TypeError, ValueError):
+        score = 5
+    return {
+        "question_type": qtype,
+        "content": item.get("content", ""),
+        "options": options,
+        "answer": answer,
+        "score": max(1, min(1000, score)),
+        "analysis": item.get("analysis", "") or "",
+    }
+
+
+def parse_text_questions(text):
+    questions = []
+    current = None
+
+    def flush():
+        nonlocal current
+        if current and current["content"].strip():
+            questions.append(normalize_question(current))
+        current = None
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        matched = re.match(r"^\[(单选|多选|判断|填空)题?\]\s*(.*)$", line)
+        if matched:
+            flush()
+            current = {
+                "question_type": QUESTION_TYPE_MAP[matched.group(1)],
+                "content": matched.group(2).strip(),
+                "options": [],
+                "answer": "",
+                "score": 5,
+                "analysis": "",
+            }
+            continue
+        if not current:
+            continue
+        matched = re.match(r"^([A-H])\s*[.、．:：]\s*(.+)$", line)
+        if matched and current["question_type"] in (PaperQuestionType.SINGLE,
+                                                   PaperQuestionType.MULTIPLE):
+            current["options"].append({"key": matched.group(1), "text": matched.group(2).strip()})
+            continue
+        matched = re.match(r"^答案\s*[：:]\s*(.*)$", line)
+        if matched:
+            current["answer"] = matched.group(1).strip()
+            continue
+        matched = re.match(r"^分值\s*[：:]\s*(\d+)", line)
+        if matched:
+            current["score"] = int(matched.group(1))
+            continue
+        matched = re.match(r"^解析\s*[：:]\s*(.*)$", line)
+        if matched:
+            current["analysis"] = matched.group(1).strip()
+            continue
+        current["content"] += ("\n" if current["content"] else "") + line
+    flush()
+    return questions
+
+
+def parse_questions(content):
+    text = (content or "").strip()
+    if not text:
+        return []
+    if text[0] in "[{":
+        try:
+            data = json.loads(text)
+            if not isinstance(data, list):
+                data = data.get("questions", [])
+            return [normalize_question(item) for item in data]
+        except (ValueError, TypeError):
+            pass
+    return parse_text_questions(text)
+
+
+def parse_dt(value):
+    if not value:
+        return None
+    if hasattr(value, "isoformat"):
+        return value
+    return parse_datetime(value)
+
+
+class PaperCategoryAPI(APIView):
+    @admin_role_required
+    def get(self, request):
+        categories = PaperCategory.objects.all()
+        return self.success(PaperCategorySerializer(categories, many=True).data)
+
+    @admin_role_required
+    @validate_serializer(CreatePaperCategorySerializer)
+    def post(self, request):
+        data = request.data
+        category = PaperCategory.objects.create(name=data["name"],
+                                                order_index=data.get("order_index", 0))
+        return self.success(PaperCategorySerializer(category).data)
+
+    @admin_role_required
+    @validate_serializer(EditPaperCategorySerializer)
+    def put(self, request):
+        data = request.data
+        category = PaperCategory.objects.filter(id=data["id"]).first()
+        if not category:
+            return self.error("Category does not exist")
+        category.name = data["name"]
+        category.order_index = data.get("order_index", category.order_index)
+        category.save()
+        return self.success(PaperCategorySerializer(category).data)
+
+    @admin_role_required
+    def delete(self, request):
+        category = PaperCategory.objects.filter(id=request.GET.get("id")).first()
+        if not category:
+            return self.error("Category does not exist")
+        category.delete()
+        return self.success()
+
+
+class AdminPaperAPI(APIView):
+    @admin_role_required
+    def get(self, request):
+        paper_id = request.GET.get("id")
+        if paper_id:
+            paper = ClassPaper.objects.filter(id=paper_id, class_info__isnull=True).first()
+            if not paper:
+                return self.error("Paper does not exist")
+            data = PaperListSerializer(paper).data
+            data["questions"] = PaperQuestionSerializer(paper.questions.all(), many=True).data
+            return self.success(data)
+        papers = ClassPaper.objects.filter(class_info__isnull=True).select_related(
+            "created_by", "category")
+        keyword = request.GET.get("keyword")
+        if keyword:
+            papers = papers.filter(title__icontains=keyword)
+        category_id = request.GET.get("category_id")
+        if category_id:
+            papers = papers.filter(category_id=category_id)
+        try:
+            limit = min(max(int(request.GET.get("limit", "20")), 1), 100)
+            offset = max(int(request.GET.get("offset", "0")), 0)
+        except ValueError:
+            limit, offset = 20, 0
+        return self.success({
+            "results": PaperListSerializer(papers[offset:offset + limit], many=True).data,
+            "total": papers.count(),
+        })
+
+    @admin_role_required
+    @validate_serializer(ImportPaperSerializer)
+    def post(self, request):
+        data = request.data
+        questions = parse_questions(data["content"])
+        if not questions:
+            return self.error("没有解析到题目，请检查导入内容格式")
+        category = None
+        if data.get("category_id"):
+            category = PaperCategory.objects.filter(id=data["category_id"]).first()
+        paper = ClassPaper.objects.create(
+            class_info=None,
+            category=category,
+            title=data["title"],
+            description=data.get("description") or "",
+            start_time=now() - timedelta(days=1),
+            end_time=None,
+            visible=True,
+            created_by=request.user)
+        for index, item in enumerate(questions):
+            ClassPaperQuestion.objects.create(paper=paper, order_index=index, **item)
+        result = PaperListSerializer(paper).data
+        result["questions"] = PaperQuestionSerializer(paper.questions.all(), many=True).data
+        return self.success(result)
+
+    @admin_role_required
+    @validate_serializer(EditAdminPaperSerializer)
+    def put(self, request):
+        data = request.data
+        paper = ClassPaper.objects.filter(id=data["id"], class_info__isnull=True).first()
+        if not paper:
+            return self.error("Paper does not exist")
+        paper.title = data["title"]
+        paper.description = data.get("description") or ""
+        paper.category = PaperCategory.objects.filter(id=data["category_id"]).first() \
+            if data.get("category_id") else None
+        if data.get("start_time"):
+            paper.start_time = parse_dt(data["start_time"])
+        paper.end_time = parse_dt(data.get("end_time"))
+        paper.visible = data.get("visible", paper.visible)
+        paper.save()
+        return self.success(PaperListSerializer(paper).data)
+
+    @admin_role_required
+    def delete(self, request):
+        paper = ClassPaper.objects.filter(
+            id=request.GET.get("id"), class_info__isnull=True).first()
+        if not paper:
+            return self.error("Paper does not exist")
+        paper.delete()
+        return self.success()

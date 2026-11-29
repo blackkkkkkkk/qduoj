@@ -66,6 +66,7 @@
           {
             title: this.$i18n.t('m.When'),
             align: 'center',
+            width: 195,
             render: (h, params) => {
               return h('span', time.utcToLocal(params.row.create_time))
             }

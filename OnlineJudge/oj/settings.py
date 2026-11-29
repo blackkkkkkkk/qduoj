@@ -47,8 +47,10 @@ LOCAL_APPS = [
     'conf',
     'problem',
     'contest',
+    'class_group',
     'utils',
     'submission',
+    'solution',
     'options',
     'judge',
 ]
@@ -240,7 +242,10 @@ DRAMATIQ_RESULT_BACKEND = {
 }
 
 RAVEN_CONFIG = {
-    'dsn': 'https://b200023b8aed4d708fb593c5e0a6ad3d:1fddaba168f84fcf97e0d549faaeaff0@sentry.io/263057'
+    # Local deployments should not ship error reports to the upstream project's
+    # Sentry; set SENTRY_DSN to an empty string to disable it.
+    'dsn': get_env("SENTRY_DSN",
+                   'https://b200023b8aed4d708fb593c5e0a6ad3d:1fddaba168f84fcf97e0d549faaeaff0@sentry.io/263057')
 }
 
 IP_HEADER = "HTTP_X_REAL_IP"
