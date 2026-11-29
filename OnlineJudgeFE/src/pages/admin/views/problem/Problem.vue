@@ -4,6 +4,16 @@
     <Panel :title="title">
       <el-form ref="form" :model="problem" :rules="rules" label-position="top" label-width="70px">
         <el-row :gutter="20">
+          <el-col :span="24">
+            <el-form-item label="Markdown 模式">
+              <el-switch v-model="markdownMode"></el-switch>
+              <span style="margin-left: 10px; color: #999; font-size: 12px">
+                开启后描述/输入/输出/提示用 Markdown 文本编辑，前台自动渲染
+              </span>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
           <el-col :span="6">
             <el-form-item prop="_id" :label="$t('m.Display_ID')"
                           :required="this.routeName === 'create-contest-problem' || this.routeName === 'edit-contest-problem'">
@@ -19,19 +29,25 @@
         <el-row :gutter="20">
           <el-col :span="24">
             <el-form-item prop="description" :label="$t('m.Description')" required>
-              <Simditor v-model="problem.description"></Simditor>
+              <Simditor v-if="!markdownMode" v-model="problem.description"></Simditor>
+              <el-input v-else v-model="problem.description" type="textarea" :rows="8"
+                        placeholder="支持 Markdown：**粗体**、`代码`、代码块、列表、标题、链接等"></el-input>
             </el-form-item>
           </el-col>
         </el-row>
         <el-row :gutter="20">
           <el-col :span="24">
             <el-form-item prop="input_description" :label="$t('m.Input_Description')" required>
-              <Simditor v-model="problem.input_description"></Simditor>
+              <Simditor v-if="!markdownMode" v-model="problem.input_description"></Simditor>
+              <el-input v-else v-model="problem.input_description" type="textarea" :rows="4"
+                        placeholder="支持 Markdown"></el-input>
             </el-form-item>
           </el-col>
           <el-col :span="24">
             <el-form-item prop="output_description" :label="$t('m.Output_Description')" required>
-              <Simditor v-model="problem.output_description"></Simditor>
+              <Simditor v-if="!markdownMode" v-model="problem.output_description"></Simditor>
+              <el-input v-else v-model="problem.output_description" type="textarea" :rows="4"
+                        placeholder="支持 Markdown"></el-input>
             </el-form-item>
           </el-col>
         </el-row>
@@ -148,7 +164,9 @@
           </button>
         </div>
         <el-form-item style="margin-top: 20px" :label="$t('m.Hint')">
-          <Simditor v-model="problem.hint" placeholder=""></Simditor>
+          <Simditor v-if="!markdownMode" v-model="problem.hint" placeholder=""></Simditor>
+          <el-input v-else v-model="problem.hint" type="textarea" :rows="4"
+                    placeholder="支持 Markdown"></el-input>
         </el-form-item>
         <el-form-item :label="$t('m.Code_Template')">
           <el-row>
@@ -306,6 +324,7 @@
         spjMode: '',
         disableRuleType: false,
         routeName: '',
+        markdownMode: false,
         error: {
           tags: '',
           spj: '',
@@ -375,6 +394,9 @@
             data.spj_language = data.spj_language || 'C'
             this.problem = data
             this.testCaseUploaded = true
+            this.markdownMode = [data.description, data.input_description,
+              data.output_description, data.hint].some(text =>
+              text && !/<\/?[a-zA-Z][^>]*>/.test(text))
           })
         } else {
           this.title = this.$i18n.t('m.Add_Problem')

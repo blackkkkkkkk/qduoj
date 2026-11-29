@@ -6,13 +6,13 @@
         <div slot="title">{{problem.title}}</div>
         <div id="problem-content" class="markdown-body" v-katex>
           <p class="title">{{$t('m.Description')}}</p>
-          <p class="content" v-html=problem.description></p>
+          <p class="content" v-html="renderContent(problem.description)"></p>
           <!-- {{$t('m.music')}} -->
           <p class="title">{{$t('m.Input')}} <span v-if="problem.io_mode.io_mode=='File IO'">({{$t('m.FromFile')}}: {{ problem.io_mode.input }})</span></p>
-          <p class="content" v-html=problem.input_description></p>
+          <p class="content" v-html="renderContent(problem.input_description)"></p>
 
           <p class="title">{{$t('m.Output')}} <span v-if="problem.io_mode.io_mode=='File IO'">({{$t('m.ToFile')}}: {{ problem.io_mode.output }})</span></p>
-          <p class="content" v-html=problem.output_description></p>
+          <p class="content" v-html="renderContent(problem.output_description)"></p>
 
           <div v-for="(sample, index) of problem.samples" :key="index">
             <div class="flex-container sample">
@@ -37,7 +37,7 @@
           <div v-if="problem.hint">
             <p class="title">{{$t('m.Hint')}}</p>
             <Card dis-hover>
-              <div class="content" v-html=problem.hint></div>
+              <div class="content" v-html="renderContent(problem.hint)"></div>
             </Card>
           </div>
 
@@ -213,6 +213,7 @@
   import {FormMixin} from '@oj/components/mixins'
   import {JUDGE_STATUS, CONTEST_STATUS, buildProblemCodeKey} from '@/utils/constants'
   import api from '@oj/api'
+  import {renderMarkdown} from '@/utils/markdown'
   import {pie, largePie} from './chartData'
 
   // 只显示这些状态的图形占用
@@ -283,6 +284,21 @@
     },
     methods: {
       ...mapActions(['changeDomTitle']),
+      renderContent (text) {
+        if (!text) return ''
+        if (/<\/?[a-zA-Z][^>]*>/.test(text)) {
+          return text
+        }
+        return renderMarkdown(this.unescapeHtml(text))
+      },
+      unescapeHtml (text) {
+        return text
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&amp;/g, '&')
+      },
       init () {
         this.$Loading.start()
         this.contestID = this.$route.params.contestID
