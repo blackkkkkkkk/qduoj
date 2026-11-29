@@ -1,4 +1,5 @@
 <template>
+  <div>
   <Row type="flex" justify="space-around">
     <Col :span="20" id="status">
       <Alert :type="status.type" showIcon>
@@ -19,7 +20,7 @@
 
     <!--后台返info就显示出来， 权限控制放后台 -->
     <Col v-if="submission.info && !isCE" :span="20">
-      <Table stripe :loading="loading" :disabled-hover="true" :columns="columns" :data="submission.info.data"></Table>
+      <Table stripe :loading="loading" :disabled-hover="true" :columns="tableColumns" :data="submission.info.data"></Table>
     </Col>
 
     <Col :span="20">
@@ -39,6 +40,32 @@
     </Col>
   </Row>
 
+  <Modal v-model="caseVisible" :title="'测试点 ' + caseIndex + ' 详情'" :mask-closable="false"
+         width="900">
+    <div v-if="caseLoading" class="case-loading">加载中...</div>
+    <template v-else>
+      <div v-for="kind in ['input', 'output']" :key="kind" class="case-block">
+        <div class="case-head">
+          <span class="case-title">
+            {{ kind === 'input' ? '输入' : '期望输出' }}
+            <small v-if="caseData[kind]">（{{ formatSize(caseData[kind].size) }}）</small>
+          </span>
+          <span>
+            <Button size="small" :disabled="!caseData[kind]" @click="copyCase(kind)">
+              复制完整内容
+            </Button>
+            <Button size="small" type="primary" style="margin-left: 6px"
+                    :disabled="!caseData[kind]" @click="downloadCase(kind)">下载</Button>
+          </span>
+        </div>
+        <pre class="case-preview">{{ truncateCase(caseData[kind]) }}</pre>
+      </div>
+    </template>
+    <div slot="footer">
+      <Button @click="caseVisible = false">关闭</Button>
+    </div>
+  </Modal>
+  </div>
 </template>
 
 <script>
@@ -98,7 +125,12 @@
           }
         },
         isConcat: false,
-        loading: false
+        loading: false,
+        canViewCase: false,
+        caseVisible: false,
+        caseIndex: '',
+        caseLoading: false,
+        caseData: {input: null, output: null}
       }
     },
     mounted () {
@@ -142,6 +174,7 @@
             }
           }
           this.submission = data
+          this.canViewCase = !!data.can_view_test_case
         }, () => {
           this.loading = false
         })
@@ -153,9 +186,72 @@
           this.$success(this.$i18n.t('m.Succeeded'))
         }, () => {
         })
+      },
+      viewCase (row) {
+        this.caseIndex = row.test_case
+        this.caseData = {input: null, output: null}
+        this.caseVisible = true
+        this.caseLoading = true
+        api.getSubmissionCase(this.submission.id, row.test_case).then(res => {
+          this.caseData = res.data.data
+          this.caseLoading = false
+        }, () => {
+          this.caseLoading = false
+        })
+      },
+      truncateCase (item) {
+        if (!item || item.content === null || item.content === undefined) {
+          return '（文件不存在或无法读取）'
+        }
+        const limit = 3000
+        if (item.content.length <= limit) {
+          return item.content
+        }
+        return item.content.slice(0, limit) +
+          '\n\n……（内容较长，已省略显示；可复制完整内容或下载查看全部）'
+      },
+      formatSize (bytes) {
+        if (bytes === null || bytes === undefined) return ''
+        if (bytes < 1024) return bytes + ' B'
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+        return (bytes / 1024 / 1024).toFixed(1) + ' MB'
+      },
+      copyCase (kind) {
+        const item = this.caseData[kind]
+        if (!item) return
+        this.$copyText(item.content).then(() => {
+          this.$info((kind === 'input' ? '输入' : '期望输出') + '已复制')
+        }, () => {
+          this.$error('复制失败')
+        })
+      },
+      downloadCase (kind) {
+        const url = '/api/submission/case?id=' + this.submission.id +
+          '&test_case=' + this.caseIndex + '&kind=' + kind + '&download=1'
+        window.open(url, '_blank')
       }
     },
     computed: {
+      tableColumns () {
+        const cols = this.columns.slice()
+        if (this.canViewCase) {
+          cols.push({
+            title: '操作',
+            align: 'center',
+            width: 90,
+            render: (h, params) => {
+              if (params.row.result === 0) {
+                return h('span', '—')
+              }
+              return h('Button', {
+                props: {size: 'small'},
+                on: {click: () => this.viewCase(params.row)}
+              }, '查看')
+            }
+          })
+        }
+        return cols
+      },
       status () {
         return {
           type: JUDGE_STATUS[this.submission.result].type,
@@ -209,5 +305,34 @@
   pre {
     border: none;
     background: none;
+  }
+
+  .case-block {
+    margin-bottom: 18px;
+  }
+  .case-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .case-title {
+    color: #2d8cf0;
+  }
+  .case-preview {
+    background: #f8f8f9;
+    border: 1px solid #e8eaec;
+    padding: 10px;
+    margin: 0;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 12px;
+  }
+  .case-loading {
+    text-align: center;
+    color: #80848f;
+    padding: 30px 0;
   }
 </style>

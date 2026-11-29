@@ -1,6 +1,11 @@
 import ipaddress
+import os
+
+from django.conf import settings
+from django.http import FileResponse
 
 from account.decorators import login_required, check_contest_permission
+from class_group.models import ClassInfo, ClassMember, ClassMemberRole
 from contest.models import ContestStatus, ContestRuleType
 from judge.tasks import judge_task
 from options.options import SysOptions
@@ -14,6 +19,38 @@ from ..models import Submission
 from ..serializers import (CreateSubmissionSerializer, SubmissionModelSerializer,
                            ShareSubmissionSerializer)
 from ..serializers import SubmissionSafeModelSerializer, SubmissionListSerializer
+
+
+def can_view_test_case(user, submission):
+    if not user.is_authenticated:
+        return False
+    if user.is_admin_role():
+        return True
+    if submission.problem.created_by_id == user.id:
+        return True
+    if ClassInfo.objects.filter(created_by=user).exists():
+        return True
+    return ClassMember.objects.filter(user=user, role=ClassMemberRole.TEACHER).exists()
+
+
+def read_case_content(test_case_id, name, limit=2 * 1024 * 1024):
+    if not test_case_id or not name:
+        return None
+    try:
+        path = os.path.join(settings.TEST_CASE_DIR, test_case_id, name)
+        if not os.path.isfile(path):
+            return None
+        size = os.path.getsize(path)
+        with open(path, "rb") as file:
+            data = file.read(limit)
+        return {
+            "content": data.decode("utf-8", errors="replace"),
+            "size": size,
+            "truncated": size > limit,
+            "name": name,
+        }
+    except Exception:
+        return None
 
 
 class SubmissionAPI(APIView):
@@ -104,6 +141,7 @@ class SubmissionAPI(APIView):
             submission_data = SubmissionSafeModelSerializer(submission).data
         # 是否有权限取消共享
         submission_data["can_unshare"] = submission.check_user_permission(request.user, check_share=False)
+        submission_data["can_view_test_case"] = can_view_test_case(request.user, submission)
         return self.success(submission_data)
 
     @validate_serializer(ShareSubmissionSerializer)
@@ -201,3 +239,35 @@ class SubmissionExistsAPI(APIView):
         return self.success(request.user.is_authenticated and
                             Submission.objects.filter(problem_id=request.GET["problem_id"],
                                                       user_id=request.user.id).exists())
+
+
+class SubmissionCaseAPI(APIView):
+    @login_required
+    def get(self, request):
+        submission = Submission.objects.select_related("problem").filter(
+            id=request.GET.get("id")).first()
+        if not submission:
+            return self.error("Submission doesn't exist")
+        if not can_view_test_case(request.user, submission):
+            return self.error("No permission to view test cases")
+        problem = submission.problem
+        case_no = request.GET.get("test_case")
+        try:
+            index = int(case_no) - 1
+            config = (problem.test_case_score or [])[index]
+        except (TypeError, ValueError, IndexError):
+            return self.error("Test case does not exist")
+        kind = request.GET.get("kind", "input")
+        if request.GET.get("download") == "1":
+            if kind not in ("input", "output"):
+                return self.error("Invalid kind")
+            name = config.get("input_name" if kind == "input" else "output_name")
+            path = os.path.join(settings.TEST_CASE_DIR, problem.test_case_id, name) if name else None
+            if not path or not os.path.isfile(path):
+                return self.error("Test case file does not exist")
+            return FileResponse(open(path, "rb"), as_attachment=True,
+                                filename=os.path.basename(name))
+        return self.success({
+            "input": read_case_content(problem.test_case_id, config.get("input_name")),
+            "output": read_case_content(problem.test_case_id, config.get("output_name")),
+        })

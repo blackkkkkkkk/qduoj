@@ -225,6 +225,14 @@ export default {
       }
     })
   },
+  getSubmissionCase (id, testCase) {
+    return ajax('submission/case', 'get', {
+      params: {
+        id,
+        test_case: testCase
+      }
+    })
+  },
   submissionExists (problemID) {
     return ajax('submission_exists', 'get', {
       params: {
