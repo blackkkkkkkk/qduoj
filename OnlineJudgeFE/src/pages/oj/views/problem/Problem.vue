@@ -238,6 +238,7 @@
         submitting: false,
         code: '',
         language: 'C++',
+        exerciseId: undefined,
         theme: 'solarized',
         submissionId: '',
         submitted: false,
@@ -303,6 +304,7 @@
         this.$Loading.start()
         this.contestID = this.$route.params.contestID
         this.problemID = this.$route.params.problemID
+        this.exerciseId = this.$route.query.exercise_id || undefined
         let func = this.$route.name === 'problem-details' ? 'getProblem' : 'getContestProblem'
         api[func](this.problemID, this.contestID).then(res => {
           this.$Loading.finish()
@@ -432,7 +434,8 @@
           problem_id: this.problem.id,
           language: this.language,
           code: this.code,
-          contest_id: this.contestID
+          contest_id: this.contestID,
+          exercise_id: this.exerciseId
         }
         if (this.captchaRequired) {
           data.captcha = this.captchaCode

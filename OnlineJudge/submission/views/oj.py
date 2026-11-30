@@ -5,7 +5,7 @@ from django.conf import settings
 from django.http import FileResponse
 
 from account.decorators import login_required, check_contest_permission
-from class_group.models import ClassInfo, ClassMember, ClassMemberRole
+from class_group.models import ClassInfo, ClassMember, ClassMemberRole, ClassExercise
 from contest.models import ContestStatus, ContestRuleType
 from judge.tasks import judge_task
 from options.options import SysOptions
@@ -108,13 +108,32 @@ class SubmissionAPI(APIView):
             return self.error("Problem not exist")
         if data["language"] not in problem.languages:
             return self.error(f"{data['language']} is not allowed in the problem")
+        exercise_id = data.get("exercise_id")
+        if exercise_id:
+            exercise = ClassExercise.objects.filter(id=exercise_id).first()
+            if not exercise:
+                return self.error("Exercise does not exist")
+            if exercise.exercise_mode == "contest":
+                return self.error("This is a contest-mode exercise, please submit a zip package")
+            if not exercise.exercise_problems.filter(problem_id=problem.id).exists():
+                return self.error("Problem is not in this exercise")
+            class_info = exercise.class_info
+            is_member = class_info.members.filter(user_id=request.user.id).exists()
+            is_class_teacher = (class_info.created_by_id == request.user.id or
+                                class_info.members.filter(user_id=request.user.id,
+                                                          role=ClassMemberRole.TEACHER).exists())
+            if not is_member and not is_class_teacher:
+                return self.error("You are not a member of this class")
+        else:
+            exercise_id = None
         submission = Submission.objects.create(user_id=request.user.id,
                                                username=request.user.username,
                                                language=data["language"],
                                                code=data["code"],
                                                problem_id=problem.id,
                                                ip=request.session["ip"],
-                                               contest_id=data.get("contest_id"))
+                                               contest_id=data.get("contest_id"),
+                                               exercise_id=exercise_id)
         # use this for debug
         # JudgeDispatcher(submission.id, problem.id).judge()
         judge_task.send(submission.id, problem.id)

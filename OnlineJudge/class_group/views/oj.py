@@ -464,7 +464,8 @@ class ClassExerciseAPI(APIView):
         problem_ids = [link.problem_id for link in links]
         latest = {}
         if problem_ids:
-            rows = Submission.objects.filter(user_id=request.user.id, problem_id__in=problem_ids) \
+            rows = Submission.objects.filter(user_id=request.user.id, problem_id__in=problem_ids,
+                                             exercise_id=exercise.id) \
                 .order_by("create_time").values("problem_id", "result")
             for row in rows:
                 latest[row["problem_id"]] = row["result"]
@@ -772,10 +773,8 @@ def read_case_content(test_case_id, name, limit=2 * 1024 * 1024):
 
 
 def exercise_submission_queryset(exercise):
-    problem_ids = list(exercise.exercise_problems.values_list("problem_id", flat=True))
-    member_ids = list(exercise.class_info.members.values_list("user_id", flat=True))
-    return Submission.objects.filter(
-        problem_id__in=problem_ids, user_id__in=member_ids).select_related("problem")
+    # 只统计在该题单内提交的记录；全局题库的提交不计入题单
+    return Submission.objects.filter(exercise_id=exercise.id).select_related("problem")
 
 
 def member_real_names(class_info):
@@ -1039,7 +1038,8 @@ class ExerciseProgressAPI(APIView):
         solved = {}
         if user_ids and problem_ids:
             rows = Submission.objects.filter(
-                user_id__in=user_ids, problem_id__in=problem_ids, result=0) \
+                user_id__in=user_ids, problem_id__in=problem_ids, result=0,
+                exercise_id=exercise.id) \
                 .values("user_id", "problem_id").distinct()
             for row in rows:
                 solved.setdefault(row["user_id"], set()).add(row["problem_id"])
@@ -1494,7 +1494,8 @@ class ClassExercisePackageAPI(APIView):
                 code=code,
                 problem_id=link.problem_id,
                 ip=request.session.get("ip", ""),
-                io_mode_override=io_mode)
+                io_mode_override=io_mode,
+                exercise_id=exercise.id)
             judge_task.send(submission.id, link.problem_id)
             submissions.append({
                 "problem_id": link.problem_id,

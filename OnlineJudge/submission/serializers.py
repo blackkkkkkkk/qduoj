@@ -8,6 +8,7 @@ class CreateSubmissionSerializer(serializers.Serializer):
     language = LanguageNameChoiceField()
     code = serializers.CharField(max_length=1024 * 1024)
     contest_id = serializers.IntegerField(required=False)
+    exercise_id = serializers.IntegerField(required=False, allow_null=True)
     captcha = serializers.CharField(required=False)
 
 

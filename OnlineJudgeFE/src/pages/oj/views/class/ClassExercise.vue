@@ -506,7 +506,9 @@
         this.$router.push({name: 'class-details', params: {classId: this.exercise.class_id}})
       },
       goProblem (row) {
-        this.$router.push({name: 'problem-details', params: {problemID: row._id}})
+        const query = this.exercise.exercise_mode === 'contest'
+          ? {} : {exercise_id: this.exercise.id}
+        this.$router.push({name: 'problem-details', params: {problemID: row._id}, query})
       },
       resultText (value) {
         return (RESULTS[value] || RESULTS[String(value)] || {text: '未知'}).text
