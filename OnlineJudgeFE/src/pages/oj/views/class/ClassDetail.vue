@@ -95,6 +95,12 @@
               <Radio label="OI">OI</Radio>
             </RadioGroup>
           </FormItem>
+          <FormItem label="题单模式">
+            <RadioGroup v-model="exerciseForm.exercise_mode">
+              <Radio label="normal">普通模式（逐题提交）</Radio>
+              <Radio label="contest">比赛模式（上传压缩包）</Radio>
+            </RadioGroup>
+          </FormItem>
           <FormItem label="开始时间">
             <DatePicker v-model="exerciseForm.start_time" type="datetime" format="yyyy-MM-dd HH:mm"
                         placeholder="开始时间"></DatePicker>
@@ -343,6 +349,7 @@
           title: '',
           description: '',
           rule_type: 'ACM',
+          exercise_mode: 'normal',
           start_time: new Date(),
           end_time: null,
           visible: true,

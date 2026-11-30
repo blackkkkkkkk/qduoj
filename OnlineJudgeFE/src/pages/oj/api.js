@@ -371,6 +371,15 @@ export default {
   getExerciseRank (exerciseId) {
     return ajax('class/exercise_rank', 'get', {params: {exercise_id: exerciseId}})
   },
+  submitExercisePackage (exerciseId, file) {
+    const formData = new FormData()
+    formData.append('exercise_id', exerciseId)
+    formData.append('file', file)
+    return ajax('class/exercise_package', 'post', {data: formData})
+  },
+  getExercisePackageSubmissions (exerciseId) {
+    return ajax('class/exercise_package', 'get', {params: {exercise_id: exerciseId}})
+  },
   getSolutionList (params) {
     return ajax('solutions', 'get', {params})
   },

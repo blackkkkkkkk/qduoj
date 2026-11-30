@@ -7,6 +7,7 @@
           <Icon type="ios-arrow-forward"></Icon>
           <span class="title-name">{{ exercise.title }}</span>
           <Tag :color="statusInfo.color">{{ statusInfo.text }}</Tag>
+          <Tag v-if="exercise.exercise_mode === 'contest'" color="purple">比赛模式</Tag>
           <Tag v-if="!exercise.visible" color="default">草稿</Tag>
         </div>
         <div slot="extra" v-if="exercise.can_manage">
@@ -33,6 +34,21 @@
         </div>
 
         <template v-if="view === 'problems'">
+          <template v-if="exercise.exercise_mode === 'contest'">
+            <Alert type="info" show-icon>
+              比赛模式：请在比赛时间内上传压缩包提交。压缩包内每题一个源文件，文件名用题目 ID
+              （如 <b>Z1012.cpp</b>），扩展名支持 .cpp / .c / .py / .java / .js / .go。
+            </Alert>
+            <div class="package-upload">
+              <input type="file" accept=".zip" ref="packageInput" @change="onPackageFileChange"/>
+              <Button type="primary" :loading="packageSubmitting" @click="submitPackage">
+                上传压缩包
+              </Button>
+              <span class="package-hint">仅支持 .zip 压缩包</span>
+            </div>
+            <h3 class="section-title">{{ exercise.can_manage ? '提交记录' : '我的提交记录' }}</h3>
+            <Table :columns="packageColumns" :data="packageRecords" border></Table>
+          </template>
           <div class="problem-toolbar">
             <Button size="small" icon="ios-copy" @click="copyProblemIds">复制题目 ID</Button>
           </div>
@@ -138,6 +154,12 @@
             <RadioGroup v-model="editForm.rule_type">
               <Radio label="ACM">ACM</Radio>
               <Radio label="OI">OI</Radio>
+            </RadioGroup>
+          </FormItem>
+          <FormItem label="题单模式">
+            <RadioGroup v-model="editForm.exercise_mode">
+              <Radio label="normal">普通模式（逐题提交）</Radio>
+              <Radio label="contest">比赛模式（上传压缩包）</Radio>
             </RadioGroup>
           </FormItem>
           <FormItem label="开始时间">
@@ -281,6 +303,23 @@
           {title: '已完成题目', render: (h, params) => h('span', params.row.solved.length
             ? params.row.solved.map(id => this.problemLabel(id)).join('、') : '—')}
         ],
+        packageFile: null,
+        packageSubmitting: false,
+        packageRecords: [],
+        packageTimer: null,
+        packageColumns: [
+          {title: '提交时间', width: 170, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
+          {title: '用户', width: 130, render: (h, params) => h('span',
+            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))},
+          {title: '压缩包', key: 'file_name', width: 160},
+          {title: '题目结果', render: (h, params) => h('div', params.row.items.map(item =>
+            h('div', {style: {lineHeight: '26px'}}, [
+              h('b', item.problem__id + ' '),
+              h('span', item.filename + ' '),
+              h('Tag', {props: {color: this.resultColor(item.result)}}, this.resultText(item.result)),
+              h('span', item.score !== null && item.score !== undefined ? '  ' + item.score + ' 分' : '')
+            ])))}
+        ],
         papers: [],
         paperPickerVisible: false,
         paperCategories: [],
@@ -352,6 +391,9 @@
           if (this.exercise.can_manage) {
             this.loadProgress()
           }
+          if (this.exercise.exercise_mode === 'contest') {
+            this.loadPackageRecords()
+          }
         }, () => {
           this.$router.push({name: 'class-list'})
         })
@@ -360,6 +402,48 @@
         api.getExerciseProgress(this.exercise.id).then(res => {
           this.progress = res.data.data.members
         }, () => {})
+      },
+      onPackageFileChange (event) {
+        this.packageFile = event.target.files[0] || null
+      },
+      submitPackage () {
+        if (!this.packageFile) {
+          this.$error('请选择 zip 压缩包')
+          return
+        }
+        this.packageSubmitting = true
+        api.submitExercisePackage(this.exercise.id, this.packageFile).then(res => {
+          this.packageSubmitting = false
+          this.packageFile = null
+          if (this.$refs.packageInput) this.$refs.packageInput.value = ''
+          this.$info('已提交，正在评测')
+          this.loadPackageRecords()
+          this.startPackagePolling()
+        }, () => {
+          this.packageSubmitting = false
+        })
+      },
+      loadPackageRecords () {
+        api.getExercisePackageSubmissions(this.exercise.id).then(res => {
+          this.packageRecords = res.data.data.results || []
+        }, () => {})
+      },
+      startPackagePolling () {
+        this.stopPackagePolling()
+        let count = 0
+        this.packageTimer = setInterval(() => {
+          count += 1
+          this.loadPackageRecords()
+          if (count > 20) {
+            this.stopPackagePolling()
+          }
+        }, 3000)
+      },
+      stopPackagePolling () {
+        if (this.packageTimer) {
+          clearInterval(this.packageTimer)
+          this.packageTimer = null
+        }
       },
       formatTime (value) {
         return value ? new Date(value).toLocaleString() : ''
@@ -591,6 +675,7 @@
           title: this.exercise.title,
           description: this.exercise.description,
           rule_type: this.exercise.rule_type,
+          exercise_mode: this.exercise.exercise_mode || 'normal',
           start_time: this.exercise.start_time ? new Date(this.exercise.start_time) : new Date(),
           end_time: this.exercise.end_time ? new Date(this.exercise.end_time) : null,
           visible: this.exercise.visible,
@@ -690,6 +775,19 @@
       color: #80848f;
       font-size: 12px;
       margin-top: 6px;
+    }
+    .package-upload {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0;
+      input[type="file"] {
+        font-size: 13px;
+      }
+    }
+    .package-hint {
+      color: #80848f;
+      font-size: 12px;
     }
     .picker-bar {
       display: flex;

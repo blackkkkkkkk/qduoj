@@ -66,6 +66,8 @@ class ClassExercise(models.Model):
     title = models.TextField()
     description = RichTextField(default="")
     rule_type = models.TextField(default=ContestRuleType.ACM)
+    # normal = 逐题提交；contest = CSP 风格比赛模式（上传压缩包）
+    exercise_mode = models.TextField(default="normal")
     start_time = models.DateTimeField()
     # null 表示长期开放
     end_time = models.DateTimeField(null=True, blank=True)
@@ -220,4 +222,19 @@ class ClassExercisePaper(models.Model):
         db_table = "class_exercise_paper"
         unique_together = (("exercise", "paper"),)
         ordering = ("order_index", "id")
+
+
+class ClassPackageSubmission(models.Model):
+    """比赛模式下学生上传的压缩包提交（CSP 第二轮风格）。"""
+    exercise = models.ForeignKey(ClassExercise, related_name="package_submissions",
+                                 on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    file_name = models.TextField(default="")
+    # [{"problem_id": 1, "submission_id": "xxx", "filename": "Z1012.cpp", "language": "C++"}]
+    submissions = JSONField(default=list)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "class_package_submission"
+        ordering = ("-create_time",)
 

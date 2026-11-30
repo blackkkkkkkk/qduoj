@@ -1,5 +1,7 @@
+import io
 import os
 import re
+import zipfile
 from datetime import datetime
 
 from django.conf import settings
@@ -10,6 +12,7 @@ from django.utils.timezone import now
 
 from account.decorators import login_required, admin_role_required
 from account.models import User
+from judge.tasks import judge_task
 from problem.models import Problem
 from submission.models import Submission
 from utils.api import APIView, validate_serializer
@@ -18,7 +21,7 @@ from utils.constants import ContestRuleType
 from ..models import (ClassInfo, ClassMember, ClassExercise, ClassExerciseProblem,
                       ClassMemberRole, ExerciseStatus, ClassInvitation, ClassInvitationStatus,
                       ClassPaper, ClassPaperQuestion, ClassPaperSubmission, PaperQuestionType,
-                      ClassExercisePaper, PaperCategory)
+                      ClassExercisePaper, PaperCategory, ClassPackageSubmission)
 from ..serializers import (ClassListSerializer, ClassDetailSerializer, ClassMemberSerializer,
                            ExerciseListSerializer, ExerciseDetailSerializer,
                            ProblemSelectorSerializer, ClassInvitationSerializer,
@@ -29,6 +32,7 @@ from ..serializers import (ClassListSerializer, ClassDetailSerializer, ClassMemb
                            SavePaperQuestionSerializer, EditPaperQuestionSerializer,
                            SubmitPaperSerializer, AddExercisePaperSerializer,
                            BatchAddExerciseProblemSerializer, SetExerciseBundleSerializer,
+                           SubmitPackageSerializer,
                            PaperCategorySerializer,
                            CreateClassSerializer, EditClassSerializer, JoinClassSerializer,
                            AddClassMemberSerializer, EditClassMemberSerializer,
@@ -430,6 +434,7 @@ class ClassExerciseAPI(APIView):
             title=data["title"],
             description=data.get("description") or "",
             rule_type=data.get("rule_type", ContestRuleType.ACM),
+            exercise_mode=data.get("exercise_mode", "normal"),
             start_time=parse_dt(data["start_time"]),
             end_time=parse_dt(data.get("end_time")),
             visible=data.get("visible", False),
@@ -513,6 +518,7 @@ class ClassExerciseAPI(APIView):
         exercise.title = data["title"]
         exercise.description = data.get("description") or ""
         exercise.rule_type = data.get("rule_type", exercise.rule_type)
+        exercise.exercise_mode = data.get("exercise_mode", exercise.exercise_mode)
         exercise.start_time = parse_dt(data["start_time"])
         exercise.end_time = parse_dt(data.get("end_time"))
         exercise.visible = data.get("visible", exercise.visible)
@@ -1386,3 +1392,133 @@ class ClassPaperSubmissionsAPI(APIView):
             "total_score": sum(item.score for item in paper.questions.all()),
             "members": rows,
         })
+
+
+PACKAGE_LANGUAGE_EXT = {
+    ".cpp": "C++", ".cc": "C++", ".cxx": "C++",
+    ".c": "C",
+    ".py": "Python3",
+    ".java": "Java",
+    ".js": "JavaScript",
+    ".go": "Golang",
+}
+
+
+class ClassExercisePackageAPI(APIView):
+    """CSP 第二轮风格：一次上传包含所有题目源文件的压缩包。"""
+
+    # multipart 请求由 Django 解析 POST/FILES，跳过 JSON body 解析
+    request_parsers = ()
+
+    @login_required
+    def post(self, request):
+        exercise = get_exercise(request.POST.get("exercise_id"))
+        if not exercise:
+            return self.error("Exercise does not exist")
+        class_info = exercise.class_info
+        teacher = is_teacher(request.user, class_info)
+        if not teacher and not get_member(request.user, class_info):
+            return self.error("You are not a member of this class")
+        if exercise.exercise_mode != "contest":
+            return self.error("This exercise is not in contest mode")
+        if not teacher:
+            cur = now()
+            if cur < exercise.start_time:
+                return self.error("The contest has not started")
+            if exercise.end_time and cur > exercise.end_time:
+                return self.error("The contest has ended")
+        upload = request.FILES.get("file")
+        if not upload:
+            return self.error("Please upload a zip file")
+        if upload.size > 20 * 1024 * 1024:
+            return self.error("The zip file is too large")
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(upload.read()))
+        except zipfile.BadZipFile:
+            return self.error("Invalid zip file")
+        entries = [info for info in archive.infolist() if not info.is_dir()]
+        if len(entries) > 100:
+            return self.error("Too many files in the package")
+        mapping = {}
+        for info in entries:
+            filename = os.path.basename(info.filename)
+            if not filename:
+                continue
+            stem, ext = os.path.splitext(filename)
+            language = PACKAGE_LANGUAGE_EXT.get(ext.lower())
+            if not language or info.file_size > 2 * 1024 * 1024:
+                continue
+            try:
+                code = archive.read(info).decode("utf-8", errors="replace")
+            except Exception:
+                continue
+            mapping[stem.upper()] = (filename, language, code)
+
+        links = list(exercise.exercise_problems.select_related("problem"))
+        submissions = []
+        missing = []
+        for link in links:
+            key = link.problem._id.upper()
+            if key not in mapping:
+                missing.append(link.problem._id)
+                continue
+            filename, language, code = mapping[key]
+            submission = Submission.objects.create(
+                user_id=request.user.id,
+                username=request.user.username,
+                language=language,
+                code=code,
+                problem_id=link.problem_id,
+                ip=request.session.get("ip", ""))
+            judge_task.send(submission.id, link.problem_id)
+            submissions.append({
+                "problem_id": link.problem_id,
+                "problem__id": link.problem._id,
+                "title": link.problem.title,
+                "submission_id": submission.id,
+                "filename": filename,
+                "language": language,
+            })
+        if not submissions:
+            return self.error("No matching source files, name files like <problem id>.cpp")
+        record = ClassPackageSubmission.objects.create(
+            exercise=exercise, user=request.user, file_name=upload.name,
+            submissions=submissions)
+        return self.success({"id": record.id, "submissions": submissions, "missing": missing})
+
+    @login_required
+    def get(self, request):
+        exercise = get_exercise(request.GET.get("exercise_id"))
+        if not exercise:
+            return self.error("Exercise does not exist")
+        class_info = exercise.class_info
+        teacher = is_teacher(request.user, class_info)
+        if not teacher and not get_member(request.user, class_info):
+            return self.error("You are not a member of this class")
+        records = exercise.package_submissions.select_related("user")
+        if not teacher:
+            records = records.filter(user_id=request.user.id)
+        real_names = member_real_names(class_info)
+        results = []
+        for record in records[:50]:
+            items = []
+            for item in record.submissions or []:
+                submission = Submission.objects.filter(id=item.get("submission_id")).first()
+                statistic = (submission.statistic_info or {}) if submission else {}
+                items.append({
+                    "problem__id": item.get("problem__id"),
+                    "title": item.get("title"),
+                    "filename": item.get("filename"),
+                    "language": item.get("language"),
+                    "result": submission.result if submission else None,
+                    "score": statistic.get("score"),
+                })
+            results.append({
+                "id": record.id,
+                "username": record.user.username,
+                "real_name": real_names.get(record.user_id, ""),
+                "file_name": record.file_name,
+                "create_time": record.create_time.isoformat(),
+                "items": items,
+            })
+        return self.success({"results": results, "exercise_mode": exercise.exercise_mode})

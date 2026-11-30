@@ -71,9 +71,9 @@ class ExerciseListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ClassExercise
-        fields = ("id", "title", "description", "rule_type", "start_time", "end_time",
-                  "visible", "real_time_rank", "status", "created_by",
-                  "create_time", "last_update_time", "problem_count")
+        fields = ("id", "title", "description", "rule_type", "exercise_mode",
+                  "start_time", "end_time", "visible", "real_time_rank", "status",
+                  "created_by", "create_time", "last_update_time", "problem_count")
 
     def get_problem_count(self, obj):
         return obj.exercise_problems.count()
@@ -146,6 +146,7 @@ class CreateExerciseSerializer(serializers.Serializer):
     description = serializers.CharField(required=False, allow_blank=True, default="")
     rule_type = serializers.ChoiceField(choices=[ContestRuleType.ACM, ContestRuleType.OI],
                                         default=ContestRuleType.ACM)
+    exercise_mode = serializers.ChoiceField(choices=["normal", "contest"], default="normal")
     start_time = serializers.DateTimeField()
     end_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
     visible = serializers.BooleanField(required=False, default=False)
@@ -322,6 +323,10 @@ class SetExerciseBundleSerializer(serializers.Serializer):
     problem_id = serializers.IntegerField()
     bundle_mode = serializers.BooleanField(default=False)
     bundles = serializers.ListField(child=serializers.DictField(), required=False, default=list)
+
+
+class SubmitPackageSerializer(serializers.Serializer):
+    exercise_id = serializers.IntegerField()
 
 
 class CreatePaperCategorySerializer(serializers.Serializer):
