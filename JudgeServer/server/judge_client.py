@@ -57,11 +57,26 @@ class JudgeClient(object):
     def _get_test_case_file_info(self, test_case_file_id):
         return self._test_case_info["test_cases"][test_case_file_id]
 
+    @staticmethod
+    def _normalize_output(content):
+        lines = content.replace(b"\r\n", b"\n").split(b"\n")
+        lines = [line.rstrip() for line in lines]
+        while lines and not lines[-1]:
+            lines.pop()
+        return lines
+
     def _compare_output(self, test_case_file_id, user_output_file):
         with open(user_output_file, "rb") as f:
             content = f.read()
         output_md5 = hashlib.md5(content.rstrip()).hexdigest()
-        result = output_md5 == self._get_test_case_file_info(test_case_file_id)["stripped_output_md5"]
+        test_case_info = self._get_test_case_file_info(test_case_file_id)
+        try:
+            with open(os.path.join(self._test_case_dir, test_case_info["output_name"]), "rb") as f:
+                standard = f.read()
+            # 逐行忽略行末空格、忽略文件末尾空行（常见 OJ 行为）
+            result = self._normalize_output(content) == self._normalize_output(standard)
+        except Exception:
+            result = output_md5 == test_case_info["stripped_output_md5"]
         return output_md5, result
 
     def _spj(self, in_file_path, user_out_file_path):
