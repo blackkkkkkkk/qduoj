@@ -1457,6 +1457,8 @@ class ClassExercisePackageAPI(APIView):
             mapping[stem.upper()] = (filename, language, code)
 
         links = list(exercise.exercise_problems.select_related("problem"))
+        problem_keys = {link.problem._id.upper() for link in links}
+        unmatched = [value[0] for key, value in mapping.items() if key not in problem_keys]
         pending = []
         missing = []
         for link in links:
@@ -1472,6 +1474,11 @@ class ClassExercisePackageAPI(APIView):
                         f"{filename} 必须使用文件输入输出，例如 "
                         f'freopen("{link.problem._id}.in", "r", stdin) 和 '
                         f'freopen("{link.problem._id}.out", "w", stdout)')
+                if (f"{link.problem._id}.in" not in code or
+                        f"{link.problem._id}.out" not in code):
+                    return self.error(
+                        f"{filename} 的文件名必须为 {link.problem._id}.in 和 "
+                        f"{link.problem._id}.out，请检查 freopen 中的文件名大小写与拼写")
             pending.append((link, filename, language, code))
         if not pending:
             return self.error("No matching source files, name files like <problem id>.cpp")
@@ -1500,7 +1507,8 @@ class ClassExercisePackageAPI(APIView):
         record = ClassPackageSubmission.objects.create(
             exercise=exercise, user=request.user, file_name=upload.name,
             submissions=submissions)
-        return self.success({"id": record.id, "submissions": submissions, "missing": missing})
+        return self.success({"id": record.id, "submissions": submissions,
+                             "missing": missing, "unmatched": unmatched})
 
     @login_required
     def get(self, request):

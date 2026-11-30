@@ -36,11 +36,13 @@
         <template v-if="view === 'problems'">
           <template v-if="exercise.exercise_mode === 'contest'">
             <Alert type="info" show-icon>
-              比赛模式：请在比赛时间内上传压缩包提交。压缩包内可放在以准考证号命名的文件夹中
-              （如 <b>BJ-001/Z1012.cpp</b>），每道题一个源文件，文件名 = 题目 ID + 扩展名
-              （.cpp / .c / .py / .java / .js / .go）。C/C++ 必须使用文件输入输出，如
-              <b>freopen("Z1012.in", "r", stdin); freopen("Z1012.out", "w", stdout);</b>，
-              未检测到 freopen 的提交会被拒绝。
+              <p><b>CSP 复赛提交规范：</b></p>
+              <p>1. 压缩包内可放在以准考证号命名的文件夹中（如 <b>BJ-001/</b>），每题一个源文件；</p>
+              <p>2. 文件名 = 题目 ID + 扩展名（如 <b>Z1012.cpp</b>，注意大小写）；</p>
+              <p>3. C/C++ 必须使用文件输入输出：
+                <b>freopen("Z1012.in", "r", stdin); freopen("Z1012.out", "w", stdout);</b>，
+                文件名必须与题目 ID 一致，未检测到或文件名不符会被拒绝；</p>
+              <p>4. 只提交会做的题，多余文件会被忽略，请删除无关文件。</p>
             </Alert>
             <div class="package-upload">
               <input type="file" accept=".zip" ref="packageInput" @change="onPackageFileChange"/>
@@ -460,7 +462,15 @@
           this.packageSubmitting = false
           this.packageFile = null
           if (this.$refs.packageInput) this.$refs.packageInput.value = ''
-          this.$info('已提交，正在评测')
+          const data = res.data.data || {}
+          let message = '已提交，正在评测'
+          if (data.missing && data.missing.length) {
+            message += '；未提交题目：' + data.missing.join('、')
+          }
+          if (data.unmatched && data.unmatched.length) {
+            message += '；未匹配文件：' + data.unmatched.join('、')
+          }
+          this.$info(message, 8)
           this.loadPackageRecords()
           this.startPackagePolling()
         }, () => {
