@@ -46,6 +46,43 @@
               </Button>
               <span class="package-hint">仅支持 .zip 压缩包</span>
             </div>
+            <h3 class="section-title">题目信息</h3>
+            <div class="csp-table-wrap">
+              <table class="csp-table">
+                <thead>
+                  <tr>
+                    <th>题目名称</th>
+                    <th>题目类型</th>
+                    <th>目录</th>
+                    <th>可执行文件名</th>
+                    <th>输入文件名</th>
+                    <th>输出文件名</th>
+                    <th>每个测试点时限</th>
+                    <th>内存限制</th>
+                    <th>测试点数目</th>
+                    <th>测试点是否等分</th>
+                    <th>提交源程序文件名</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="p in problems" :key="p.id">
+                    <td>{{ p.title }}</td>
+                    <td>传统型</td>
+                    <td>{{ p._id }}</td>
+                    <td>{{ p._id }}</td>
+                    <td>{{ p._id }}.in</td>
+                    <td>{{ p._id }}.out</td>
+                    <td>{{ formatSeconds(p.time_limit) }}</td>
+                    <td>{{ p.memory_limit }} MB</td>
+                    <td>{{ p.test_case_count }}</td>
+                    <td>是</td>
+                    <td>
+                      C++: {{ p._id }}.cpp；C: {{ p._id }}.c；Python3: {{ p._id }}.py；Java: {{ p._id }}.java
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <h3 class="section-title">{{ exercise.can_manage ? '提交记录' : '我的提交记录' }}</h3>
             <Table :columns="packageColumns" :data="packageRecords" border></Table>
           </template>
@@ -405,6 +442,10 @@
       },
       onPackageFileChange (event) {
         this.packageFile = event.target.files[0] || null
+      },
+      formatSeconds (ms) {
+        if (!ms) return '—'
+        return (ms / 1000).toFixed(1) + ' 秒'
       },
       submitPackage () {
         if (!this.packageFile) {
@@ -788,6 +829,33 @@
     .package-hint {
       color: #80848f;
       font-size: 12px;
+    }
+    .csp-table-wrap {
+      overflow-x: auto;
+      margin-bottom: 10px;
+    }
+    .csp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      th, td {
+        border: 1px solid #e8eaec;
+        padding: 8px 10px;
+        text-align: center;
+        white-space: nowrap;
+      }
+      th {
+        background: #f8f8f9;
+        color: #515a6e;
+        font-weight: 600;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      td:last-child {
+        text-align: left;
+      }
     }
     .picker-bar {
       display: flex;

@@ -39,6 +39,8 @@ class Submission(models.Model):
     # {time_cost: "", memory_cost: "", err_info: "", score: 0}
     statistic_info = JSONField(default=dict)
     ip = models.TextField(null=True)
+    # 比赛模式（CSP 文件 IO）：覆盖题目默认 io_mode，例如 Z1012.in / Z1012.out
+    io_mode_override = JSONField(null=True, default=None)
 
     def check_user_permission(self, user, check_share=True):
         if self.user_id == user.id or user.is_super_admin() or user.can_mgmt_all_problem() or self.problem.created_by_id == user.id:

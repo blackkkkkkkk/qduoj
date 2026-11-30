@@ -484,6 +484,8 @@ class ClassExerciseAPI(APIView):
                 "bundle_mode": link.bundle_mode,
                 "bundles": link.bundles or [],
                 "test_case_count": len(problem.test_case_score or []),
+                "time_limit": problem.time_limit,
+                "memory_limit": problem.memory_limit,
             })
 
         paper_links = list(exercise.exercise_papers.select_related("paper", "paper__category"))
@@ -1463,13 +1465,17 @@ class ClassExercisePackageAPI(APIView):
                 missing.append(link.problem._id)
                 continue
             filename, language, code = mapping[key]
+            io_mode = {"io_mode": "File IO",
+                       "input": f"{link.problem._id}.in",
+                       "output": f"{link.problem._id}.out"}
             submission = Submission.objects.create(
                 user_id=request.user.id,
                 username=request.user.username,
                 language=language,
                 code=code,
                 problem_id=link.problem_id,
-                ip=request.session.get("ip", ""))
+                ip=request.session.get("ip", ""),
+                io_mode_override=io_mode)
             judge_task.send(submission.id, link.problem_id)
             submissions.append({
                 "problem_id": link.problem_id,
