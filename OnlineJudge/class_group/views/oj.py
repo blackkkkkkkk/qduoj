@@ -1457,7 +1457,7 @@ class ClassExercisePackageAPI(APIView):
             mapping[stem.upper()] = (filename, language, code)
 
         links = list(exercise.exercise_problems.select_related("problem"))
-        submissions = []
+        pending = []
         missing = []
         for link in links:
             key = link.problem._id.upper()
@@ -1465,6 +1465,18 @@ class ClassExercisePackageAPI(APIView):
                 missing.append(link.problem._id)
                 continue
             filename, language, code = mapping[key]
+            if language in ("C", "C++"):
+                lowered = code.lower()
+                if "freopen" not in lowered and "fopen" not in lowered and "fstream" not in lowered:
+                    return self.error(
+                        f"{filename} 必须使用文件输入输出，例如 "
+                        f'freopen("{link.problem._id}.in", "r", stdin) 和 '
+                        f'freopen("{link.problem._id}.out", "w", stdout)')
+            pending.append((link, filename, language, code))
+        if not pending:
+            return self.error("No matching source files, name files like <problem id>.cpp")
+        submissions = []
+        for link, filename, language, code in pending:
             io_mode = {"io_mode": "File IO",
                        "input": f"{link.problem._id}.in",
                        "output": f"{link.problem._id}.out"}
@@ -1485,8 +1497,6 @@ class ClassExercisePackageAPI(APIView):
                 "filename": filename,
                 "language": language,
             })
-        if not submissions:
-            return self.error("No matching source files, name files like <problem id>.cpp")
         record = ClassPackageSubmission.objects.create(
             exercise=exercise, user=request.user, file_name=upload.name,
             submissions=submissions)

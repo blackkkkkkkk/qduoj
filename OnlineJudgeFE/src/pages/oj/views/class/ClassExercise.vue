@@ -36,8 +36,11 @@
         <template v-if="view === 'problems'">
           <template v-if="exercise.exercise_mode === 'contest'">
             <Alert type="info" show-icon>
-              比赛模式：请在比赛时间内上传压缩包提交。压缩包内每题一个源文件，文件名用题目 ID
-              （如 <b>Z1012.cpp</b>），扩展名支持 .cpp / .c / .py / .java / .js / .go。
+              比赛模式：请在比赛时间内上传压缩包提交。压缩包内可放在以准考证号命名的文件夹中
+              （如 <b>BJ-001/Z1012.cpp</b>），每道题一个源文件，文件名 = 题目 ID + 扩展名
+              （.cpp / .c / .py / .java / .js / .go）。C/C++ 必须使用文件输入输出，如
+              <b>freopen("Z1012.in", "r", stdin); freopen("Z1012.out", "w", stdout);</b>，
+              未检测到 freopen 的提交会被拒绝。
             </Alert>
             <div class="package-upload">
               <input type="file" accept=".zip" ref="packageInput" @change="onPackageFileChange"/>
