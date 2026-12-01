@@ -273,6 +273,7 @@ export const m = {
   UserHomeSolved: 'Solved',
   UserHomeserSubmissions: 'Submissions',
   UserHomeScore: 'Score',
+  Coins: 'Coins',
   List_Solved_Problems: 'List of solved problems',
   UserHomeIntro: 'The guy is so lazy that has not solved any problem yet.'
 }

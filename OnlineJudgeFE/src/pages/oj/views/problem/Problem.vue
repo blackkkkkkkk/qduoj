@@ -411,6 +411,7 @@
               this.submitting = false
               this.submitted = false
               clearTimeout(this.refreshStatus)
+              this.showResultModal(res.data.data)
               this.init()
             } else {
               this.refreshStatus = setTimeout(checkStatus, 2000)
@@ -421,6 +422,22 @@
           })
         }
         this.refreshStatus = setTimeout(checkStatus, 2000)
+      },
+      showResultModal (data) {
+        const status = JUDGE_STATUS[data.result] || {}
+        const name = status.name ? this.$i18n.t('m.' + status.name.replace(/ /g, '_')) : ''
+        const info = data.statistic_info || {}
+        const coin = data.coin_reward || 0
+        let content = '<div style="text-align:center;font-size:16px;line-height:1.9">'
+        content += '<p style="font-size:20px;font-weight:600">' + name + '</p>'
+        if (info.score !== undefined && info.score !== null) {
+          content += '<p style="color:#80848f">得分：' + info.score + '</p>'
+        }
+        if (coin > 0) {
+          content += '<p style="color:#ff9900;font-weight:600">首次通过，获得 ' + coin + ' 金币！</p>'
+        }
+        content += '</div>'
+        this.$Modal.info({title: '判题结果', content: content})
       },
       submitCode () {
         if (this.code.trim() === '') {

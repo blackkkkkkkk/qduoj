@@ -43,6 +43,8 @@ class Submission(models.Model):
     io_mode_override = JSONField(null=True, default=None)
     # 来自哪个班级题单（只有题单内提交才计入题单状态；全局提交为 None）
     exercise_id = models.IntegerField(null=True, db_index=True)
+    # 本题首次通过时奖励的金币
+    coin_reward = models.IntegerField(default=0)
 
     def check_user_permission(self, user, check_share=True):
         if self.user_id == user.id or user.is_super_admin() or user.can_mgmt_all_problem() or self.problem.created_by_id == user.id:

@@ -183,6 +183,9 @@ class JudgeDispatcher(DispatcherBase):
                 self.submission.result = JudgeStatus.PARTIALLY_ACCEPTED
         self.submission.save()
 
+        if self.submission.result == JudgeStatus.ACCEPTED:
+            self._reward_coins()
+
         if self.contest_id:
             if self.contest.status != ContestStatus.CONTEST_UNDERWAY or \
                     User.objects.get(id=self.submission.user_id).is_contest_admin(self.contest):
@@ -200,6 +203,27 @@ class JudgeDispatcher(DispatcherBase):
 
         # 至此判题结束，尝试处理任务队列中剩余的任务
         process_pending_task()
+
+    def _reward_coins(self):
+        """题目首次通过时奖励金币：简单 1、中等 2、困难 3。"""
+        from account.models import UserProfile
+
+        coins = {"简单": 1, "中等": 2, "困难": 3}.get(self.problem.difficulty, 0)
+        if coins <= 0:
+            return
+        with transaction.atomic():
+            profile = UserProfile.objects.select_for_update().filter(
+                user_id=self.submission.user_id).first()
+            if not profile:
+                return
+            rewarded = profile.coin_rewarded_problems or []
+            if self.problem.id in rewarded:
+                return
+            profile.coins = (profile.coins or 0) + coins
+            profile.coin_rewarded_problems = rewarded + [self.problem.id]
+            profile.save(update_fields=["coins", "coin_rewarded_problems"])
+            Submission.objects.filter(id=self.submission.id).update(coin_reward=coins)
+            self.submission.coin_reward = coins
 
     def update_problem_status_rejudge(self):
         result = str(self.submission.result)

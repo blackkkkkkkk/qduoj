@@ -86,6 +86,9 @@ class UserProfile(models.Model):
     acm_problems_status = JSONField(default=dict)
     # like acm_problems_status, merely add "score" field
     oi_problems_status = JSONField(default=dict)
+    # 金币与已奖励题目（每题首次通过才奖励）
+    coins = models.IntegerField(default=0)
+    coin_rewarded_problems = JSONField(default=list)
 
     real_name = models.TextField(null=True)
     avatar = models.TextField(default=f"{settings.AVATAR_URI_PREFIX}/default.png")

@@ -28,6 +28,9 @@
             <p class="emphasis">{{profile.total_score}}</p>
           </div>
         </div>
+        <div class="user-coins">
+          <p>{{$t('m.Coins')}}：<span class="emphasis">{{profile.coins || 0}}</span></p>
+        </div>
         <div id="problems">
           <div v-if="problems.length">{{$t('m.List_Solved_Problems')}}
             <Poptip v-if="refreshVisible" trigger="hover" placement="right-start">
