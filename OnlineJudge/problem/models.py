@@ -20,9 +20,9 @@ class ProblemRuleType(Choices):
 
 
 class ProblemDifficulty(object):
-    High = "High"
-    Mid = "Mid"
-    Low = "Low"
+    High = "困难"
+    Mid = "中等"
+    Low = "简单"
 
 
 class ProblemIOMode(Choices):

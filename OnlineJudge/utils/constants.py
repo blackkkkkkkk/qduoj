@@ -28,22 +28,10 @@ class CacheKey:
 
 
 class Difficulty(Choices):
-    # 兼容旧数据
-    LOW = "Low"
-    MID = "Mid"
-    HIGH = "High"
-    # 洛谷难度梯度
-    ENTRY = "入门"
-    POPULAR_MINUS = "普及-"
-    POPULAR = "普及"
-    POPULAR_PLUS = "普及+"
-    IMPROVE = "提高"
-    IMPROVE_PLUS = "提高+"
-    PROVINCIAL_MINUS = "省选-"
-    PROVINCIAL = "省选"
-    NOI_MINUS = "NOI-"
-    NOI = "NOI"
-    NOI_PLUS = "NOI+"
+    # 三档难度
+    EASY = "简单"
+    MEDIUM = "中等"
+    HARD = "困难"
 
 
 CONTEST_PASSWORD_SESSION_KEY = "contest_password"

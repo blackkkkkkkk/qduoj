@@ -92,21 +92,13 @@ export const CONTEST_STATUS_REVERSE = {
 }
 
 export const DIFFICULTY_LEVELS = [
-  '入门', '普及-', '普及', '普及+', '提高', '提高+', '省选-', '省选', 'NOI-', 'NOI', 'NOI+'
+  '简单', '中等', '困难'
 ]
 
 export const DIFFICULTY_COLORS = {
-  '入门': 'green',
-  '普及-': 'green',
-  '普及': 'blue',
-  '普及+': 'cyan',
-  '提高': 'yellow',
-  '提高+': 'orange',
-  '省选-': 'red',
-  '省选': 'red',
-  'NOI-': 'purple',
-  'NOI': 'purple',
-  'NOI+': 'magenta'
+  '简单': 'green',
+  '中等': 'blue',
+  '困难': 'red'
 }
 
 export function difficultyColor (difficulty) {
