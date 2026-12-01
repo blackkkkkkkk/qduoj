@@ -7,14 +7,12 @@
         <ul class="filter">
           <li>
             <Dropdown @on-click="filterByDifficulty">
-              <span>{{query.difficulty === '' ? this.$i18n.t('m.Difficulty') : this.$i18n.t('m.' + query.difficulty)}}
+              <span>{{query.difficulty === '' ? this.$i18n.t('m.Difficulty') : query.difficulty}}
                 <Icon type="arrow-down-b"></Icon>
               </span>
               <Dropdown-menu slot="list">
                 <Dropdown-item name="">{{$t('m.All')}}</Dropdown-item>
-                <Dropdown-item name="Low">{{$t('m.Low')}}</Dropdown-item>
-                <Dropdown-item name="Mid" >{{$t('m.Mid')}}</Dropdown-item>
-                <Dropdown-item name="High">{{$t('m.High')}}</Dropdown-item>
+                <Dropdown-item v-for="level in difficultyLevels" :key="level" :name="level">{{level}}</Dropdown-item>
               </Dropdown-menu>
             </Dropdown>
           </li>
@@ -78,6 +76,7 @@
   import utils from '@/utils/utils'
   import { ProblemMixin } from '@oj/components/mixins'
   import Pagination from '@oj/components/Pagination'
+  import { DIFFICULTY_LEVELS, difficultyColor } from '@/utils/constants'
 
   export default {
     name: 'ProblemList',
@@ -87,6 +86,7 @@
     },
     data () {
       return {
+        difficultyLevels: DIFFICULTY_LEVELS,
         tagList: [],
         problemTableColumns: [
           {
@@ -136,15 +136,12 @@
           {
             title: this.$i18n.t('m.Level'),
             render: (h, params) => {
-              let t = params.row.difficulty
-              let color = 'blue'
-              if (t === 'Low') color = 'green'
-              else if (t === 'High') color = 'yellow'
+              let color = difficultyColor(params.row.difficulty)
               return h('Tag', {
                 props: {
                   color: color
                 }
-              }, this.$i18n.t('m.' + params.row.difficulty))
+              }, params.row.difficulty)
             }
           },
           {

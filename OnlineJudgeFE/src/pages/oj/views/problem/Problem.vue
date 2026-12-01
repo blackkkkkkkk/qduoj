@@ -163,7 +163,7 @@
             <p>{{problem.created_by.username}}</p></li>
           <li v-if="problem.difficulty">
             <p>{{$t('m.Level')}}</p>
-            <p>{{$t('m.' + problem.difficulty)}}</p></li>
+            <p>{{problem.difficulty}}</p></li>
           <li v-if="problem.total_score">
             <p>{{$t('m.Score')}}</p>
             <p>{{problem.total_score}}</p>
