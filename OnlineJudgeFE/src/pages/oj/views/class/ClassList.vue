@@ -36,7 +36,7 @@
                 <Tag v-else color="green">学生</Tag>
                 <p class="class-desc">{{ item.description }}</p>
                 <p class="class-meta">
-                  成员 {{ item.member_count }} · 题单 {{ item.exercise_count }} · 创建于 {{ item.create_time | localtime('YYYY-M-D') }}
+                  成员 {{ item.member_count }} · 题单 {{ item.exercise_count }} · 创建人 {{ item.created_by && item.created_by.username }} · 创建于 {{ item.create_time | localtime('YYYY-M-D') }}
                 </p>
               </div>
               <Button type="ghost" @click="goClass(item)">进入班级</Button>
@@ -50,7 +50,7 @@
                 <span class="class-name">{{ item.name }}</span>
                 <Icon v-if="item.has_password" type="ios-locked-outline" size="18"></Icon>
                 <p class="class-desc">{{ item.description }}</p>
-                <p class="class-meta">成员 {{ item.member_count }} · 题单 {{ item.exercise_count }}</p>
+                <p class="class-meta">成员 {{ item.member_count }} · 题单 {{ item.exercise_count }} · 创建人 {{ item.created_by && item.created_by.username }}</p>
               </div>
               <Button v-if="!item.my_role" type="primary" @click="openJoin(item)">加入班级</Button>
               <Button v-else type="ghost" @click="goClass(item)">进入班级</Button>
