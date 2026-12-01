@@ -81,14 +81,14 @@
   import api from '@oj/api'
 
   const RESULT_MAP = {
-    '-2': {text: '编译错误', color: 'orange'},
-    '-1': {text: '答案错误', color: 'red'},
-    '0': {text: '通过', color: 'green'},
-    '1': {text: '时间超限', color: 'orange'},
-    '2': {text: '时间超限', color: 'orange'},
-    '3': {text: '内存超限', color: 'orange'},
-    '4': {text: '运行错误', color: 'red'},
-    '5': {text: '系统错误', color: 'red'},
+    '-2': {text: 'CE 编译错误', color: 'orange'},
+    '-1': {text: 'WA 答案错误', color: 'red'},
+    '0': {text: 'AC 通过', color: 'green'},
+    '1': {text: 'TLE 时间超限', color: 'orange'},
+    '2': {text: 'TLE 时间超限', color: 'orange'},
+    '3': {text: 'MLE 内存超限', color: 'orange'},
+    '4': {text: 'RE 运行错误', color: 'red'},
+    '5': {text: 'SE 系统错误', color: 'red'},
     '6': {text: '等待', color: 'default'},
     '7': {text: '判题中', color: 'default'},
     '8': {text: '部分通过', color: 'orange'}
@@ -110,13 +110,13 @@
         filters: {result: '', language: '', username: '', myself: false},
         languages: ['C', 'C++', 'Java', 'Python3', 'Golang', 'JavaScript'],
         resultOptions: [
-          {value: '0', text: '通过'},
-          {value: '-1', text: '答案错误'},
-          {value: '-2', text: '编译错误'},
-          {value: '1', text: '时间超限'},
-          {value: '3', text: '内存超限'},
-          {value: '4', text: '运行错误'},
-          {value: '5', text: '系统错误'}
+          {value: '0', text: 'AC 通过'},
+          {value: '-1', text: 'WA 答案错误'},
+          {value: '-2', text: 'CE 编译错误'},
+          {value: '1', text: 'TLE 时间超限'},
+          {value: '3', text: 'MLE 内存超限'},
+          {value: '4', text: 'RE 运行错误'},
+          {value: '5', text: 'SE 系统错误'}
         ],
         detailVisible: false,
         detail: null,
