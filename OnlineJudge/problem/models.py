@@ -45,6 +45,8 @@ class Problem(models.Model):
     description = RichTextField()
     input_description = RichTextField()
     output_description = RichTextField()
+    # html = 富文本；markdown = 题面按 Markdown 渲染
+    content_format = models.TextField(default="html")
     # [{input: "test", output: "123"}, {input: "test123", output: "456"}]
     samples = JSONField()
     test_case_id = models.TextField()

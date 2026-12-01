@@ -1,5 +1,5 @@
 <template>
-  <div class="problem">
+  <div class="problem" :key="formKey">
 
     <Panel :title="title">
       <el-form ref="form" :model="problem" :rules="rules" label-position="top" label-width="70px">
@@ -325,6 +325,7 @@
         disableRuleType: false,
         routeName: '',
         markdownMode: false,
+        formKey: 0,
         error: {
           tags: '',
           spj: '',
@@ -394,9 +395,13 @@
             data.spj_language = data.spj_language || 'C'
             this.problem = data
             this.testCaseUploaded = true
-            this.markdownMode = [data.description, data.input_description,
-              data.output_description, data.hint].some(text =>
-              text && !/<\/?[a-zA-Z][^>]*>/.test(text))
+            this.markdownMode = data.content_format === 'markdown'
+            if (this.markdownMode) {
+              data.description = this.unescapeHtml(data.description || '')
+              data.input_description = this.unescapeHtml(data.input_description || '')
+              data.output_description = this.unescapeHtml(data.output_description || '')
+              data.hint = this.unescapeHtml(data.hint || '')
+            }
           })
         } else {
           this.title = this.$i18n.t('m.Add_Problem')
@@ -407,6 +412,9 @@
       })
     },
     watch: {
+      markdownMode () {
+        this.formKey += 1
+      },
       '$route' () {
         this.$refs.form.resetFields()
         this.problem = this.reProblem
@@ -438,6 +446,14 @@
       }
     },
     methods: {
+      unescapeHtml (text) {
+        return (text || '')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&amp;/g, '&')
+      },
       switchSpj () {
         if (this.testCaseUploaded) {
           this.$confirm('If you change problem judge method, you need to re-upload test cases', 'Warning', {
@@ -530,6 +546,7 @@
         })
       },
       submit () {
+        this.problem.content_format = this.markdownMode ? 'markdown' : 'html'
         if (!this.problem.samples.length) {
           this.$error('Sample is required')
           return

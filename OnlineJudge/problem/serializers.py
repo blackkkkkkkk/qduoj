@@ -51,6 +51,8 @@ class CreateOrEditProblemSerializer(serializers.Serializer):
     description = serializers.CharField()
     input_description = serializers.CharField()
     output_description = serializers.CharField()
+    content_format = serializers.ChoiceField(choices=["html", "markdown"],
+                                             required=False)
     samples = serializers.ListField(child=CreateSampleSerializer(), allow_empty=False)
     test_case_id = serializers.CharField(max_length=32)
     test_case_score = serializers.ListField(child=CreateTestCaseScoreSerializer(), allow_empty=True)
@@ -245,6 +247,8 @@ class ImportProblemSerializer(serializers.Serializer):
     input_description = FormatValueSerializer()
     output_description = FormatValueSerializer()
     hint = FormatValueSerializer()
+    content_format = serializers.ChoiceField(choices=["html", "markdown"],
+                                             required=False)
     test_case_score = serializers.ListField(child=TestCaseScoreSerializer(), allow_null=True)
     time_limit = serializers.IntegerField(min_value=1, max_value=60000)
     memory_limit = serializers.IntegerField(min_value=1, max_value=10240)

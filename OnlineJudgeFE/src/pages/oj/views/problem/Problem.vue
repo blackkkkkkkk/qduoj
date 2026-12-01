@@ -287,10 +287,10 @@
       ...mapActions(['changeDomTitle']),
       renderContent (text) {
         if (!text) return ''
-        if (/<\/?[a-zA-Z][^>]*>/.test(text)) {
-          return text
+        if (this.problem.content_format === 'markdown') {
+          return renderMarkdown(this.unescapeHtml(text))
         }
-        return renderMarkdown(this.unescapeHtml(text))
+        return text
       },
       unescapeHtml (text) {
         return text

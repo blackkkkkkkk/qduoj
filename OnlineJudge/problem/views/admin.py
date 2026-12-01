@@ -598,6 +598,10 @@ class ImportProblemAPI(CSRFExemptAPIView, TestCaseZipProcessor):
                                                                  "value"],
                                                              output_description=problem_info["output_description"][
                                                                  "value"],
+                                                             content_format=("markdown"
+                                                                             if problem_info["description"].get(
+                                                                                 "format") == "markdown"
+                                                                             else "html"),
                                                              hint=problem_info["hint"]["value"],
                                                              test_case_score=test_case_score if test_case_score else [],
                                                              time_limit=problem_info["time_limit"],
