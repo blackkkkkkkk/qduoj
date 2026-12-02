@@ -44,13 +44,18 @@
                 文件名必须与题目 ID 一致，未检测到或文件名不符会被拒绝；</p>
               <p>4. 只提交会做的题，多余文件会被忽略，请删除无关文件。</p>
             </Alert>
-            <div class="package-upload">
-              <input type="file" accept=".zip" ref="packageInput" @change="onPackageFileChange"/>
-              <Button type="primary" :loading="packageSubmitting" @click="submitPackage">
-                上传压缩包
-              </Button>
-              <span class="package-hint">仅支持 .zip 压缩包</span>
-            </div>
+            <template v-if="exercise.can_manage || packageRecords.length === 0">
+              <div class="package-upload">
+                <input type="file" accept=".zip" ref="packageInput" @change="onPackageFileChange"/>
+                <Button type="primary" :loading="packageSubmitting" @click="submitPackage">
+                  上传压缩包
+                </Button>
+                <span class="package-hint">仅支持 .zip 压缩包</span>
+              </div>
+            </template>
+            <Alert v-else type="warning" show-icon>
+              你已提交过压缩包，每人只能提交一次。
+            </Alert>
             <h3 class="section-title">题目信息</h3>
             <div class="csp-table-wrap">
               <table class="csp-table">
@@ -364,9 +369,11 @@
             h('div', {style: {lineHeight: '26px'}}, [
               h('b', item.problem__id + ' '),
               h('span', item.filename + ' '),
-              (item.result === null || item.result === undefined)
-                ? h('Tag', {props: {color: 'default'}}, '待测评')
-                : h('Tag', {props: {color: this.resultColor(item.result)}}, this.resultText(item.result)),
+              item.error
+                ? h('span', {style: {color: '#ed4014'}}, item.error)
+                : ((item.result === null || item.result === undefined)
+                    ? h('Tag', {props: {color: 'default'}}, '待测评')
+                    : h('Tag', {props: {color: this.resultColor(item.result)}}, this.resultText(item.result))),
               h('span', (item.score !== null && item.score !== undefined) ? '  ' + item.score + ' 分' : '')
             ])))},
           {title: '操作', width: 90, render: (h, params) => {

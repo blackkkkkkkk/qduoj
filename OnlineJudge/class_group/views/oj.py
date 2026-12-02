@@ -1430,6 +1430,9 @@ class ClassExercisePackageAPI(APIView):
                 return self.error("The contest has not started")
             if exercise.end_time and cur > exercise.end_time:
                 return self.error("The contest has ended")
+            if ClassPackageSubmission.objects.filter(
+                    exercise=exercise, user=request.user).exists():
+                return self.error("每人只能提交一次，已提交过不能重复提交")
         upload = request.FILES.get("file")
         if not upload:
             return self.error("Please upload a zip file")
@@ -1468,18 +1471,6 @@ class ClassExercisePackageAPI(APIView):
                 missing.append(link.problem._id)
                 continue
             filename, language, code = mapping[key]
-            if language in ("C", "C++"):
-                lowered = code.lower()
-                if "freopen" not in lowered and "fopen" not in lowered and "fstream" not in lowered:
-                    return self.error(
-                        f"{filename} 必须使用文件输入输出，例如 "
-                        f'freopen("{link.problem._id}.in", "r", stdin) 和 '
-                        f'freopen("{link.problem._id}.out", "w", stdout)')
-                if (f"{link.problem._id}.in" not in code or
-                        f"{link.problem._id}.out" not in code):
-                    return self.error(
-                        f"{filename} 的文件名必须为 {link.problem._id}.in 和 "
-                        f"{link.problem._id}.out，请检查 freopen 中的文件名大小写与拼写")
             pending.append((link, filename, language, code))
         if not pending:
             return self.error("No matching source files, name files like <problem id>.cpp")
@@ -1541,9 +1532,11 @@ class ClassExercisePackageAPI(APIView):
                         "language": item.get("language"),
                         "result": submission.result if submission else None,
                         "score": statistic.get("score"),
+                        "error": item.get("error") or "",
                     })
                 if record.status == "grading" and items and all(
-                        item["result"] not in (None, 6, 7) for item in items):
+                        item.get("error") or item["result"] not in (None, 6, 7)
+                        for item in items):
                     record.status = "finished"
                     record.save(update_fields=["status"])
             results.append({
@@ -1803,14 +1796,39 @@ class ClassExercisePackageGradeAPI(APIView):
             problem = Problem.objects.filter(id=item.get("problem_id")).first()
             if not problem:
                 continue
+            code = item.get("code") or ""
+            language = item.get("language") or "C++"
+            filename = item.get("filename")
+            error = ""
+            if language in ("C", "C++"):
+                lowered = code.lower()
+                if "freopen" not in lowered and "fopen" not in lowered and "fstream" not in lowered:
+                    error = (f'{filename} 未使用文件输入输出，应为 '
+                             f'freopen("{problem._id}.in", "r", stdin) 和 '
+                             f'freopen("{problem._id}.out", "w", stdout)')
+                elif (f"{problem._id}.in" not in code or
+                        f"{problem._id}.out" not in code):
+                    error = (f'{filename} 的输入/输出文件名必须为 '
+                             f'{problem._id}.in / {problem._id}.out（检查大小写与拼写）')
+            if error:
+                submissions.append({
+                    "problem_id": problem.id,
+                    "problem__id": problem._id,
+                    "title": problem.title,
+                    "submission_id": None,
+                    "filename": filename,
+                    "language": language,
+                    "error": error,
+                })
+                continue
             io_mode = {"io_mode": "File IO",
                        "input": f"{problem._id}.in",
                        "output": f"{problem._id}.out"}
             submission = Submission.objects.create(
                 user_id=record.user_id,
                 username=record.user.username,
-                language=item.get("language") or "C++",
-                code=item.get("code") or "",
+                language=language,
+                code=code,
                 problem_id=problem.id,
                 io_mode_override=io_mode,
                 exercise_id=exercise.id)
@@ -1820,8 +1838,9 @@ class ClassExercisePackageGradeAPI(APIView):
                 "problem__id": problem._id,
                 "title": problem.title,
                 "submission_id": submission.id,
-                "filename": item.get("filename"),
-                "language": item.get("language"),
+                "filename": filename,
+                "language": language,
+                "error": "",
             })
         record.submissions = submissions
         record.status = "grading"
