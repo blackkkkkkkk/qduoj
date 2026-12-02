@@ -86,10 +86,11 @@ def parse_text_questions(text):
         current = None
 
     for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line:
+        line = raw_line.rstrip()
+        stripped = line.strip()
+        if not stripped:
             continue
-        matched = re.match(r"^\[(单选|多选|判断|填空)题?\]\s*(.*)$", line)
+        matched = re.match(r"^\[(单选|多选|判断|填空)题?\]\s*(.*)$", stripped)
         if matched:
             flush()
             current = {
@@ -103,20 +104,20 @@ def parse_text_questions(text):
             continue
         if not current:
             continue
-        matched = re.match(r"^([A-H])\s*[.、．:：]\s*(.+)$", line)
+        matched = re.match(r"^([A-H])\s*[.、．:：]\s*(.+)$", stripped)
         if matched and current["question_type"] in (PaperQuestionType.SINGLE,
                                                    PaperQuestionType.MULTIPLE):
             current["options"].append({"key": matched.group(1), "text": matched.group(2).strip()})
             continue
-        matched = re.match(r"^答案\s*[：:]\s*(.*)$", line)
+        matched = re.match(r"^答案\s*[：:]\s*(.*)$", stripped)
         if matched:
             current["answer"] = matched.group(1).strip()
             continue
-        matched = re.match(r"^分值\s*[：:]\s*(\d+)", line)
+        matched = re.match(r"^分值\s*[：:]\s*(\d+)", stripped)
         if matched:
             current["score"] = int(matched.group(1))
             continue
-        matched = re.match(r"^解析\s*[：:]\s*(.*)$", line)
+        matched = re.match(r"^解析\s*[：:]\s*(.*)$", stripped)
         if matched:
             current["analysis"] = matched.group(1).strip()
             continue
@@ -251,6 +252,7 @@ class AdminPaperAPI(APIView):
         if data.get("start_time"):
             paper.start_time = parse_dt(data["start_time"])
         paper.end_time = parse_dt(data.get("end_time"))
+        paper.duration = data.get("duration") or 0
         paper.visible = data.get("visible", paper.visible)
         paper.save()
         return self.success(PaperListSerializer(paper).data)
@@ -262,4 +264,43 @@ class AdminPaperAPI(APIView):
         if not paper:
             return self.error("Paper does not exist")
         paper.delete()
+        return self.success()
+
+class AdminPaperQuestionAPI(APIView):
+    """后台试卷题目管理：新增 / 修改 / 删除（仅全局试卷）。"""
+
+    @admin_role_required
+    def post(self, request):
+        data = request.data
+        paper = ClassPaper.objects.filter(id=data.get("paper_id"),
+                                          class_info__isnull=True).first()
+        if not paper:
+            return self.error("Paper does not exist")
+        payload = data.get("question") or data
+        item = normalize_question(payload)
+        question = ClassPaperQuestion.objects.create(
+            paper=paper, order_index=paper.questions.count(), **item)
+        return self.success(PaperQuestionSerializer(question).data)
+
+    @admin_role_required
+    def put(self, request):
+        data = request.data
+        question = ClassPaperQuestion.objects.select_related("paper").filter(
+            id=data.get("id")).first()
+        if not question or question.paper.class_info_id is not None:
+            return self.error("Question does not exist")
+        payload = data.get("question") or data
+        item = normalize_question(payload)
+        for key, value in item.items():
+            setattr(question, key, value)
+        question.save()
+        return self.success(PaperQuestionSerializer(question).data)
+
+    @admin_role_required
+    def delete(self, request):
+        question = ClassPaperQuestion.objects.select_related("paper").filter(
+            id=request.GET.get("id")).first()
+        if not question or question.paper.class_info_id is not None:
+            return self.error("Question does not exist")
+        question.delete()
         return self.success()

@@ -26,9 +26,10 @@
         <el-table-column label="创建时间" width="180">
           <template slot-scope="{row}">{{ row.create_time | localtime }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="180">
+        <el-table-column label="操作" width="240">
           <template slot-scope="{row}">
             <el-button size="mini" @click="viewPaper(row)">查看</el-button>
+            <el-button size="mini" type="primary" @click="openEditPaper(row)">编辑</el-button>
             <el-button size="mini" type="danger" @click="removePaper(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -108,6 +109,73 @@
         </p>
       </div>
     </el-dialog>
+
+    <el-dialog :title="'编辑试卷：' + (editPaper.title || '')" :visible.sync="editVisible" width="900px">
+      <el-form label-width="90px">
+        <el-form-item label="试卷标题"><el-input v-model="editPaper.title"/></el-form-item>
+        <el-form-item label="说明">
+          <el-input v-model="editPaper.description" type="textarea" :rows="2"/>
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="editPaper.category_id" clearable placeholder="不分类" style="width: 240px">
+            <el-option v-for="item in categories" :key="item.id" :label="item.name" :value="item.id"/>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="限时（分钟）">
+          <el-input-number v-model="editPaper.duration" :min="0" :max="1440"/>
+          <span class="hint">0 表示不限时，到时间自动交卷</span>
+        </el-form-item>
+      </el-form>
+      <el-button type="primary" size="small" @click="savePaperInfo">保存试卷信息</el-button>
+      <div class="q-list">
+        <div v-for="(q, index) in editQuestions" :key="q.id" class="q-item">
+          <p class="q-title">
+            <b>{{ index + 1 }}. [{{ typeText(q.question_type) }}] {{ q.score }} 分</b>
+            <el-button size="mini" @click="openEditQuestion(q)">编辑</el-button>
+            <el-button size="mini" type="danger" @click="removeEditQuestion(q)">删除</el-button>
+          </p>
+          <div class="q-content" v-html="md(q.content)"></div>
+        </div>
+        <el-button size="small" icon="el-icon-plus" style="margin-top: 8px"
+                   @click="openEditQuestion(null)">添加题目</el-button>
+      </div>
+    </el-dialog>
+
+    <el-dialog :title="editQuestionForm.id ? '编辑题目' : '添加题目'"
+               :visible.sync="questionVisible" width="640px">
+      <el-form label-width="90px">
+        <el-form-item label="题型">
+          <el-select v-model="editQuestionForm.question_type">
+            <el-option label="单选" value="single"/>
+            <el-option label="多选" value="multiple"/>
+            <el-option label="判断" value="judge"/>
+            <el-option label="填空" value="fill"/>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="题面">
+          <el-input v-model="editQuestionForm.content" type="textarea" :rows="5"/>
+        </el-form-item>
+        <el-form-item label="选项"
+                      v-if="editQuestionForm.question_type === 'single' || editQuestionForm.question_type === 'multiple'">
+          <el-input v-model="editQuestionForm.optionsText" type="textarea" :rows="5"
+                    placeholder="每行一个选项，如 A. 选项内容"/>
+        </el-form-item>
+        <el-form-item label="答案">
+          <el-input v-model="editQuestionForm.answerText"
+                    placeholder="单选 A / 多选 AC / 判断 正确 / 填空 答案（多个用;分隔）"/>
+        </el-form-item>
+        <el-form-item label="分值">
+          <el-input-number v-model="editQuestionForm.score" :min="1" :max="1000"/>
+        </el-form-item>
+        <el-form-item label="解析">
+          <el-input v-model="editQuestionForm.analysis" type="textarea" :rows="3"/>
+        </el-form-item>
+      </el-form>
+      <span slot="footer">
+        <el-button @click="questionVisible = false">取消</el-button>
+        <el-button type="primary" :loading="savingQuestion" @click="saveEditQuestion">保存</el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
@@ -133,7 +201,13 @@
         categoryVisible: false,
         newCategory: '',
         viewVisible: false,
-        currentPaper: {}
+        currentPaper: {},
+        editVisible: false,
+        editPaper: {},
+        editQuestions: [],
+        questionVisible: false,
+        editQuestionForm: {},
+        savingQuestion: false
       }
     },
     mounted () {
@@ -256,6 +330,102 @@
           api.deleteAdminPaper(row.id).then(() => {
             this.$success('Deleted')
             this.loadPapers()
+          }, () => {})
+        }).catch(() => {})
+      },
+      openEditPaper (row) {
+        api.getAdminPaper(row.id).then(res => {
+          const data = res.data.data || {}
+          this.editPaper = {
+            id: data.id,
+            title: data.title,
+            description: data.description || '',
+            category_id: data.category_id || null,
+            duration: data.duration || 0
+          }
+          this.editQuestions = data.questions || []
+          this.editVisible = true
+        }, () => {})
+      },
+      savePaperInfo () {
+        api.updateAdminPaper({
+          id: this.editPaper.id,
+          title: this.editPaper.title,
+          description: this.editPaper.description || '',
+          category_id: this.editPaper.category_id || null,
+          duration: this.editPaper.duration || 0,
+          visible: true
+        }).then(() => {
+          this.$message.success('试卷信息已保存')
+          this.loadPapers()
+        }, () => {})
+      },
+      reloadEditQuestions () {
+        api.getAdminPaper(this.editPaper.id).then(res => {
+          this.editQuestions = (res.data.data || {}).questions || []
+          this.loadPapers()
+        }, () => {})
+      },
+      openEditQuestion (q) {
+        if (q) {
+          this.editQuestionForm = {
+            id: q.id,
+            question_type: q.question_type,
+            content: q.content,
+            optionsText: (q.options || []).map(opt => opt.key + '. ' + opt.text).join('\n'),
+            answerText: this.answerText(q.answer),
+            score: q.score || 5,
+            analysis: q.analysis || ''
+          }
+        } else {
+          this.editQuestionForm = {
+            question_type: 'single',
+            content: '',
+            optionsText: '',
+            answerText: '',
+            score: 5,
+            analysis: ''
+          }
+        }
+        this.questionVisible = true
+      },
+      parseQuestionOptions () {
+        return (this.editQuestionForm.optionsText || '').split('\n')
+          .map(line => line.trim()).filter(Boolean)
+          .map((line, index) => {
+            const match = line.match(/^([A-H])\s*[.、．:：]\s*(.*)$/)
+            if (match) return {key: match[1], text: match[2]}
+            return {key: String.fromCharCode(65 + index), text: line}
+          })
+      },
+      saveEditQuestion () {
+        const form = this.editQuestionForm
+        const payload = {
+          question_type: form.question_type,
+          content: form.content,
+          options: this.parseQuestionOptions(),
+          answer: form.answerText,
+          score: form.score,
+          analysis: form.analysis
+        }
+        this.savingQuestion = true
+        const request = form.id
+          ? api.updateAdminPaperQuestion({id: form.id, question: payload})
+          : api.addAdminPaperQuestion({paper_id: this.editPaper.id, question: payload})
+        request.then(() => {
+          this.savingQuestion = false
+          this.questionVisible = false
+          this.$message.success('已保存')
+          this.reloadEditQuestions()
+        }, () => {
+          this.savingQuestion = false
+        })
+      },
+      removeEditQuestion (q) {
+        this.$confirm('确定删除这道题？', '删除题目', {type: 'warning'}).then(() => {
+          api.deleteAdminPaperQuestion(q.id).then(() => {
+            this.$message.success('已删除')
+            this.reloadEditQuestions()
           }, () => {})
         }).catch(() => {})
       },

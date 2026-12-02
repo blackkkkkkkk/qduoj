@@ -317,6 +317,18 @@ export default {
   },
   deleteAdminPaper (id) {
     return ajax('admin/paper', 'delete', {params: {id}})
+  },
+  updateAdminPaper (data) {
+    return ajax('admin/paper', 'put', {data})
+  },
+  addAdminPaperQuestion (data) {
+    return ajax('admin/paper/question', 'post', {data})
+  },
+  updateAdminPaperQuestion (data) {
+    return ajax('admin/paper/question', 'put', {data})
+  },
+  deleteAdminPaperQuestion (id) {
+    return ajax('admin/paper/question', 'delete', {params: {id}})
   }
 }
 

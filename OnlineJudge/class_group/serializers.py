@@ -347,4 +347,5 @@ class EditAdminPaperSerializer(serializers.Serializer):
     category_id = serializers.IntegerField(required=False, allow_null=True, default=None)
     start_time = serializers.DateTimeField(required=False, allow_null=True)
     end_time = serializers.DateTimeField(required=False, allow_null=True)
+    duration = serializers.IntegerField(required=False, default=0, min_value=0, max_value=1440)
     visible = serializers.BooleanField(required=False, default=True)

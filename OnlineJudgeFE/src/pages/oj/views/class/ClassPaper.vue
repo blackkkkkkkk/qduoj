@@ -568,9 +568,10 @@
           current = null
         }
         text.split(/\r?\n/).forEach(rawLine => {
-          const line = rawLine.trim()
-          if (!line) return
-          const head = line.match(/^\[(单选|多选|判断|填空)题?\]\s*(.*)$/)
+          const line = rawLine.replace(/\s+$/, '')
+          const stripped = line.trim()
+          if (!stripped) return
+          const head = stripped.match(/^\[(单选|多选|判断|填空)题?\]\s*(.*)$/)
           if (head) {
             flush()
             current = {
@@ -584,22 +585,22 @@
             return
           }
           if (!current) return
-          const option = line.match(/^([A-H])\s*[.、．:：]\s*(.+)$/)
+          const option = stripped.match(/^([A-H])\s*[.、．:：]\s*(.+)$/)
           if (option && (current.question_type === 'single' || current.question_type === 'multiple')) {
             current.options.push({key: option[1], text: option[2].trim()})
             return
           }
-          const answer = line.match(/^答案\s*[：:]\s*(.*)$/)
+          const answer = stripped.match(/^答案\s*[：:]\s*(.*)$/)
           if (answer) {
             current.answerText = answer[1].trim()
             return
           }
-          const score = line.match(/^分值\s*[：:]\s*(\d+)/)
+          const score = stripped.match(/^分值\s*[：:]\s*(\d+)/)
           if (score) {
             current.score = parseInt(score[1], 10)
             return
           }
-          const analysis = line.match(/^解析\s*[：:]\s*(.*)$/)
+          const analysis = stripped.match(/^解析\s*[：:]\s*(.*)$/)
           if (analysis) {
             current.analysis = analysis[1].trim()
             return

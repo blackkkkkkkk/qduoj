@@ -46,7 +46,9 @@ export function renderMarkdown (text) {
     const trimmed = block.trim()
     if (!trimmed) return ''
     if (/^<(h\d|ul|ol|pre|blockquote|li)/.test(trimmed)) return trimmed
-    return '<p>' + trimmed.replace(/\n/g, '<br>') + '</p>'
+    // 保留行首空格（代码缩进），HTML 默认会折叠普通空格
+    const withSpaces = trimmed.replace(/^ +/gm, match => '&nbsp;'.repeat(match.length))
+    return '<p>' + withSpaces.replace(/\n/g, '<br>') + '</p>'
   }).join('')
 
   html = html.replace(/\u0000CODE(\d+)\u0000/g, (match, index) => {
