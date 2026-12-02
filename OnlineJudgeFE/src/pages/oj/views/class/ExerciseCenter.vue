@@ -20,7 +20,7 @@
     </Panel>
 
     <Modal v-model="editVisible" :title="form.id ? '编辑题单' : '创建题单'"
-           :mask-closable="false" width="760">
+           :mask-closable="false" width="820">
       <Form :label-width="90">
         <FormItem label="题单名称">
           <Input v-model="form.title" placeholder="题单名称"/>
@@ -38,15 +38,37 @@
           <i-switch v-model="form.visible"/>
           <span class="hint">公开后所有用户可见；私有仅自己可见</span>
         </FormItem>
-        <FormItem v-if="form.id" label="题目">
-          <div class="problem-add">
-            <Input v-model="problemIds" placeholder="题目 ID，逗号分隔，如 A1,A2"
-                   style="width: 340px" @on-enter="addProblems"/>
-            <Button type="primary" size="small" style="margin-left: 8px" @click="addProblems">添加题目</Button>
-          </div>
-          <Table :columns="problemColumns" :data="form.problems" size="small" border
-                 style="margin-top: 10px"></Table>
-        </FormItem>
+        <template v-if="form.id">
+          <FormItem label="题目分组">
+            <div class="section-add">
+              <Input v-model="sectionName" placeholder="分组名称，如 1.双分支" style="width: 260px"
+                     @on-enter="addSection"/>
+              <Button type="primary" size="small" style="margin-left: 8px" @click="addSection">添加分组</Button>
+            </div>
+            <div class="section-list" v-if="form.sections.length">
+              <Tag v-for="section in form.sections" :key="section.id" color="blue"
+                   :name="String(section.id)" closable @on-close="removeSection(section)">
+                {{ section.name }}
+              </Tag>
+            </div>
+            <p class="hint" v-else>还没有分组，可以先添加分组，再给题目分组</p>
+          </FormItem>
+          <FormItem label="添加题目">
+            <div class="problem-add">
+              <Input v-model="problemIds" placeholder="题目 ID，逗号分隔，如 A1,A2"
+                     style="width: 300px" @on-enter="addProblems"/>
+              <Select v-model="addSectionId" style="width: 170px; margin-left: 8px" placeholder="归入分组（可选）">
+                <Option :value="0">未分组</Option>
+                <Option v-for="section in form.sections" :key="section.id" :value="section.id">
+                  {{ section.name }}
+                </Option>
+              </Select>
+              <Button type="primary" size="small" style="margin-left: 8px" @click="addProblems">添加题目</Button>
+            </div>
+            <Table :columns="problemColumns" :data="form.problems" size="small" border
+                   style="margin-top: 10px"></Table>
+          </FormItem>
+        </template>
       </Form>
       <div slot="footer">
         <Button @click="editVisible = false">取消</Button>
@@ -54,14 +76,22 @@
       </div>
     </Modal>
 
-    <Modal v-model="detailVisible" :title="detail.title" width="780">
+    <Modal v-model="detailVisible" :title="detail.title" width="820">
       <p class="detail-desc">{{ detail.description }}</p>
       <p class="detail-meta">
         创建人：{{ detail.created_by && detail.created_by.username }}
         · 题数：{{ (detail.problems || []).length }}
         · 类型：{{ detail.category === 'official' ? '官方题单' : '老师推荐' }}
       </p>
-      <Table :columns="detailColumns" :data="detail.problems || []" size="small" border></Table>
+
+      <div v-for="group in detailGroups" :key="group.key" class="group-card">
+        <div class="group-head">
+          <span class="group-name">{{ group.name }}</span>
+          <span class="group-count">共 {{ group.problems.length }} 题</span>
+        </div>
+        <Table :columns="detailColumns" :data="group.problems" size="small" border></Table>
+      </div>
+
       <div slot="footer">
         <Button @click="detailVisible = false">关闭</Button>
       </div>
@@ -83,7 +113,9 @@
         detailVisible: false,
         saving: false,
         problemIds: '',
-        form: {id: null, title: '', description: '', category: 'official', visible: true, problems: []},
+        sectionName: '',
+        addSectionId: 0,
+        form: {id: null, title: '', description: '', category: 'official', visible: true, problems: [], sections: []},
         detail: {},
         columns: [
           {title: '序号', width: 70, render: (h, params) => h('span', params.index + 1)},
@@ -121,6 +153,11 @@
           {title: '#', width: 60, render: (h, params) => h('span', params.index + 1)},
           {title: '题目', render: (h, params) => h('span', params.row._id + ' · ' + params.row.title)},
           {title: '难度', width: 90, render: (h, params) => h('span', params.row.difficulty)},
+          {title: '分组', width: 160, render: (h, params) => h('Select', {
+            props: {value: params.row.section_id || 0, size: 'small'},
+            on: {'on-change': (value) => this.setProblemSection(params.row, value)}
+          }, [h('Option', {props: {value: 0}}, '未分组')].concat(
+            this.form.sections.map(section => h('Option', {props: {value: section.id}}, section.name))))},
           {title: '操作', width: 90, render: (h, params) => h('Button', {
             props: {size: 'small', type: 'error'},
             on: {click: () => this.removeProblem(params.row)}
@@ -139,6 +176,24 @@
         ]
       }
     },
+    computed: {
+      detailGroups () {
+        const problems = this.detail.problems || []
+        const sections = this.detail.sections || []
+        const groups = []
+        sections.forEach(section => {
+          const items = problems.filter(item => item.section_id === section.id)
+          if (items.length) {
+            groups.push({key: 's' + section.id, name: section.name, problems: items})
+          }
+        })
+        const ungrouped = problems.filter(item => !item.section_id)
+        if (ungrouped.length) {
+          groups.push({key: 'ungrouped', name: '未分组', problems: ungrouped})
+        }
+        return groups
+      }
+    },
     mounted () {
       this.load()
     },
@@ -154,15 +209,20 @@
         }, () => {})
       },
       openCreate () {
-        this.form = {id: null, title: '', description: '', category: 'official', visible: true, problems: []}
+        this.form = {id: null, title: '', description: '', category: 'official', visible: true, problems: [], sections: []}
         this.problemIds = ''
+        this.sectionName = ''
+        this.addSectionId = 0
         this.editVisible = true
       },
       openEdit (row) {
         this.form = {id: row.id, title: row.title, description: row.description,
-          category: row.category, visible: row.visible, problems: []}
+          category: row.category, visible: row.visible, problems: [], sections: []}
         this.problemIds = ''
+        this.sectionName = ''
+        this.addSectionId = 0
         api.getExerciseCenterDetail(row.id).then(res => {
+          this.form.sections = res.data.data.sections || []
           this.form.problems = res.data.data.problems || []
           this.editVisible = true
         }, () => {})
@@ -181,9 +241,13 @@
           visible: this.form.visible
         }
         const request = this.form.id ? api.updateExerciseCenter(data) : api.createExerciseCenter(data)
-        request.then(() => {
+        request.then(res => {
           this.saving = false
-          this.editVisible = false
+          if (!this.form.id) {
+            this.form.id = res.data.data.id
+            this.form.sections = []
+            this.form.problems = []
+          }
           this.$info(this.form.id ? '已保存' : '创建成功')
           this.load()
         }, () => {
@@ -208,16 +272,49 @@
           this.detailVisible = true
         }, () => {})
       },
+      addSection () {
+        const name = this.sectionName.trim()
+        if (!name) {
+          this.$error('请输入分组名称')
+          return
+        }
+        api.createExerciseCenterSection(this.form.id, name).then(res => {
+          this.form.sections.push(res.data.data)
+          this.sectionName = ''
+        }, () => {})
+      },
+      removeSection (section) {
+        this.$Modal.confirm({
+          title: '删除分组',
+          content: '删除后该分组下的题目会变为未分组，确定删除吗？',
+          onOk: () => {
+            api.deleteExerciseCenterSection(section.id).then(() => {
+              this.form.sections = this.form.sections.filter(item => item.id !== section.id)
+              this.form.problems.forEach(item => {
+                if (item.section_id === section.id) {
+                  item.section_id = null
+                }
+              })
+            }, () => {})
+          }
+        })
+      },
+      setProblemSection (row, sectionId) {
+        api.setExerciseCenterProblemSection(this.form.id, row.id, sectionId || null).then(() => {
+          row.section_id = sectionId || null
+        }, () => {})
+      },
       addProblems () {
         const ids = this.problemIds.trim()
         if (!ids) {
           this.$error('请输入题目 ID')
           return
         }
-        api.addExerciseCenterProblem(this.form.id, ids).then(res => {
+        api.addExerciseCenterProblem(this.form.id, ids, this.addSectionId || null).then(res => {
           this.$info('已添加 ' + res.data.data.added + ' 道题目')
           this.problemIds = ''
           api.getExerciseCenterDetail(this.form.id).then(r => {
+            this.form.sections = r.data.data.sections || []
             this.form.problems = r.data.data.problems || []
           }, () => {})
         }, () => {})
@@ -251,12 +348,18 @@
     .link {
       color: #2d8cf0;
     }
-    .problem-add {
+    .problem-add,
+    .section-add {
       display: flex;
       align-items: center;
     }
+    .section-list {
+      margin-top: 10px;
+      .ivu-tag {
+        margin-bottom: 6px;
+      }
+    }
     .hint {
-      margin-left: 8px;
       color: #80848f;
       font-size: 12px;
     }
@@ -268,6 +371,29 @@
       color: #80848f;
       font-size: 13px;
       margin-bottom: 12px;
+    }
+    .group-card {
+      margin-bottom: 14px;
+      border: 1px solid #d9ecff;
+      border-radius: 6px;
+      overflow: hidden;
+      .group-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: linear-gradient(90deg, #e8f4ff 0%, #f5faff 100%);
+        border-bottom: 1px solid #d9ecff;
+        padding: 10px 14px;
+        .group-name {
+          font-size: 15px;
+          font-weight: 600;
+          color: #2d8cf0;
+        }
+        .group-count {
+          font-size: 12px;
+          color: #80848f;
+        }
+      }
     }
   }
 </style>

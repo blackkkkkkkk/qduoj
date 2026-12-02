@@ -386,12 +386,27 @@ export default {
   getExerciseCenterDetail (id) {
     return ajax('class/exercise_center/detail', 'get', {params: {id}})
   },
-  addExerciseCenterProblem (exerciseId, ids) {
-    return ajax('class/exercise_center/problem', 'post', {data: {exercise_id: exerciseId, ids}})
+  addExerciseCenterProblem (exerciseId, ids, sectionId) {
+    return ajax('class/exercise_center/problem', 'post',
+      {data: {exercise_id: exerciseId, ids, section_id: sectionId}})
   },
   removeExerciseCenterProblem (exerciseId, problemId) {
     return ajax('class/exercise_center/problem', 'delete',
       {params: {exercise_id: exerciseId, problem_id: problemId}})
+  },
+  createExerciseCenterSection (exerciseId, name) {
+    return ajax('class/exercise_center/section', 'post',
+      {data: {exercise_id: exerciseId, name}})
+  },
+  updateExerciseCenterSection (id, name) {
+    return ajax('class/exercise_center/section', 'put', {data: {id, name}})
+  },
+  deleteExerciseCenterSection (id) {
+    return ajax('class/exercise_center/section', 'delete', {params: {id}})
+  },
+  setExerciseCenterProblemSection (exerciseId, problemId, sectionId) {
+    return ajax('class/exercise_center/problem/section', 'put',
+      {data: {exercise_id: exerciseId, problem_id: problemId, section_id: sectionId}})
   },
   submitExercisePackage (exerciseId, file) {
     const formData = new FormData()

@@ -259,10 +259,24 @@ class PublicExercise(models.Model):
         ordering = ("-create_time",)
 
 
+class PublicExerciseSection(models.Model):
+    """题单内的分组（如“1.双分支”“2.多分支”）。"""
+    exercise = models.ForeignKey(PublicExercise, related_name="sections",
+                                 on_delete=models.CASCADE)
+    name = models.TextField()
+    order_index = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "public_exercise_section"
+        ordering = ("order_index", "id")
+
+
 class PublicExerciseProblem(models.Model):
     exercise = models.ForeignKey(PublicExercise, related_name="problems",
                                  on_delete=models.CASCADE)
     problem = models.ForeignKey(Problem, on_delete=models.CASCADE)
+    section = models.ForeignKey(PublicExerciseSection, null=True, blank=True,
+                                related_name="problems", on_delete=models.SET_NULL)
     order_index = models.IntegerField(default=0)
     score = models.IntegerField(default=100)
 

@@ -22,7 +22,7 @@ from ..models import (ClassInfo, ClassMember, ClassExercise, ClassExerciseProble
                       ClassMemberRole, ExerciseStatus, ClassInvitation, ClassInvitationStatus,
                       ClassPaper, ClassPaperQuestion, ClassPaperSubmission, PaperQuestionType,
                       ClassExercisePaper, PaperCategory, ClassPackageSubmission,
-                      PublicExercise, PublicExerciseProblem)
+                      PublicExercise, PublicExerciseProblem, PublicExerciseSection)
 from ..serializers import (ClassListSerializer, ClassDetailSerializer, ClassMemberSerializer,
                            ExerciseListSerializer, ExerciseDetailSerializer,
                            ProblemSelectorSerializer, ClassInvitationSerializer,
@@ -1656,6 +1656,11 @@ class ExerciseCenterDetailAPI(APIView):
         accepted_ids = set(Submission.objects.filter(
             user_id=request.user.id, problem_id__in=problem_ids,
             result=0).values_list("problem_id", flat=True))
+        data["sections"] = [{
+            "id": section.id,
+            "name": section.name,
+            "order_index": section.order_index,
+        } for section in exercise.sections.all()]
         data["problems"] = [{
             "id": link.problem_id,
             "_id": link.problem._id,
@@ -1663,6 +1668,7 @@ class ExerciseCenterDetailAPI(APIView):
             "difficulty": link.problem.difficulty,
             "score": link.score,
             "order_index": link.order_index,
+            "section_id": link.section_id,
             "accepted": link.problem_id in accepted_ids,
         } for link in links]
         return self.success(data)
@@ -1683,13 +1689,17 @@ class ExerciseCenterProblemAPI(APIView):
             keys = raw_ids
         problems = Problem.objects.filter(_id__in=keys)
         existing = set(exercise.problems.values_list("problem_id", flat=True))
+        section = None
+        section_id = request.data.get("section_id")
+        if section_id:
+            section = exercise.sections.filter(id=section_id).first()
         order = exercise.problems.count()
         added = 0
         for problem in problems:
             if problem.id in existing:
                 continue
             PublicExerciseProblem.objects.create(
-                exercise=exercise, problem=problem, order_index=order)
+                exercise=exercise, problem=problem, section=section, order_index=order)
             order += 1
             added += 1
         return self.success({"added": added, "total": exercise.problems.count()})
@@ -1702,4 +1712,64 @@ class ExerciseCenterProblemAPI(APIView):
         if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
             return self.error("No permission")
         exercise.problems.filter(problem_id=request.GET.get("problem_id")).delete()
+        return self.success()
+
+class ExerciseCenterSectionAPI(APIView):
+    @login_required
+    def post(self, request):
+        exercise = PublicExercise.objects.filter(id=request.data.get("exercise_id")).first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        name = (request.data.get("name") or "").strip()
+        if not name:
+            return self.error("Name is required")
+        section = PublicExerciseSection.objects.create(
+            exercise=exercise, name=name[:100], order_index=exercise.sections.count())
+        return self.success({"id": section.id, "name": section.name})
+
+    @login_required
+    def put(self, request):
+        section = PublicExerciseSection.objects.select_related("exercise").filter(
+            id=request.data.get("id")).first()
+        if not section:
+            return self.error("Section does not exist")
+        exercise = section.exercise
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        name = (request.data.get("name") or "").strip()
+        if name:
+            section.name = name[:100]
+            section.save(update_fields=["name"])
+        return self.success({"id": section.id, "name": section.name})
+
+    @login_required
+    def delete(self, request):
+        section = PublicExerciseSection.objects.select_related("exercise").filter(
+            id=request.GET.get("id")).first()
+        if not section:
+            return self.error("Section does not exist")
+        exercise = section.exercise
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        section.delete()
+        return self.success()
+
+
+class ExerciseCenterProblemSectionAPI(APIView):
+    @login_required
+    def put(self, request):
+        exercise = PublicExercise.objects.filter(id=request.data.get("exercise_id")).first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        link = PublicExerciseProblem.objects.filter(
+            exercise=exercise, problem_id=request.data.get("problem_id")).first()
+        if not link:
+            return self.error("Problem is not in this exercise")
+        section_id = request.data.get("section_id")
+        link.section = exercise.sections.filter(id=section_id).first() if section_id else None
+        link.save(update_fields=["section"])
         return self.success()
