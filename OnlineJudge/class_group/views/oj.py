@@ -1529,16 +1529,17 @@ class ClassExercisePackageAPI(APIView):
                 } for item in (record.sources or [])]
             else:
                 items = []
+                links = {link.problem_id: link for link in exercise.exercise_problems.all()}
                 for item in record.submissions or []:
                     submission = Submission.objects.filter(id=item.get("submission_id")).first()
-                    statistic = (submission.statistic_info or {}) if submission else {}
+                    link = links.get(item.get("problem_id"))
                     items.append({
                         "problem__id": item.get("problem__id"),
                         "title": item.get("title"),
                         "filename": item.get("filename"),
                         "language": item.get("language"),
                         "result": submission.result if submission else None,
-                        "score": statistic.get("score"),
+                        "score": submission_score_for_link(submission, link) if submission else None,
                         "error": item.get("error") or "",
                     })
                 if record.status == "grading" and items and all(

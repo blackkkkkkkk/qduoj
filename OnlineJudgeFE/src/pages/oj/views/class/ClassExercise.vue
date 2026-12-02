@@ -72,6 +72,7 @@
                     <th>测试点数目</th>
                     <th>测试点是否等分</th>
                     <th>提交源程序文件名</th>
+                    <th v-if="exercise.can_manage">对拍设置</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -88,6 +89,10 @@
                     <td>是</td>
                     <td>
                       C++: {{ p._id }}.cpp；C: {{ p._id }}.c；Python3: {{ p._id }}.py；Java: {{ p._id }}.java
+                    </td>
+                    <td v-if="exercise.can_manage">
+                      <Button size="small" :type="p.bundle_mode ? 'success' : 'default'"
+                              @click="openBundle(p)">{{ p.bundle_mode ? '已开启' : '设置' }}</Button>
                     </td>
                   </tr>
                 </tbody>
