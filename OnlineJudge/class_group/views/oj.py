@@ -1483,34 +1483,27 @@ class ClassExercisePackageAPI(APIView):
             pending.append((link, filename, language, code))
         if not pending:
             return self.error("No matching source files, name files like <problem id>.cpp")
-        submissions = []
+        sources = []
         for link, filename, language, code in pending:
-            io_mode = {"io_mode": "File IO",
-                       "input": f"{link.problem._id}.in",
-                       "output": f"{link.problem._id}.out"}
-            submission = Submission.objects.create(
-                user_id=request.user.id,
-                username=request.user.username,
-                language=language,
-                code=code,
-                problem_id=link.problem_id,
-                ip=request.session.get("ip", ""),
-                io_mode_override=io_mode,
-                exercise_id=exercise.id)
-            judge_task.send(submission.id, link.problem_id)
-            submissions.append({
+            sources.append({
                 "problem_id": link.problem_id,
                 "problem__id": link.problem._id,
                 "title": link.problem.title,
-                "submission_id": submission.id,
                 "filename": filename,
                 "language": language,
+                "code": code,
             })
         record = ClassPackageSubmission.objects.create(
             exercise=exercise, user=request.user, file_name=upload.name,
-            submissions=submissions)
-        return self.success({"id": record.id, "submissions": submissions,
-                             "missing": missing, "unmatched": unmatched})
+            status="pending", sources=sources)
+        return self.success({
+            "id": record.id,
+            "status": "pending",
+            "sources": [{key: value for key, value in item.items() if key != "code"}
+                        for item in sources],
+            "missing": missing,
+            "unmatched": unmatched,
+        })
 
     @login_required
     def get(self, request):
@@ -1527,24 +1520,39 @@ class ClassExercisePackageAPI(APIView):
         real_names = member_real_names(class_info)
         results = []
         for record in records[:50]:
-            items = []
-            for item in record.submissions or []:
-                submission = Submission.objects.filter(id=item.get("submission_id")).first()
-                statistic = (submission.statistic_info or {}) if submission else {}
-                items.append({
+            if record.status == "pending":
+                items = [{
                     "problem__id": item.get("problem__id"),
                     "title": item.get("title"),
                     "filename": item.get("filename"),
                     "language": item.get("language"),
-                    "result": submission.result if submission else None,
-                    "score": statistic.get("score"),
-                })
+                    "result": None,
+                    "score": None,
+                } for item in (record.sources or [])]
+            else:
+                items = []
+                for item in record.submissions or []:
+                    submission = Submission.objects.filter(id=item.get("submission_id")).first()
+                    statistic = (submission.statistic_info or {}) if submission else {}
+                    items.append({
+                        "problem__id": item.get("problem__id"),
+                        "title": item.get("title"),
+                        "filename": item.get("filename"),
+                        "language": item.get("language"),
+                        "result": submission.result if submission else None,
+                        "score": statistic.get("score"),
+                    })
+                if record.status == "grading" and items and all(
+                        item["result"] not in (None, 6, 7) for item in items):
+                    record.status = "finished"
+                    record.save(update_fields=["status"])
             results.append({
                 "id": record.id,
                 "username": record.user.username,
                 "real_name": real_names.get(record.user_id, ""),
                 "file_name": record.file_name,
                 "create_time": record.create_time.isoformat(),
+                "status": record.status,
                 "items": items,
             })
         return self.success({"results": results, "exercise_mode": exercise.exercise_mode})
@@ -1773,3 +1781,49 @@ class ExerciseCenterProblemSectionAPI(APIView):
         link.section = exercise.sections.filter(id=section_id).first() if section_id else None
         link.save(update_fields=["section"])
         return self.success()
+
+class ClassExercisePackageGradeAPI(APIView):
+    """教师触发测评：把待测评的压缩包提交转为正式提交并判题。"""
+
+    @login_required
+    def post(self, request):
+        record = ClassPackageSubmission.objects.select_related(
+            "exercise", "exercise__class_info", "user").filter(
+            id=request.data.get("package_id"),
+            exercise_id=request.data.get("exercise_id")).first()
+        if not record:
+            return self.error("Submission does not exist")
+        exercise = record.exercise
+        if not is_teacher(request.user, exercise.class_info):
+            return self.error("Only teachers can grade")
+        if record.status != "pending":
+            return self.error("This submission has already been graded")
+        submissions = []
+        for item in record.sources or []:
+            problem = Problem.objects.filter(id=item.get("problem_id")).first()
+            if not problem:
+                continue
+            io_mode = {"io_mode": "File IO",
+                       "input": f"{problem._id}.in",
+                       "output": f"{problem._id}.out"}
+            submission = Submission.objects.create(
+                user_id=record.user_id,
+                username=record.user.username,
+                language=item.get("language") or "C++",
+                code=item.get("code") or "",
+                problem_id=problem.id,
+                io_mode_override=io_mode,
+                exercise_id=exercise.id)
+            judge_task.send(submission.id, problem.id)
+            submissions.append({
+                "problem_id": problem.id,
+                "problem__id": problem._id,
+                "title": problem.title,
+                "submission_id": submission.id,
+                "filename": item.get("filename"),
+                "language": item.get("language"),
+            })
+        record.submissions = submissions
+        record.status = "grading"
+        record.save(update_fields=["submissions", "status"])
+        return self.success({"id": record.id, "status": record.status})

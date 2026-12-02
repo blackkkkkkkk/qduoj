@@ -230,6 +230,10 @@ class ClassPackageSubmission(models.Model):
                                  on_delete=models.CASCADE)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     file_name = models.TextField(default="")
+    # pending = 待教师测评，grading = 测评中，finished = 已测评
+    status = models.TextField(default="pending")
+    # 待测评的源文件：[{"problem_id": 1, "problem__id": "Z1015", "filename": "Z1015.cpp", "language": "C++"}]
+    sources = JSONField(default=list)
     # [{"problem_id": 1, "submission_id": "xxx", "filename": "Z1012.cpp", "language": "C++"}]
     submissions = JSONField(default=list)
     create_time = models.DateTimeField(auto_now_add=True)

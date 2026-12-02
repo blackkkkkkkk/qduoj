@@ -88,7 +88,10 @@
                 </tbody>
               </table>
             </div>
-            <h3 class="section-title">{{ exercise.can_manage ? '提交记录' : '我的提交记录' }}</h3>
+            <div class="package-records-head">
+              <h3 class="section-title">{{ exercise.can_manage ? '提交记录' : '我的提交记录' }}</h3>
+              <Button size="small" icon="ios-refresh" @click="loadPackageRecords">刷新结果</Button>
+            </div>
             <Table :columns="packageColumns" :data="packageRecords" border></Table>
           </template>
           <div class="problem-toolbar">
@@ -354,13 +357,27 @@
           {title: '用户', width: 130, render: (h, params) => h('span',
             params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))},
           {title: '压缩包', key: 'file_name', width: 160},
+          {title: '状态', width: 100, render: (h, params) => h('Tag', {
+            props: {color: params.row.status === 'pending' ? 'orange' : (params.row.status === 'grading' ? 'blue' : 'green')}
+          }, params.row.status === 'pending' ? '待测评' : (params.row.status === 'grading' ? '测评中' : '已测评'))},
           {title: '题目结果', render: (h, params) => h('div', params.row.items.map(item =>
             h('div', {style: {lineHeight: '26px'}}, [
               h('b', item.problem__id + ' '),
               h('span', item.filename + ' '),
-              h('Tag', {props: {color: this.resultColor(item.result)}}, this.resultText(item.result)),
-              h('span', item.score !== null && item.score !== undefined ? '  ' + item.score + ' 分' : '')
-            ])))}
+              (item.result === null || item.result === undefined)
+                ? h('Tag', {props: {color: 'default'}}, '待测评')
+                : h('Tag', {props: {color: this.resultColor(item.result)}}, this.resultText(item.result)),
+              h('span', (item.score !== null && item.score !== undefined) ? '  ' + item.score + ' 分' : '')
+            ])))},
+          {title: '操作', width: 90, render: (h, params) => {
+            if (this.exercise.can_manage && params.row.status === 'pending') {
+              return h('Button', {
+                props: {size: 'small', type: 'primary'},
+                on: {click: () => this.gradePackage(params.row)}
+              }, '测评')
+            }
+            return h('span', '—')
+          }}
         ],
         papers: [],
         paperPickerVisible: false,
@@ -463,7 +480,7 @@
           this.packageFile = null
           if (this.$refs.packageInput) this.$refs.packageInput.value = ''
           const data = res.data.data || {}
-          let message = '已提交，正在评测'
+          let message = '已提交，等待教师测评'
           if (data.missing && data.missing.length) {
             message += '；未提交题目：' + data.missing.join('、')
           }
@@ -476,6 +493,13 @@
         }, () => {
           this.packageSubmitting = false
         })
+      },
+      gradePackage (row) {
+        api.gradeExercisePackage(this.exercise.id, row.id).then(() => {
+          this.$info('测评已开始，请稍候')
+          this.loadPackageRecords()
+          this.startPackagePolling()
+        }, () => {})
       },
       loadPackageRecords () {
         api.getExercisePackageSubmissions(this.exercise.id).then(res => {
@@ -844,6 +868,11 @@
     .package-hint {
       color: #80848f;
       font-size: 12px;
+    }
+    .package-records-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
     .csp-table-wrap {
       overflow-x: auto;

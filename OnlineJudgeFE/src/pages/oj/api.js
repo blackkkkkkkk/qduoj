@@ -414,6 +414,10 @@ export default {
     formData.append('file', file)
     return ajax('class/exercise_package', 'post', {data: formData})
   },
+  gradeExercisePackage (exerciseId, packageId) {
+    return ajax('class/exercise_package/grade', 'post',
+      {data: {exercise_id: exerciseId, package_id: packageId}})
+  },
   getExercisePackageSubmissions (exerciseId) {
     return ajax('class/exercise_package', 'get', {params: {exercise_id: exerciseId}})
   },
