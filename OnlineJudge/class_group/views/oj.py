@@ -1216,6 +1216,10 @@ class ClassPaperAPI(APIView):
                 "answers": latest_submission.answers,
                 "detail": latest_submission.detail,
             }
+        data["my_records"] = [
+            {"id": item.id, "score": item.score, "create_time": item.create_time.isoformat()}
+            for item in submissions.order_by("-create_time")[:20]
+        ]
         return self.success(data)
 
     @login_required

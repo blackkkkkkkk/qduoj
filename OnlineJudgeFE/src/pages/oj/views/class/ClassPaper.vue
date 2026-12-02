@@ -139,11 +139,30 @@
           </template>
         </template>
 
+        <template v-if="!isTeacher && myRecords.length">
+          <h3 class="section-title">我的提交记录</h3>
+          <Table :columns="recordColumns" :data="myRecords" border></Table>
+        </template>
+
         <template v-if="!isTeacher && canViewScores">
           <h3 class="section-title">学生成绩</h3>
           <Table :columns="scoreColumns" :data="scores" border></Table>
         </template>
       </Panel>
+
+      <Modal v-model="resultVisible" class-name="paper-result-modal" :footer-hide="true" width="420">
+        <div class="pr-card">
+          <div class="pr-badge" :class="result && result.score >= result.total_score ? 'ok' : 'warn'">
+            {{ result && result.score >= result.total_score ? 'PASS' : 'SCORE' }}
+          </div>
+          <h2 class="pr-score">{{ result ? result.score : 0 }} <span>/ {{ result ? result.total_score : 0 }}</span></h2>
+          <p class="pr-sub">本次得分</p>
+          <div class="pr-actions">
+            <Button type="primary" long @click="resultVisible = false">查看详情</Button>
+            <Button long style="margin-top: 8px" @click="retry(); resultVisible = false">再次作答</Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal v-model="questionVisible" :title="questionForm.id ? '编辑题目' : '添加题目'"
              :mask-closable="false" width="700">
@@ -261,6 +280,12 @@
         questions: [],
         answers: {},
         result: null,
+        resultVisible: false,
+        myRecords: [],
+        recordColumns: [
+          {title: '提交时间', width: 200, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
+          {title: '得分', render: (h, params) => h('span', params.row.score + ' / ' + this.totalScore)}
+        ],
         examRemaining: null,
         examTimer: null,
         showResult: false,
@@ -339,6 +364,7 @@
         api.getClassPaper(this.$route.params.paperId, this.exerciseId).then(res => {
           this.paper = res.data.data
           this.questions = this.paper.questions || []
+          this.myRecords = this.paper.my_records || []
           this.resetAnswers()
           if (this.paper.my_latest) {
             this.result = {
@@ -513,6 +539,7 @@
           this.submitting = false
           this.result = res.data.data
           this.showResult = true
+          this.resultVisible = true
           this.$info('得分 ' + this.result.score + ' / ' + this.result.total_score)
           this.stopExamTimer()
           localStorage.removeItem(this.answerCacheKey())
@@ -871,6 +898,48 @@
       margin-left: 8px;
       color: #909399;
       font-size: 12px;
+    }
+    .pr-card {
+      text-align: center;
+      padding: 10px 4px;
+    }
+    .pr-badge {
+      display: inline-block;
+      padding: 2px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      margin-bottom: 10px;
+      &.ok {
+        color: #19be6b;
+        border: 2px solid #19be6b;
+        background: #f0fff6;
+      }
+      &.warn {
+        color: #ff9900;
+        border: 2px solid #ff9900;
+        background: #fff9ef;
+      }
+    }
+    .pr-score {
+      margin: 0;
+      font-size: 40px;
+      font-weight: 700;
+      color: #2d8cf0;
+      span {
+        font-size: 20px;
+        color: #909399;
+        font-weight: 400;
+      }
+    }
+    .pr-sub {
+      margin: 4px 0 18px;
+      color: #909399;
+      font-size: 14px;
+    }
+    .pr-actions {
+      padding: 0 8px;
     }
     .description {
       color: #666;
