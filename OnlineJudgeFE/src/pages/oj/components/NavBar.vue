@@ -14,6 +14,10 @@
         <Icon type="trophy"></Icon>
         {{$t('m.Contests')}}
       </Menu-item>
+      <Menu-item name="/exercise-center">
+        <Icon type="ios-list-box"></Icon>
+        题单中心
+      </Menu-item>
       <Menu-item name="/class">
         <Icon type="ios-people"></Icon>
         {{$t('m.Classes')}}

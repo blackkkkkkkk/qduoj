@@ -133,7 +133,7 @@ export const m = {
   Underway: '进行中',
   Not_Started: '筹备中',
   Ended: '已结束',
-  No_contest: '尚无练习或比赛',
+  No_contest: '尚无比赛',
   Please_login_first: '请先登录！',
   // ContestProblemList.vue
   Problems_List: '问题列表',
@@ -151,7 +151,7 @@ export const m = {
   // NavBar.vue
   Home: '首页',
   NavProblems: '问题',
-  Contests: '练习&比赛',
+  Contests: '比赛',
   Classes: '班级',
   NavStatus: '状态',
   Rank: '排名',

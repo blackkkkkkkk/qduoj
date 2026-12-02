@@ -122,6 +122,12 @@ export default [
     component: Class.ClassList
   },
   {
+    name: 'exercise-center',
+    path: '/exercise-center',
+    meta: {requiresAuth: true, title: 'Exercise Center'},
+    component: Class.ExerciseCenter
+  },
+  {
     name: 'problem-solutions',
     path: '/problem/:problemID/solutions',
     meta: {title: 'Problem Solutions'},

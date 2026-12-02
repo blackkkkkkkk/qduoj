@@ -13,7 +13,9 @@ from ..views.oj import (MyClassListAPI, PublicClassListAPI, ClassAPI, ClassJoinA
                         ClassExerciseProblemBatchAPI, ExerciseSubmissionsAPI,
                         ExerciseSubmissionDetailAPI, ExerciseRankAPI,
                         ExerciseSubmissionCaseAPI, ClassExerciseProblemBundleAPI,
-                        ClassMemberSolutionPermissionAPI, ClassExercisePackageAPI)
+                        ClassMemberSolutionPermissionAPI, ClassExercisePackageAPI,
+                        ExerciseCenterListAPI, ExerciseCenterAPI, ExerciseCenterDetailAPI,
+                        ExerciseCenterProblemAPI)
 
 urlpatterns = [
     url(r"^my_classes/?$", MyClassListAPI.as_view(), name="my_class_list_api"),
@@ -63,4 +65,8 @@ urlpatterns = [
         name="class_exercise_paper_api"),
     url(r"^class/paper_selector/?$", PaperSelectorAPI.as_view(), name="paper_selector_api"),
     url(r"^class/paper_categories/?$", PaperCategoryListAPI.as_view(), name="paper_category_list_api"),
+    url(r"^class/exercise_center/list/?$", ExerciseCenterListAPI.as_view(), name="exercise_center_list_api"),
+    url(r"^class/exercise_center/?$", ExerciseCenterAPI.as_view(), name="exercise_center_api"),
+    url(r"^class/exercise_center/detail/?$", ExerciseCenterDetailAPI.as_view(), name="exercise_center_detail_api"),
+    url(r"^class/exercise_center/problem/?$", ExerciseCenterProblemAPI.as_view(), name="exercise_center_problem_api"),
 ]

@@ -202,6 +202,56 @@
         <Button type="ghost" @click="graphVisible=false">{{$t('m.Close')}}</Button>
       </div>
     </Modal>
+
+    <Modal
+      v-model="resultModalVisible"
+      class-name="judge-result-modal"
+      :closable="false"
+      :mask-closable="false"
+      width="440">
+      <div class="jr-card">
+        <div class="jr-hero" :class="'jr-tone-' + resultTone">
+          <div class="jr-glow"></div>
+          <div class="jr-ring">
+            <span class="jr-short">{{ resultShort }}</span>
+          </div>
+          <h2 class="jr-title">{{ resultName }}</h2>
+          <p class="jr-sub">{{ resultSubtitle }}</p>
+        </div>
+
+        <div class="jr-stats">
+          <div class="jr-stat">
+            <span class="jr-k">时间</span>
+            <span class="jr-v">{{ resultTime }}</span>
+          </div>
+          <div class="jr-stat">
+            <span class="jr-k">内存</span>
+            <span class="jr-v">{{ resultMemory }}</span>
+          </div>
+          <div class="jr-stat" v-if="resultScore !== null">
+            <span class="jr-k">得分</span>
+            <span class="jr-v">{{ resultScore }}</span>
+          </div>
+        </div>
+
+        <div class="jr-coin" v-if="resultCoin > 0">
+          <Icon type="ios-trophy" />
+          <span>首次通过，获得 <b>{{ resultCoin }}</b> 金币</span>
+        </div>
+
+        <div class="jr-err" v-if="resultErr">
+          <span class="jr-err-title">详细信息</span>
+          <pre>{{ resultErr }}</pre>
+        </div>
+
+        <div class="jr-actions">
+          <Button class="jr-btn" @click="resultModalVisible = false">继续做题</Button>
+          <Button class="jr-btn jr-btn-primary" type="primary" @click="goSubmissionDetail">查看提交详情</Button>
+        </div>
+      </div>
+    </Modal>
+
+    <canvas v-show="fireworksActive" ref="fireworksCanvas" class="fireworks-canvas"></canvas>
   </div>
 </template>
 
@@ -213,6 +263,7 @@
   import {FormMixin} from '@oj/components/mixins'
   import {JUDGE_STATUS, CONTEST_STATUS, buildProblemCodeKey} from '@/utils/constants'
   import api from '@oj/api'
+  import utils from '@/utils/utils'
   import {renderMarkdown} from '@/utils/markdown'
   import {pie, largePie} from './chartData'
 
@@ -230,6 +281,10 @@
         statusVisible: false,
         captchaRequired: false,
         graphVisible: false,
+        resultModalVisible: false,
+        fireworksActive: false,
+        fireworksRaf: null,
+        resultDetail: {},
         submissionExists: false,
         captchaCode: '',
         captchaSrc: '',
@@ -278,6 +333,9 @@
       } else {
         next()
       }
+    },
+    beforeDestroy () {
+      this.stopFireworks()
     },
     mounted () {
       this.$store.commit(types.CHANGE_CONTEST_ITEM_VISIBLE, {menu: false})
@@ -424,20 +482,99 @@
         this.refreshStatus = setTimeout(checkStatus, 2000)
       },
       showResultModal (data) {
-        const status = JUDGE_STATUS[data.result] || {}
-        const name = status.name ? this.$i18n.t('m.' + status.name.replace(/ /g, '_')) : ''
-        const info = data.statistic_info || {}
-        const coin = data.coin_reward || 0
-        let content = '<div style="text-align:center;font-size:16px;line-height:1.9">'
-        content += '<p style="font-size:20px;font-weight:600">' + name + '</p>'
-        if (info.score !== undefined && info.score !== null) {
-          content += '<p style="color:#80848f">得分：' + info.score + '</p>'
+        this.resultDetail = data || {}
+        this.resultModalVisible = true
+        if (this.resultDetail.result === 0) {
+          this.$nextTick(() => this.startFireworks())
         }
-        if (coin > 0) {
-          content += '<p style="color:#ff9900;font-weight:600">首次通过，获得 ' + coin + ' 金币！</p>'
+      },
+      startFireworks () {
+        this.stopFireworks()
+        const canvas = this.$refs.fireworksCanvas
+        if (!canvas) {
+          return
         }
-        content += '</div>'
-        this.$Modal.info({title: '判题结果', content: content})
+        const dpr = window.devicePixelRatio || 1
+        const W = window.innerWidth
+        const H = window.innerHeight
+        canvas.width = W * dpr
+        canvas.height = H * dpr
+        canvas.style.width = W + 'px'
+        canvas.style.height = H + 'px'
+        const ctx = canvas.getContext('2d')
+        ctx.scale(dpr, dpr)
+        const colors = ['#ff5a5f', '#ffb400', '#2d8cf0', '#36d1a0', '#b37feb', '#ff85c0', '#ffd93d']
+        const bursts = [
+          [W * 0.5, H * 0.3], [W * 0.27, H * 0.42], [W * 0.73, H * 0.42],
+          [W * 0.38, H * 0.6], [W * 0.62, H * 0.62], [W * 0.5, H * 0.48]
+        ]
+        let particles = []
+        let lastBurst = 0
+        let start = 0
+        const explode = (x, y) => {
+          const count = 70
+          for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + Math.random() * 0.2
+            const speed = 1.8 + Math.random() * 3.6
+            particles.push({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 70 + Math.random() * 40,
+              maxLife: 110,
+              color: colors[(Math.random() * colors.length) | 0],
+              size: 1.4 + Math.random() * 2.4
+            })
+          }
+        }
+        const draw = (now) => {
+          if (!start) {
+            start = now
+          }
+          ctx.clearRect(0, 0, W, H)
+          if (bursts.length && now - start > 120 && now - lastBurst > 220) {
+            const b = bursts.shift()
+            explode(b[0], b[1])
+            lastBurst = now
+          }
+          particles.forEach(p => {
+            p.x += p.vx
+            p.y += p.vy
+            p.vx *= 0.985
+            p.vy = p.vy * 0.985 + 0.05
+            p.life -= 1
+            if (p.life > 0) {
+              ctx.globalAlpha = Math.max(p.life / p.maxLife, 0)
+              ctx.fillStyle = p.color
+              ctx.beginPath()
+              ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
+              ctx.fill()
+            }
+          })
+          particles = particles.filter(p => p.life > 0)
+          ctx.globalAlpha = 1
+          if (now - start < 2600 || particles.length) {
+            this.fireworksRaf = window.requestAnimationFrame(draw)
+          } else {
+            ctx.clearRect(0, 0, W, H)
+            this.fireworksActive = false
+          }
+        }
+        this.fireworksActive = true
+        this.fireworksRaf = window.requestAnimationFrame(draw)
+      },
+      stopFireworks () {
+        if (this.fireworksRaf) {
+          window.cancelAnimationFrame(this.fireworksRaf)
+          this.fireworksRaf = null
+        }
+        this.fireworksActive = false
+      },
+      goSubmissionDetail () {
+        const id = this.submissionId || this.resultDetail.id
+        if (!id) return
+        this.resultModalVisible = false
+        this.$router.push({name: 'submission-details', params: {id: id}})
       },
       submitCode () {
         if (this.code.trim() === '') {
@@ -532,6 +669,47 @@
         } else {
           return {name: 'submission-list', query: {problemID: this.problemID}}
         }
+      },
+      resultStatus () {
+        return JUDGE_STATUS[this.resultDetail.result] || {}
+      },
+      resultShort () {
+        return this.resultStatus.short || '--'
+      },
+      resultName () {
+        const name = this.resultStatus.name
+        return name ? this.$i18n.t('m.' + name.replace(/ /g, '_')) : '未知状态'
+      },
+      resultTone () {
+        const type = this.resultStatus.type
+        if (type === 'success') return 'success'
+        if (type === 'error') return 'error'
+        if (type === 'warning') return 'warn'
+        return 'info'
+      },
+      resultSubtitle () {
+        if (this.resultDetail.result === 0) return '全部测试点通过，恭喜！'
+        if (this.resultDetail.result === -2) return '编译未通过，请检查代码'
+        return '存在未通过的测试点，继续加油'
+      },
+      resultInfo () {
+        return this.resultDetail.statistic_info || {}
+      },
+      resultTime () {
+        return utils.submissionTimeFormat(this.resultInfo.time_cost)
+      },
+      resultMemory () {
+        return utils.submissionMemoryFormat(this.resultInfo.memory_cost)
+      },
+      resultScore () {
+        const score = this.resultInfo.score
+        return (score === undefined || score === null) ? null : score
+      },
+      resultCoin () {
+        return this.resultDetail.coin_reward || 0
+      },
+      resultErr () {
+        return this.resultInfo.err_info || ''
       }
     },
     beforeRouteLeave (to, from, next) {
@@ -668,3 +846,161 @@
   }
 </style>
 
+<style lang="less">
+  .judge-result-modal {
+    .ivu-modal-content { border-radius: 14px; overflow: hidden; }
+    .ivu-modal-header { display: none; }
+    .ivu-modal-footer { display: none; }
+    .ivu-modal-body { padding: 0; }
+
+    .jr-hero {
+      position: relative;
+      padding: 28px 24px 22px;
+      text-align: center;
+      color: #fff;
+      overflow: hidden;
+    }
+    .jr-hero.jr-tone-success { background: linear-gradient(135deg, #36d1a0 0%, #1fa971 100%); }
+    .jr-hero.jr-tone-error { background: linear-gradient(135deg, #ff7a7a 0%, #e04444 100%); }
+    .jr-hero.jr-tone-warn { background: linear-gradient(135deg, #ffc94d 0%, #f0932b 100%); }
+    .jr-hero.jr-tone-info { background: linear-gradient(135deg, #7aa7ff 0%, #4a6cf7 100%); }
+
+    .jr-glow {
+      position: absolute;
+      top: -90px;
+      left: -10%;
+      width: 120%;
+      height: 200px;
+      background: radial-gradient(closest-side, rgba(255, 255, 255, .45), rgba(255, 255, 255, 0));
+      pointer-events: none;
+    }
+
+    .jr-ring {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .18);
+      border: 2px solid rgba(255, 255, 255, .75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .16);
+    }
+    .jr-short {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .jr-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .jr-sub {
+      margin: 6px 0 0;
+      font-size: 13px;
+      opacity: .92;
+    }
+
+    .jr-stats {
+      display: flex;
+      justify-content: center;
+      padding: 18px 20px 6px;
+      gap: 10px;
+    }
+    .jr-stat {
+      flex: 1;
+      background: #f7f8fa;
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+    .jr-k {
+      display: block;
+      font-size: 12px;
+      color: #909399;
+      margin-bottom: 4px;
+    }
+    .jr-v {
+      font-size: 16px;
+      font-weight: 600;
+      color: #303133;
+    }
+
+    .jr-coin {
+      margin: 12px 20px 0;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #fff6e0, #ffe9b8);
+      color: #b26a00;
+      font-size: 13px;
+      text-align: center;
+    }
+    .jr-coin i {
+      margin-right: 6px;
+      font-size: 16px;
+    }
+    .jr-coin b {
+      font-size: 16px;
+    }
+
+    .jr-err {
+      margin: 12px 20px 0;
+      border: 1px solid #f0f1f3;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .jr-err-title {
+      display: block;
+      padding: 7px 12px;
+      font-size: 12px;
+      color: #909399;
+      background: #f7f8fa;
+    }
+    .jr-err pre {
+      margin: 0;
+      padding: 10px 12px;
+      max-height: 140px;
+      overflow: auto;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #606266;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .jr-actions {
+      display: flex;
+      gap: 10px;
+      padding: 18px 20px 20px;
+    }
+    .jr-actions .jr-btn {
+      flex: 1;
+      height: 38px;
+      border-radius: 9px;
+    }
+    .jr-actions .jr-btn-primary {
+      box-shadow: 0 6px 16px rgba(45, 140, 240, .28);
+    }
+    .jr-card {
+      animation: jr-pop .32s cubic-bezier(.2, 1.3, .4, 1);
+    }
+  }
+
+  @keyframes jr-pop {
+    from { transform: scale(.86); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .fireworks-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1200;
+  }
+</style>

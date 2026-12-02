@@ -371,6 +371,28 @@ export default {
   getExerciseRank (exerciseId) {
     return ajax('class/exercise_rank', 'get', {params: {exercise_id: exerciseId}})
   },
+  getExerciseCenterList (tab, keyword) {
+    return ajax('class/exercise_center/list', 'get', {params: {tab, keyword}})
+  },
+  createExerciseCenter (data) {
+    return ajax('class/exercise_center', 'post', {data})
+  },
+  updateExerciseCenter (data) {
+    return ajax('class/exercise_center', 'put', {data})
+  },
+  deleteExerciseCenter (id) {
+    return ajax('class/exercise_center', 'delete', {params: {id}})
+  },
+  getExerciseCenterDetail (id) {
+    return ajax('class/exercise_center/detail', 'get', {params: {id}})
+  },
+  addExerciseCenterProblem (exerciseId, ids) {
+    return ajax('class/exercise_center/problem', 'post', {data: {exercise_id: exerciseId, ids}})
+  },
+  removeExerciseCenterProblem (exerciseId, problemId) {
+    return ajax('class/exercise_center/problem', 'delete',
+      {params: {exercise_id: exerciseId, problem_id: problemId}})
+  },
   submitExercisePackage (exerciseId, file) {
     const formData = new FormData()
     formData.append('exercise_id', exerciseId)

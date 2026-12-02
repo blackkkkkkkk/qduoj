@@ -238,3 +238,35 @@ class ClassPackageSubmission(models.Model):
         db_table = "class_package_submission"
         ordering = ("-create_time",)
 
+
+class ExerciseCenterCategory:
+    OFFICIAL = "official"
+    TEACHER = "teacher"
+
+
+class PublicExercise(models.Model):
+    """全局题单（题单中心）：管理员创建，官方/老师推荐，公开或私有。"""
+    title = models.TextField()
+    description = RichTextField(default="")
+    category = models.TextField(default=ExerciseCenterCategory.OFFICIAL)
+    visible = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    create_time = models.DateTimeField(auto_now_add=True)
+    last_update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "public_exercise"
+        ordering = ("-create_time",)
+
+
+class PublicExerciseProblem(models.Model):
+    exercise = models.ForeignKey(PublicExercise, related_name="problems",
+                                 on_delete=models.CASCADE)
+    problem = models.ForeignKey(Problem, on_delete=models.CASCADE)
+    order_index = models.IntegerField(default=0)
+    score = models.IntegerField(default=100)
+
+    class Meta:
+        db_table = "public_exercise_problem"
+        unique_together = (("exercise", "problem"),)
+        ordering = ("order_index", "id")

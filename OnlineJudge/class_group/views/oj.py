@@ -21,7 +21,8 @@ from utils.constants import ContestRuleType
 from ..models import (ClassInfo, ClassMember, ClassExercise, ClassExerciseProblem,
                       ClassMemberRole, ExerciseStatus, ClassInvitation, ClassInvitationStatus,
                       ClassPaper, ClassPaperQuestion, ClassPaperSubmission, PaperQuestionType,
-                      ClassExercisePaper, PaperCategory, ClassPackageSubmission)
+                      ClassExercisePaper, PaperCategory, ClassPackageSubmission,
+                      PublicExercise, PublicExerciseProblem)
 from ..serializers import (ClassListSerializer, ClassDetailSerializer, ClassMemberSerializer,
                            ExerciseListSerializer, ExerciseDetailSerializer,
                            ProblemSelectorSerializer, ClassInvitationSerializer,
@@ -1547,3 +1548,152 @@ class ClassExercisePackageAPI(APIView):
                 "items": items,
             })
         return self.success({"results": results, "exercise_mode": exercise.exercise_mode})
+
+def can_manage_exercise_center(user):
+    return user.is_super_admin() or user.can_mgmt_all_problem()
+
+
+def serialize_public_exercise(exercise, user):
+    return {
+        "id": exercise.id,
+        "title": exercise.title,
+        "description": exercise.description,
+        "category": exercise.category,
+        "visible": exercise.visible,
+        "created_by": {
+            "id": exercise.created_by_id,
+            "username": exercise.created_by.username,
+        },
+        "create_time": exercise.create_time.isoformat(),
+        "last_update_time": exercise.last_update_time.isoformat(),
+        "problem_count": exercise.problems.count(),
+        "can_edit": can_manage_exercise_center(user) or exercise.created_by_id == user.id,
+    }
+
+
+class ExerciseCenterListAPI(APIView):
+    @login_required
+    def get(self, request):
+        tab = request.GET.get("tab", "official")
+        keyword = request.GET.get("keyword", "").strip()
+        exercises = PublicExercise.objects.select_related("created_by")
+        if tab == "mine":
+            exercises = exercises.filter(created_by=request.user)
+        elif tab == "teacher":
+            exercises = exercises.filter(category="teacher")
+        else:
+            exercises = exercises.filter(category="official")
+        if not can_manage_exercise_center(request.user):
+            exercises = exercises.filter(visible=True)
+        if keyword:
+            exercises = exercises.filter(title__icontains=keyword)
+        data = [serialize_public_exercise(item, request.user) for item in exercises]
+        return self.success({"results": data, "total": len(data)})
+
+
+class ExerciseCenterAPI(APIView):
+    @login_required
+    def post(self, request):
+        if not can_manage_exercise_center(request.user):
+            return self.error("No permission")
+        title = (request.data.get("title") or "").strip()
+        if not title:
+            return self.error("Title is required")
+        category = request.data.get("category")
+        if category not in ("official", "teacher"):
+            category = "official"
+        exercise = PublicExercise.objects.create(
+            title=title[:200],
+            description=request.data.get("description") or "",
+            category=category,
+            visible=bool(request.data.get("visible", True)),
+            created_by=request.user)
+        return self.success(serialize_public_exercise(exercise, request.user))
+
+    @login_required
+    def put(self, request):
+        exercise = PublicExercise.objects.filter(id=request.data.get("id")).select_related("created_by").first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        title = (request.data.get("title") or "").strip()
+        if title:
+            exercise.title = title[:200]
+        if "description" in request.data:
+            exercise.description = request.data.get("description") or ""
+        category = request.data.get("category")
+        if category in ("official", "teacher"):
+            exercise.category = category
+        if "visible" in request.data:
+            exercise.visible = bool(request.data.get("visible"))
+        exercise.save()
+        return self.success(serialize_public_exercise(exercise, request.user))
+
+    @login_required
+    def delete(self, request):
+        exercise = PublicExercise.objects.filter(id=request.GET.get("id")).first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        exercise.delete()
+        return self.success()
+
+
+class ExerciseCenterDetailAPI(APIView):
+    @login_required
+    def get(self, request):
+        exercise = PublicExercise.objects.select_related("created_by").filter(
+            id=request.GET.get("id")).first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not exercise.visible and not can_manage_exercise_center(request.user):
+            return self.error("No permission")
+        data = serialize_public_exercise(exercise, request.user)
+        data["problems"] = [{
+            "id": link.problem_id,
+            "_id": link.problem._id,
+            "title": link.problem.title,
+            "difficulty": link.problem.difficulty,
+            "score": link.score,
+            "order_index": link.order_index,
+        } for link in exercise.problems.select_related("problem")]
+        return self.success(data)
+
+
+class ExerciseCenterProblemAPI(APIView):
+    @login_required
+    def post(self, request):
+        exercise = PublicExercise.objects.filter(id=request.data.get("exercise_id")).first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        raw_ids = request.data.get("ids") or ""
+        if isinstance(raw_ids, str):
+            keys = [item.strip() for item in raw_ids.replace("，", ",").split(",") if item.strip()]
+        else:
+            keys = raw_ids
+        problems = Problem.objects.filter(_id__in=keys)
+        existing = set(exercise.problems.values_list("problem_id", flat=True))
+        order = exercise.problems.count()
+        added = 0
+        for problem in problems:
+            if problem.id in existing:
+                continue
+            PublicExerciseProblem.objects.create(
+                exercise=exercise, problem=problem, order_index=order)
+            order += 1
+            added += 1
+        return self.success({"added": added, "total": exercise.problems.count()})
+
+    @login_required
+    def delete(self, request):
+        exercise = PublicExercise.objects.filter(id=request.GET.get("exercise_id")).first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        exercise.problems.filter(problem_id=request.GET.get("problem_id")).delete()
+        return self.success()
