@@ -23,7 +23,7 @@
             </div>
           </li>
         </ul>
-        <Pagination v-if="!isContest"
+        <Pagination v-if="!isContest && announcements.length && total > limit"
                     key="page"
                     :total="total"
                     :page-size="limit"
