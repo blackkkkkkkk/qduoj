@@ -418,6 +418,9 @@ export default {
     return ajax('class/exercise_package/grade', 'post',
       {data: {exercise_id: exerciseId, package_id: packageId}})
   },
+  deleteExercisePackage (id) {
+    return ajax('class/exercise_package', 'delete', {params: {id}})
+  },
   getExercisePackageSubmissions (exerciseId) {
     return ajax('class/exercise_package', 'get', {params: {exercise_id: exerciseId}})
   },

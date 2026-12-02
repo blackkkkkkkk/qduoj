@@ -376,14 +376,27 @@
                     : h('Tag', {props: {color: this.resultColor(item.result)}}, this.resultText(item.result))),
               h('span', (item.score !== null && item.score !== undefined) ? '  ' + item.score + ' 分' : '')
             ])))},
-          {title: '操作', width: 90, render: (h, params) => {
+          {title: '操作', width: 180, render: (h, params) => {
+            const buttons = []
             if (this.exercise.can_manage && params.row.status === 'pending') {
-              return h('Button', {
+              buttons.push(h('Button', {
                 props: {size: 'small', type: 'primary'},
+                style: {marginRight: '4px'},
                 on: {click: () => this.gradePackage(params.row)}
-              }, '测评')
+              }, '测评'))
             }
-            return h('span', '—')
+            buttons.push(h('Button', {
+              props: {size: 'small'},
+              style: {marginRight: '4px'},
+              on: {click: () => this.downloadPackage(params.row)}
+            }, '下载'))
+            if (this.exercise.can_manage) {
+              buttons.push(h('Button', {
+                props: {size: 'small', type: 'error'},
+                on: {click: () => this.removePackage(params.row)}
+              }, '删除'))
+            }
+            return h('div', buttons)
           }}
         ],
         papers: [],
@@ -507,6 +520,21 @@
           this.loadPackageRecords()
           this.startPackagePolling()
         }, () => {})
+      },
+      downloadPackage (row) {
+        window.open('/api/class/exercise_package/download/?id=' + row.id)
+      },
+      removePackage (row) {
+        this.$Modal.confirm({
+          title: '删除提交记录',
+          content: '删除后学生可以重新提交，压缩包文件也会一并删除，确定吗？',
+          onOk: () => {
+            api.deleteExercisePackage(row.id).then(() => {
+              this.$info('已删除')
+              this.loadPackageRecords()
+            }, () => {})
+          }
+        })
       },
       loadPackageRecords () {
         api.getExercisePackageSubmissions(this.exercise.id).then(res => {

@@ -230,6 +230,8 @@ class ClassPackageSubmission(models.Model):
                                  on_delete=models.CASCADE)
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     file_name = models.TextField(default="")
+    # 上传的压缩包在服务器上的路径（用于教师下载与删除）
+    file_path = models.TextField(default="")
     # pending = 待教师测评，grading = 测评中，finished = 已测评
     status = models.TextField(default="pending")
     # 待测评的源文件：[{"problem_id": 1, "problem__id": "Z1015", "filename": "Z1015.cpp", "language": "C++"}]

@@ -1,6 +1,7 @@
 import io
 import os
 import re
+import uuid
 import zipfile
 from datetime import datetime
 
@@ -1438,8 +1439,14 @@ class ClassExercisePackageAPI(APIView):
             return self.error("Please upload a zip file")
         if upload.size > 20 * 1024 * 1024:
             return self.error("The zip file is too large")
+        content = upload.read()
+        package_dir = "/data/package_files"
+        os.makedirs(package_dir, exist_ok=True)
+        file_path = os.path.join(package_dir, uuid.uuid4().hex + ".zip")
+        with open(file_path, "wb") as package_file:
+            package_file.write(content)
         try:
-            archive = zipfile.ZipFile(io.BytesIO(upload.read()))
+            archive = zipfile.ZipFile(io.BytesIO(content))
         except zipfile.BadZipFile:
             return self.error("Invalid zip file")
         entries = [info for info in archive.infolist() if not info.is_dir()]
@@ -1486,7 +1493,7 @@ class ClassExercisePackageAPI(APIView):
             })
         record = ClassPackageSubmission.objects.create(
             exercise=exercise, user=request.user, file_name=upload.name,
-            status="pending", sources=sources)
+            file_path=file_path, status="pending", sources=sources)
         return self.success({
             "id": record.id,
             "status": "pending",
@@ -1549,6 +1556,27 @@ class ClassExercisePackageAPI(APIView):
                 "items": items,
             })
         return self.success({"results": results, "exercise_mode": exercise.exercise_mode})
+
+    @login_required
+    def delete(self, request):
+        record = ClassPackageSubmission.objects.select_related(
+            "exercise", "exercise__class_info").filter(
+            id=request.GET.get("id")).first()
+        if not record:
+            return self.error("Submission does not exist")
+        if not is_teacher(request.user, record.exercise.class_info):
+            return self.error("Only teachers can delete")
+        submission_ids = [item.get("submission_id") for item in (record.submissions or [])
+                          if item.get("submission_id")]
+        if submission_ids:
+            Submission.objects.filter(id__in=submission_ids).delete()
+        if record.file_path and os.path.isfile(record.file_path):
+            try:
+                os.remove(record.file_path)
+            except OSError:
+                pass
+        record.delete()
+        return self.success()
 
 def can_manage_exercise_center(user):
     return user.is_super_admin() or user.can_mgmt_all_problem()
@@ -1846,3 +1874,22 @@ class ClassExercisePackageGradeAPI(APIView):
         record.status = "grading"
         record.save(update_fields=["submissions", "status"])
         return self.success({"id": record.id, "status": record.status})
+
+class ClassExercisePackageDownloadAPI(APIView):
+    """下载压缩包提交（教师可下载所有，学生可下载自己的）。"""
+
+    @login_required
+    def get(self, request):
+        record = ClassPackageSubmission.objects.select_related(
+            "exercise", "exercise__class_info").filter(
+            id=request.GET.get("id")).first()
+        if not record:
+            return self.error("Submission does not exist")
+        exercise = record.exercise
+        teacher = is_teacher(request.user, exercise.class_info)
+        if not teacher and record.user_id != request.user.id:
+            return self.error("No permission")
+        if not record.file_path or not os.path.isfile(record.file_path):
+            return self.error("Package file does not exist")
+        return FileResponse(open(record.file_path, "rb"), as_attachment=True,
+                            filename=record.file_name or "package.zip")
