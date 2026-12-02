@@ -1651,6 +1651,11 @@ class ExerciseCenterDetailAPI(APIView):
         if not exercise.visible and not can_manage_exercise_center(request.user):
             return self.error("No permission")
         data = serialize_public_exercise(exercise, request.user)
+        links = list(exercise.problems.select_related("problem"))
+        problem_ids = [link.problem_id for link in links]
+        accepted_ids = set(Submission.objects.filter(
+            user_id=request.user.id, problem_id__in=problem_ids,
+            result=0).values_list("problem_id", flat=True))
         data["problems"] = [{
             "id": link.problem_id,
             "_id": link.problem._id,
@@ -1658,7 +1663,8 @@ class ExerciseCenterDetailAPI(APIView):
             "difficulty": link.problem.difficulty,
             "score": link.score,
             "order_index": link.order_index,
-        } for link in exercise.problems.select_related("problem")]
+            "accepted": link.problem_id in accepted_ids,
+        } for link in links]
         return self.success(data)
 
 

@@ -132,7 +132,10 @@
             style: {color: '#2d8cf0'},
             on: {click: () => this.goProblem(params.row)}
           }, params.row._id + ' · ' + params.row.title)},
-          {title: '难度', width: 100, render: (h, params) => h('span', params.row.difficulty)}
+          {title: '难度', width: 100, render: (h, params) => h('span', params.row.difficulty)},
+          {title: '状态', width: 100, render: (h, params) => h('Tag', {
+            props: {color: params.row.accepted ? 'green' : 'default'}
+          }, params.row.accepted ? '已通过' : '未通过')}
         ]
       }
     },
