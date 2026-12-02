@@ -458,6 +458,9 @@
         return this.problems.map(item => item.id)
       }
     },
+    beforeDestroy () {
+      this.stopPackagePolling()
+    },
     mounted () {
       this.load()
     },
@@ -542,6 +545,10 @@
         })
       },
       loadPackageRecords () {
+        if (!this.$store.getters.isAuthenticated) {
+          this.stopPackagePolling()
+          return
+        }
         api.getExercisePackageSubmissions(this.exercise.id).then(res => {
           this.packageRecords = res.data.data.results || []
         }, () => {})
@@ -551,6 +558,10 @@
         let count = 0
         this.packageTimer = setInterval(() => {
           count += 1
+          if (!this.$store.getters.isAuthenticated) {
+            this.stopPackagePolling()
+            return
+          }
           this.loadPackageRecords()
           if (count > 20) {
             this.stopPackagePolling()

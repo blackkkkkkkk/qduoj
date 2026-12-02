@@ -331,6 +331,9 @@
     },
     beforeDestroy () {
       this.stopFireworks()
+      if (this.refreshStatus) {
+        clearTimeout(this.refreshStatus)
+      }
     },
     mounted () {
       this.$store.commit(types.CHANGE_CONTEST_ITEM_VISIBLE, {menu: false})
@@ -457,6 +460,10 @@
           clearTimeout(this.refreshStatus)
         }
         const checkStatus = () => {
+          if (!this.$store.getters.isAuthenticated) {
+            clearTimeout(this.refreshStatus)
+            return
+          }
           let id = this.submissionId
           api.getSubmission(id).then(res => {
             this.result = res.data.data

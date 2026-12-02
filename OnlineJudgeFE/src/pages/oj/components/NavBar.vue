@@ -14,21 +14,17 @@
         <Icon type="trophy"></Icon>
         {{$t('m.Contests')}}
       </Menu-item>
-      <Menu-item name="/exercise-center">
-        <Icon type="ios-list-box"></Icon>
-        题单中心
-      </Menu-item>
       <Menu-item name="/class">
         <Icon type="ios-people"></Icon>
         {{$t('m.Classes')}}
       </Menu-item>
+      <Menu-item name="/exercise-center">
+        <Icon type="ios-list-box"></Icon>
+        题单中心
+      </Menu-item>
       <Menu-item name="/status">
         <Icon type="ios-pulse-strong"></Icon>
         {{$t('m.NavStatus')}}
-      </Menu-item>
-      <Menu-item name="/anim/animations/">
-        <Icon type="ios-film"></Icon>
-        算法动画
       </Menu-item>
       <Submenu name="rank">
         <template slot="title">
@@ -42,6 +38,10 @@
           {{$t('m.OI_Rank')}}
         </Menu-item>
       </Submenu>
+      <Menu-item name="/anim/animations/">
+        <Icon type="ios-film"></Icon>
+        算法动画
+      </Menu-item>
       <Submenu name="about">
         <template slot="title">
           <Icon type="information-circled"></Icon>
