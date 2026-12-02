@@ -370,7 +370,7 @@
           this.questions = this.paper.questions || []
           this.myRecords = this.paper.my_records || []
           this.resetAnswers()
-          if (this.paper.my_latest) {
+          if (this.paper.my_latest && !localStorage.getItem(this.retryCacheKey())) {
             this.result = {
               score: this.paper.my_latest.score,
               total_score: this.totalScore,
@@ -563,8 +563,7 @@
           this.resultVisible = true
           this.$info('得分 ' + this.result.score + ' / ' + this.result.total_score)
           this.stopExamTimer()
-          localStorage.removeItem(this.answerCacheKey())
-          localStorage.removeItem(this.examStartKey())
+          this.clearPaperCaches()
           api.getClassPaper(this.paper.id, this.exerciseId).then(detail => {
             this.paper = detail.data.data
           }, () => {})
@@ -576,10 +575,23 @@
         this.showResult = false
         this.result = null
         this.resultVisible = false
-        localStorage.removeItem(this.answerCacheKey())
-        localStorage.removeItem(this.examStartKey())
+        this.clearPaperCaches()
+        localStorage.setItem(this.retryCacheKey(), '1')
         this.resetAnswers()
         this.startExamTimer()
+      },
+      retryCacheKey () {
+        const username = (this.$store.getters.user || {}).username || 'anonymous'
+        return 'paper_retry_' + (this.paper.id || '') + '_' + username
+      },
+      clearPaperCaches () {
+        Object.keys(localStorage).forEach(key => {
+          if (key.indexOf('paper_answers_') === 0 ||
+              key.indexOf('paper_start_') === 0 ||
+              key.indexOf('paper_retry_') === 0) {
+            localStorage.removeItem(key)
+          }
+        })
       },
       loadScores () {
         api.getPaperSubmissions(this.paper.id, this.exerciseId).then(res => {
