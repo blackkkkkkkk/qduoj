@@ -12,6 +12,10 @@ function escapeHtml (text) {
  */
 export function renderMarkdown (text) {
   if (!text) return ''
+  // 已是 HTML 的内容直接渲染，避免被转义成源码
+  if (/^\s*<(p|div|h[1-6]|ul|ol|li|pre|blockquote|table|strong|em|code|br|span)\b/i.test(text)) {
+    return text
+  }
   const codeBlocks = []
   let html = escapeHtml(text)
 

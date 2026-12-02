@@ -28,6 +28,13 @@ def to_bool(value):
     return str(value).strip().lower() in ("true", "1", "t", "yes", "正确", "对")
 
 
+def text_value(value):
+    """兼容 {format, value} 形式的富文本字段，提取纯文本内容。"""
+    if isinstance(value, dict):
+        value = value.get("value", "")
+    return str(value or "")
+
+
 def normalize_question(item):
     qtype = item.get("question_type") or item.get("type") or PaperQuestionType.SINGLE
     options = []
@@ -35,7 +42,8 @@ def normalize_question(item):
         if isinstance(opt, str):
             options.append({"key": chr(65 + index), "text": opt})
         else:
-            options.append({"key": opt.get("key") or chr(65 + index), "text": opt.get("text", "")})
+            options.append({"key": opt.get("key") or chr(65 + index),
+                            "text": text_value(opt.get("text", ""))})
     answer = item.get("answer")
     if answer is None:
         answer = item.get("answerText", "")
@@ -59,11 +67,11 @@ def normalize_question(item):
         score = 5
     return {
         "question_type": qtype,
-        "content": item.get("content", ""),
+        "content": text_value(item.get("content")),
         "options": options,
         "answer": answer,
         "score": max(1, min(1000, score)),
-        "analysis": item.get("analysis", "") or "",
+        "analysis": text_value(item.get("analysis")),
     }
 
 

@@ -28,7 +28,7 @@
           <span v-if="paper.exercise_title">来源题单：{{ paper.exercise_title }}</span>
           <a class="switch" @click="goClass">返回班级</a>
         </div>
-        <p class="description" v-if="paper.description">{{ paper.description }}</p>
+        <p class="description" v-if="paper.description" v-html="md(paper.description)"></p>
 
         <!-- 教师：题目预览 + 成绩 -->
         <template v-if="isTeacher">
