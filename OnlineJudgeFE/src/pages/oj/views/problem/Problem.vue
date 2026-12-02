@@ -208,35 +208,31 @@
       class-name="judge-result-modal"
       :closable="false"
       :mask-closable="false"
+      :footer-hide="true"
       width="440">
-      <div class="jr-card">
-        <div class="jr-hero" :class="'jr-tone-' + resultTone">
-          <div class="jr-glow"></div>
-          <div class="jr-ring">
-            <span class="jr-short">{{ resultShort }}</span>
-          </div>
-          <h2 class="jr-title">{{ resultName }}</h2>
-          <p class="jr-sub">{{ resultSubtitle }}</p>
+      <div class="jr-card" :class="'jr-card-' + resultTone">
+        <div class="jr-pill" :class="'jr-pill-' + resultTone">{{ resultBadge }}</div>
+
+        <div class="jr-emblem" :class="'jr-emblem-' + resultTone">
+          <Icon :type="resultIcon" size="42" :color="resultIconColor"/>
         </div>
 
-        <div class="jr-stats">
-          <div class="jr-stat">
-            <span class="jr-k">时间</span>
-            <span class="jr-v">{{ resultTime }}</span>
-          </div>
-          <div class="jr-stat">
-            <span class="jr-k">内存</span>
-            <span class="jr-v">{{ resultMemory }}</span>
-          </div>
-          <div class="jr-stat" v-if="resultScore !== null">
-            <span class="jr-k">得分</span>
-            <span class="jr-v">{{ resultScore }}</span>
-          </div>
+        <h2 class="jr-big-title">{{ resultTitle }}</h2>
+        <p class="jr-big-sub">{{ resultSubtitle }}</p>
+
+        <div class="jr-coin-pill" v-if="resultCoin > 0">
+          <span class="jr-coin-dot"></span>
+          <span class="jr-coin-text">+{{ resultCoin }} 金币</span>
         </div>
 
-        <div class="jr-coin" v-if="resultCoin > 0">
-          <Icon type="ios-trophy" />
-          <span>首次通过，获得 <b>{{ resultCoin }}</b> 金币</span>
+        <div class="jr-line">
+          <span>时间 {{ resultTime }}</span>
+          <span class="jr-dot">·</span>
+          <span>内存 {{ resultMemory }}</span>
+          <template v-if="resultScore !== null">
+            <span class="jr-dot">·</span>
+            <span>得分 {{ resultScore }}</span>
+          </template>
         </div>
 
         <div class="jr-err" v-if="resultErr">
@@ -244,10 +240,8 @@
           <pre>{{ resultErr }}</pre>
         </div>
 
-        <div class="jr-actions">
-          <Button class="jr-btn" @click="resultModalVisible = false">继续做题</Button>
-          <Button class="jr-btn jr-btn-primary" type="primary" @click="goSubmissionDetail">查看提交详情</Button>
-        </div>
+        <Button class="jr-next-btn" type="primary" @click="resultModalVisible = false">继续做题</Button>
+        <Button class="jr-detail-btn" type="text" @click="goSubmissionDetail">查看提交详情</Button>
       </div>
     </Modal>
 
@@ -688,9 +682,37 @@
         return 'info'
       },
       resultSubtitle () {
-        if (this.resultDetail.result === 0) return '全部测试点通过，恭喜！'
+        if (this.resultDetail.result === 0) return '答对了，继续保持'
         if (this.resultDetail.result === -2) return '编译未通过，请检查代码'
+        if (this.resultDetail.result === -1) return '答案不对，再仔细检查一下思路'
+        if (this.resultDetail.result === 1 || this.resultDetail.result === 2) return '程序运行超时，尝试优化算法'
+        if (this.resultDetail.result === 3) return '内存使用超出限制'
+        if (this.resultDetail.result === 4) return '程序运行异常，检查数组越界或除零'
         return '存在未通过的测试点，继续加油'
+      },
+      resultBadge () {
+        return this.resultDetail.result === 0 ? 'PASS' : 'FAIL'
+      },
+      resultIcon () {
+        const result = this.resultDetail.result
+        if (result === 0) return 'ios-trophy'
+        if (result === -2) return 'ios-bug'
+        if (result === 1 || result === 2) return 'ios-time'
+        if (result === 3) return 'ios-cube'
+        if (result === 4) return 'ios-flash'
+        if (result === 5) return 'ios-settings'
+        return 'ios-close'
+      },
+      resultIconColor () {
+        if (this.resultTone === 'success') return '#19be6b'
+        if (this.resultTone === 'error') return '#ed4014'
+        if (this.resultTone === 'warn') return '#ff9900'
+        return '#2d8cf0'
+      },
+      resultTitle () {
+        if (this.resultDetail.result === 0) return '回答正确！'
+        const name = this.resultStatus.name
+        return name ? this.$i18n.t('m.' + name.replace(/ /g, '_')) : '判题结果'
       },
       resultInfo () {
         return this.resultDetail.statistic_info || {}
@@ -848,150 +870,135 @@
 
 <style lang="less">
   .judge-result-modal {
-    .ivu-modal-content { border-radius: 14px; overflow: hidden; }
-    .ivu-modal-header { display: none; }
-    .ivu-modal-footer { display: none; }
-    .ivu-modal-body { padding: 0; }
-
-    .jr-hero {
-      position: relative;
-      padding: 28px 24px 22px;
-      text-align: center;
-      color: #fff;
-      overflow: hidden;
-    }
-    .jr-hero.jr-tone-success { background: linear-gradient(135deg, #36d1a0 0%, #1fa971 100%); }
-    .jr-hero.jr-tone-error { background: linear-gradient(135deg, #ff7a7a 0%, #e04444 100%); }
-    .jr-hero.jr-tone-warn { background: linear-gradient(135deg, #ffc94d 0%, #f0932b 100%); }
-    .jr-hero.jr-tone-info { background: linear-gradient(135deg, #7aa7ff 0%, #4a6cf7 100%); }
-
-    .jr-glow {
-      position: absolute;
-      top: -90px;
-      left: -10%;
-      width: 120%;
-      height: 200px;
-      background: radial-gradient(closest-side, rgba(255, 255, 255, .45), rgba(255, 255, 255, 0));
-      pointer-events: none;
-    }
-
-    .jr-ring {
-      position: relative;
-      width: 74px;
-      height: 74px;
-      margin: 0 auto 12px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, .18);
-      border: 2px solid rgba(255, 255, 255, .75);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, .16);
-    }
-    .jr-short {
-      font-size: 26px;
-      font-weight: 700;
-      letter-spacing: 1px;
-    }
-    .jr-title {
-      margin: 0;
-      font-size: 21px;
-      font-weight: 600;
-      color: #fff;
-    }
-    .jr-sub {
-      margin: 6px 0 0;
-      font-size: 13px;
-      opacity: .92;
-    }
-
-    .jr-stats {
-      display: flex;
-      justify-content: center;
-      padding: 18px 20px 6px;
-      gap: 10px;
-    }
-    .jr-stat {
-      flex: 1;
-      background: #f7f8fa;
-      border-radius: 10px;
-      padding: 10px 6px;
-      text-align: center;
-    }
-    .jr-k {
-      display: block;
-      font-size: 12px;
-      color: #909399;
-      margin-bottom: 4px;
-    }
-    .jr-v {
-      font-size: 16px;
-      font-weight: 600;
-      color: #303133;
-    }
-
-    .jr-coin {
-      margin: 12px 20px 0;
-      padding: 9px 12px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #fff6e0, #ffe9b8);
-      color: #b26a00;
-      font-size: 13px;
-      text-align: center;
-    }
-    .jr-coin i {
-      margin-right: 6px;
-      font-size: 16px;
-    }
-    .jr-coin b {
-      font-size: 16px;
-    }
-
-    .jr-err {
-      margin: 12px 20px 0;
-      border: 1px solid #f0f1f3;
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    .jr-err-title {
-      display: block;
-      padding: 7px 12px;
-      font-size: 12px;
-      color: #909399;
-      background: #f7f8fa;
-    }
-    .jr-err pre {
-      margin: 0;
-      padding: 10px 12px;
-      max-height: 140px;
-      overflow: auto;
-      font-size: 12px;
-      line-height: 1.6;
-      color: #606266;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
-
-    .jr-actions {
-      display: flex;
-      gap: 10px;
-      padding: 18px 20px 20px;
-    }
-    .jr-actions .jr-btn {
-      flex: 1;
-      height: 38px;
-      border-radius: 9px;
-    }
-    .jr-actions .jr-btn-primary {
-      box-shadow: 0 6px 16px rgba(45, 140, 240, .28);
-    }
-    .jr-card {
-      animation: jr-pop .32s cubic-bezier(.2, 1.3, .4, 1);
+    .ivu-modal-body {
+      padding: 0;
     }
   }
 
+  .jr-card {
+    padding: 26px 24px 18px;
+    text-align: center;
+    background: #fff;
+    border-radius: 14px;
+    animation: jr-pop .32s cubic-bezier(.2, 1.3, .4, 1);
+  }
+
+  .jr-pill {
+    display: inline-block;
+    padding: 1px 16px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    margin-bottom: 14px;
+  }
+  .jr-pill-success { color: #19be6b; border: 2px solid #19be6b; background: #f0fff6; }
+  .jr-pill-error { color: #ed4014; border: 2px solid #ed4014; background: #fff3f0; }
+  .jr-pill-warn { color: #ff9900; border: 2px solid #ff9900; background: #fff9ef; }
+  .jr-pill-info { color: #2d8cf0; border: 2px solid #2d8cf0; background: #f0f7ff; }
+
+  .jr-emblem {
+    width: 92px;
+    height: 92px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #dbe7ff;
+    box-shadow: 0 0 0 6px #f2f7ff, 0 10px 24px rgba(45, 140, 240, .12);
+  }
+  .jr-emblem-success { color: #19be6b; border-color: #b7f0d1; box-shadow: 0 0 0 6px #f0fff6, 0 10px 24px rgba(25, 190, 107, .12); }
+  .jr-emblem-error { color: #ed4014; border-color: #ffd2c7; box-shadow: 0 0 0 6px #fff3f0, 0 10px 24px rgba(237, 64, 20, .12); }
+  .jr-emblem-warn { color: #ff9900; border-color: #ffe4b3; box-shadow: 0 0 0 6px #fff9ef, 0 10px 24px rgba(255, 153, 0, .12); }
+  .jr-emblem-info { color: #2d8cf0; border-color: #c8e0ff; box-shadow: 0 0 0 6px #f0f7ff, 0 10px 24px rgba(45, 140, 240, .12); }
+
+  .jr-big-title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: #303133;
+  }
+  .jr-big-sub {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: #909399;
+  }
+
+  .jr-coin-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 9px 24px;
+    border-radius: 999px;
+    background: #fffaf0;
+    border: 2px solid #ffd666;
+    box-shadow: 0 6px 16px rgba(255, 184, 0, .18);
+  }
+  .jr-coin-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff1a8, #ffc107 60%, #f0a800);
+    box-shadow: inset 0 0 0 2px #ffe680;
+  }
+  .jr-coin-text {
+    font-size: 20px;
+    font-weight: 700;
+    color: #ff9900;
+  }
+
+  .jr-line {
+    margin-top: 16px;
+    font-size: 13px;
+    color: #909399;
+  }
+  .jr-dot {
+    margin: 0 8px;
+    color: #dcdfe6;
+  }
+
+  .jr-err {
+    margin-top: 14px;
+    text-align: left;
+  }
+  .jr-err-title {
+    display: block;
+    font-size: 13px;
+    color: #515a6e;
+    margin-bottom: 6px;
+  }
+  .jr-err pre {
+    margin: 0;
+    padding: 10px 12px;
+    background: #f7f8fa;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #606266;
+    max-height: 160px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .jr-next-btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 20px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(45, 140, 240, .3);
+  }
+  .jr-detail-btn {
+    width: 100%;
+    margin-top: 6px;
+    color: #80848f;
+  }
+
   @keyframes jr-pop {
-    from { transform: scale(.86); opacity: 0; }
+    from { transform: scale(.9); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
   }
 
