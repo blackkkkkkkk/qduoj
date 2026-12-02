@@ -1091,6 +1091,8 @@ def answer_is_correct(question, given):
         expected_set = {str(item).strip().upper() for item in (expected or []) if str(item).strip()}
         return bool(given_set) and given_set == expected_set
     if qtype == PaperQuestionType.JUDGE:
+        if given is None or given == "" or given == []:
+            return False
         return to_bool(given) == to_bool(expected)
     if qtype == PaperQuestionType.FILL:
         given_values = given if isinstance(given, list) else [given]
