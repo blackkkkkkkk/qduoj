@@ -156,7 +156,11 @@
             {{ result && result.score >= result.total_score ? 'PASS' : 'SCORE' }}
           </div>
           <h2 class="pr-score">{{ result ? result.score : 0 }} <span>/ {{ result ? result.total_score : 0 }}</span></h2>
-          <p class="pr-sub">本次得分</p>
+          <p class="pr-sub">本次得分
+            <span v-if="paper.my_best !== null && paper.my_best !== undefined">
+              （历史最好 {{ paper.my_best }} 分）
+            </span>
+          </p>
           <div class="pr-actions">
             <Button type="primary" long @click="resultVisible = false">查看详情</Button>
             <Button long style="margin-top: 8px" @click="retry(); resultVisible = false">再次作答</Button>
@@ -534,6 +538,23 @@
           }
           payload[q.id] = value
         })
+        const empty = Object.keys(payload).every(key => {
+          const value = payload[key]
+          if (value === null || value === undefined) return true
+          if (Array.isArray(value)) return value.every(item => !String(item || '').trim())
+          return !String(value).trim()
+        })
+        if (empty) {
+          this.$Modal.confirm({
+            title: '确认交卷',
+            content: '你还没有作答任何题目，确定要交卷吗？',
+            onOk: () => this.doSubmit(payload)
+          })
+          return
+        }
+        this.doSubmit(payload)
+      },
+      doSubmit (payload) {
         this.submitting = true
         api.submitPaper({paper_id: this.paper.id, exercise_id: this.exerciseId, answers: payload}).then(res => {
           this.submitting = false
@@ -554,6 +575,7 @@
       retry () {
         this.showResult = false
         this.result = null
+        this.resultVisible = false
         localStorage.removeItem(this.answerCacheKey())
         localStorage.removeItem(this.examStartKey())
         this.resetAnswers()
