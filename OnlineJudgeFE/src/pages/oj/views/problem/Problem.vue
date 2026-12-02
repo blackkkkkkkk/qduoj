@@ -214,7 +214,8 @@
         <div class="jr-pill" :class="'jr-pill-' + resultTone">{{ resultBadge }}</div>
 
         <div class="jr-emblem" :class="'jr-emblem-' + resultTone">
-          <Icon :type="resultIcon" size="42" :color="resultIconColor"/>
+          <img v-if="userAvatar" class="jr-avatar" :src="userAvatar" alt="avatar"/>
+          <Icon v-else :type="resultIcon" size="42" :color="resultIconColor"/>
         </div>
 
         <h2 class="jr-big-title">{{ resultTitle }}</h2>
@@ -709,6 +710,10 @@
         if (this.resultTone === 'warn') return '#ff9900'
         return '#2d8cf0'
       },
+      userAvatar () {
+        const profile = this.$store.getters.profile || {}
+        return profile.avatar || '/public/avatar/default.png'
+      },
       resultTitle () {
         if (this.resultDetail.result === 0) return '回答正确！'
         const name = this.resultStatus.name
@@ -905,8 +910,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
     border: 2px solid #dbe7ff;
     box-shadow: 0 0 0 6px #f2f7ff, 0 10px 24px rgba(45, 140, 240, .12);
+  }
+  .jr-avatar {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
   }
   .jr-emblem-success { color: #19be6b; border-color: #b7f0d1; box-shadow: 0 0 0 6px #f0fff6, 0 10px 24px rgba(25, 190, 107, .12); }
   .jr-emblem-error { color: #ed4014; border-color: #ffd2c7; box-shadow: 0 0 0 6px #fff3f0, 0 10px 24px rgba(237, 64, 20, .12); }
