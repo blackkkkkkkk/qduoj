@@ -126,7 +126,9 @@ class JudgeClient(object):
             user_output_file = os.path.join(user_output_dir, self._io_mode["output"])
             real_user_output_file = os.path.join(user_output_dir, "stdio.txt")
             shutil.copyfile(in_file, os.path.join(user_output_dir, self._io_mode["input"]))
-            kwargs = {"input_path": in_file, "output_path": real_user_output_file, "error_path": real_user_output_file}
+            # File IO：stdin 不重定向到测试数据，程序必须自己 freopen 打开 <题目>.in
+            kwargs = {"input_path": "/dev/null", "output_path": real_user_output_file,
+                      "error_path": real_user_output_file}
         else:
             real_user_output_file = user_output_file = os.path.join(self._submission_dir, test_case_file_id + ".out")
             kwargs = {"input_path": in_file, "output_path": real_user_output_file, "error_path": real_user_output_file}
