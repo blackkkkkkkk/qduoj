@@ -1160,6 +1160,7 @@ class ClassPaperAPI(APIView):
             description=data.get("description") or "",
             start_time=parse_dt(data["start_time"]),
             end_time=parse_dt(data.get("end_time")),
+            duration=data.get("duration") or 0,
             visible=data.get("visible", False),
             created_by=request.user)
         return self.success(PaperListSerializer(paper).data)
@@ -1224,12 +1225,23 @@ class ClassPaperAPI(APIView):
         paper = get_paper(data["id"])
         if not paper:
             return self.error("Paper does not exist")
-        if not is_teacher(request.user, paper.class_info):
-            return self.error("You are not a teacher of this class")
+        if paper.class_info_id is None:
+            # 全局试卷：管理员或该题单所属班级的教师可以编辑（如设置限时）
+            allowed = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+            if not allowed and data.get("exercise_id"):
+                exercise = get_exercise(data["exercise_id"])
+                if exercise and exercise.exercise_papers.filter(paper=paper).exists():
+                    allowed = is_teacher(request.user, exercise.class_info)
+            if not allowed:
+                return self.error("You are not a teacher of this class")
+        else:
+            if not is_teacher(request.user, paper.class_info):
+                return self.error("You are not a teacher of this class")
         paper.title = data["title"]
         paper.description = data.get("description") or ""
         paper.start_time = parse_dt(data["start_time"])
         paper.end_time = parse_dt(data.get("end_time"))
+        paper.duration = data.get("duration") or 0
         paper.visible = data.get("visible", paper.visible)
         paper.save()
         return self.success(PaperListSerializer(paper).data)

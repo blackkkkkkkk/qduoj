@@ -22,6 +22,10 @@
           <span>总分：{{ totalScore }}</span>
           <span>开始：{{ formatTime(paper.start_time) }}</span>
           <span>结束：{{ paper.end_time ? formatTime(paper.end_time) : '长期开放' }}</span>
+          <span v-if="paper.duration && examRemaining !== null" class="exam-timer"
+                :class="{ending: examRemaining <= 60}">
+            剩余 {{ formatRemaining(examRemaining) }}
+          </span>
           <span v-if="!isTeacher && paper.my_best !== null && paper.my_best !== undefined">
             历史最好：{{ paper.my_best }} / {{ totalScore }}
           </span>
@@ -217,6 +221,10 @@
           <FormItem label="结束时间">
             <DatePicker v-model="editForm.end_time" type="datetime" format="yyyy-MM-dd HH:mm"></DatePicker>
           </FormItem>
+          <FormItem label="限时（分钟）">
+            <InputNumber v-model="editForm.duration" :min="0" :max="1440"/>
+            <span class="form-hint">0 表示不限时；到时间自动交卷</span>
+          </FormItem>
         </Form>
         <div slot="footer">
           <Button @click="editVisible = false">取消</Button>
@@ -253,6 +261,8 @@
         questions: [],
         answers: {},
         result: null,
+        examRemaining: null,
+        examTimer: null,
         showResult: false,
         submitting: false,
         scores: [],
@@ -309,7 +319,16 @@
     watch: {
       '$route' () {
         this.load()
+      },
+      answers: {
+        deep: true,
+        handler () {
+          this.saveAnswerCache()
+        }
       }
+    },
+    beforeDestroy () {
+      this.stopExamTimer()
     },
     methods: {
       md (text) {
@@ -347,6 +366,7 @@
           if (this.paper.can_manage || this.paper.can_view_scores) {
             this.loadScores()
           }
+          this.startExamTimer()
         }, () => {
           this.$router.push({name: 'class-list'})
         })
@@ -365,6 +385,69 @@
           }
         })
         this.answers = next
+        this.restoreAnswerCache()
+      },
+      answerCacheKey () {
+        const username = (this.$store.getters.user || {}).username || 'anonymous'
+        return 'paper_answers_' + (this.paper.id || '') + '_' + username
+      },
+      examStartKey () {
+        const username = (this.$store.getters.user || {}).username || 'anonymous'
+        return 'paper_start_' + (this.paper.id || '') + '_' + username
+      },
+      restoreAnswerCache () {
+        if (this.isTeacher || this.paper.my_latest) return
+        try {
+          const cached = JSON.parse(localStorage.getItem(this.answerCacheKey()) || 'null')
+          if (!cached || typeof cached !== 'object') return
+          Object.keys(cached).forEach(key => {
+            if (this.answers[key] !== undefined) this.answers[key] = cached[key]
+          })
+        } catch (e) {}
+      },
+      saveAnswerCache () {
+        if (this.isTeacher || this.paper.my_latest) return
+        try {
+          localStorage.setItem(this.answerCacheKey(), JSON.stringify(this.answers))
+        } catch (e) {}
+      },
+      startExamTimer () {
+        this.stopExamTimer()
+        const duration = this.paper.duration || 0
+        if (this.isTeacher || !duration || this.paper.my_latest) return
+        const key = this.examStartKey()
+        let start = parseInt(localStorage.getItem(key) || '0', 10)
+        if (!start || start > Date.now()) {
+          start = Date.now()
+          localStorage.setItem(key, String(start))
+        }
+        const deadline = start + duration * 60 * 1000
+        const tick = () => {
+          const remaining = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
+          this.examRemaining = remaining
+          if (remaining <= 0) {
+            this.stopExamTimer()
+            this.autoSubmitExam()
+          }
+        }
+        tick()
+        this.examTimer = setInterval(tick, 1000)
+      },
+      stopExamTimer () {
+        if (this.examTimer) {
+          clearInterval(this.examTimer)
+          this.examTimer = null
+        }
+      },
+      autoSubmitExam () {
+        if (this.isTeacher || this.showResult || this.submitting) return
+        this.$info('答题时间到，正在自动交卷')
+        this.submit()
+      },
+      formatRemaining (seconds) {
+        const m = Math.floor(seconds / 60)
+        const s = seconds % 60
+        return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s)
       },
       blankCount (q) {
         const count = (q.content.match(/__/g) || []).length
@@ -431,6 +514,9 @@
           this.result = res.data.data
           this.showResult = true
           this.$info('得分 ' + this.result.score + ' / ' + this.result.total_score)
+          this.stopExamTimer()
+          localStorage.removeItem(this.answerCacheKey())
+          localStorage.removeItem(this.examStartKey())
           api.getClassPaper(this.paper.id, this.exerciseId).then(detail => {
             this.paper = detail.data.data
           }, () => {})
@@ -441,7 +527,10 @@
       retry () {
         this.showResult = false
         this.result = null
+        localStorage.removeItem(this.answerCacheKey())
+        localStorage.removeItem(this.examStartKey())
         this.resetAnswers()
+        this.startExamTimer()
       },
       loadScores () {
         api.getPaperSubmissions(this.paper.id, this.exerciseId).then(res => {
@@ -714,14 +803,17 @@
           title: this.paper.title,
           description: this.paper.description,
           start_time: this.paper.start_time ? new Date(this.paper.start_time) : new Date(),
-          end_time: this.paper.end_time ? new Date(this.paper.end_time) : null
+          end_time: this.paper.end_time ? new Date(this.paper.end_time) : null,
+          duration: this.paper.duration || 0
         }
         this.editVisible = true
       },
       saveEdit () {
         const data = Object.assign({}, this.editForm, {
+          exercise_id: this.exerciseId,
           start_time: this.editForm.start_time ? new Date(this.editForm.start_time).toISOString() : null,
           end_time: this.editForm.end_time ? new Date(this.editForm.end_time).toISOString() : null,
+          duration: this.editForm.duration || 0,
           visible: this.paper.visible
         })
         this.saving = true
@@ -766,6 +858,18 @@
       .switch {
         color: #2d8cf0;
       }
+      .exam-timer {
+        color: #ff9900;
+        font-weight: 600;
+        &.ending {
+          color: #ed4014;
+        }
+      }
+    }
+    .form-hint {
+      margin-left: 8px;
+      color: #909399;
+      font-size: 12px;
     }
     .description {
       color: #666;

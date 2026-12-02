@@ -210,7 +210,7 @@ class PaperListSerializer(serializers.ModelSerializer):
     class Meta:
         model = ClassPaper
         fields = ("id", "title", "description", "visible", "start_time", "end_time",
-                  "status", "created_by", "create_time", "last_update_time",
+                  "duration", "status", "created_by", "create_time", "last_update_time",
                   "question_count", "total_score", "category_id", "category_name")
 
     def get_question_count(self, obj):
@@ -261,12 +261,14 @@ class CreatePaperSerializer(serializers.Serializer):
     description = serializers.CharField(required=False, allow_blank=True, default="")
     start_time = serializers.DateTimeField()
     end_time = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    duration = serializers.IntegerField(required=False, default=0, min_value=0, max_value=1440)
     visible = serializers.BooleanField(required=False, default=False)
 
 
 class EditPaperSerializer(CreatePaperSerializer):
     id = serializers.IntegerField()
     class_id = serializers.IntegerField(required=False)
+    exercise_id = serializers.IntegerField(required=False, allow_null=True, default=None)
 
 
 class SavePaperQuestionSerializer(serializers.Serializer):

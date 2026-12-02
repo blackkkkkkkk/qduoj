@@ -163,6 +163,8 @@ class ClassPaper(models.Model):
     description = RichTextField(default="")
     start_time = models.DateTimeField()
     end_time = models.DateTimeField(null=True, blank=True)
+    # 答题限时（分钟），0 表示不限时
+    duration = models.IntegerField(default=0)
     visible = models.BooleanField(default=False)
     created_by = models.ForeignKey(User, on_delete=models.CASCADE)
     create_time = models.DateTimeField(auto_now_add=True)
