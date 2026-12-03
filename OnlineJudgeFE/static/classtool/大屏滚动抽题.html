@@ -1,28 +1,232 @@
-<!DOCTYPE html> <html lang="zh-CN"> <head> <meta charset="utf-8"/> <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>大屏滚动抽题工具｜在线互动抽题｜知识竞赛问答工具 - 课堂工具箱</title> <meta name="description" content="免费在线大屏滚动抽题工具，支持一键导入题目和答案。通过极具悬念的数字滚动动画随机抽取题目，支持自定义字号和颜色，完美适配教室投影和会议大屏，是知识竞赛、企业团建和课堂互动的必备神器。"/> <link rel="canonical" href="大屏滚动抽题.html"/> <script type="application/ld+json">{"@context":"http://schema.org","@type":"WebApplication","name":"课堂工具箱","description":"免费在线大屏滚动抽题工具，支持一键导入题目和答案。通过极具悬念的数字滚动动画随机抽取题目，支持自定义字号和颜色，完美适配教室投影和会议大屏，是知识竞赛、企业团建和课堂互动的必备神器。","url":"https://classtool.cn/chouti-2/","applicationCategory":"Utility","operatingSystem":"All","isAccessibleForFree":true}</script> <link type="image/x-icon" rel="shortcut icon" href="assets/images/favicon.png"> <link rel="stylesheet" href="assets/css/bundle.min.css"> <link rel="stylesheet" href="assets/css/common.css"> <link rel="stylesheet" href="assets/css/font-awesome.min.css">  <link rel="stylesheet" href="assets/css/style.min.css"></head> <body class="page-tool bg-gray-50" data-alias="chouti-2" data-name="大屏滚动抽题工具">  <div class="bg-white shadow-sm relative js-site-header"> <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"> <div class="flex justify-between items-center h-16"> <a href="index.html" class="flex items-center"> <span class="text-2xl font-bold text-blue-600">课堂工具箱</span> </a> </div> </div> </div> <main id="app" class="min-h-screen">  <section class="w-full py-8 text-center bg-white border-b border-gray-200 hidden"> <div class="max-w-4xl mx-auto px-4"> <h1 class="text-3xl font-bold text-gray-900 mb-3"> 大屏滚动抽题工具 </h1> <p class="text-gray-600 text-base leading-relaxed"> 专为投影和大屏设计的在线互动抽题工具。支持自定义题号和题库，超大数字滚动动画抽号，一键分步揭晓题目与答案，是课堂问答和知识竞赛的绝佳助手。 </p> </div> </section>  <div id="appBox" class="min-h-[300px] flex items-center justify-center text-gray-500 text-sm"> <p class="text-center">工具加载中...</p> </div>  <div class="max-w-6xl mx-auto px-4 pb-10">  <div class="max-w-7xl mx-auto mt-12 mb-16 bg-white rounded-xl shadow-lg p-8"> <h2 class="text-3xl font-bold text-blue-800 mb-6 text-center">大屏滚动抽题工具介绍</h2> <div class="space-y-8 text-gray-700"> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">工具介绍</h3> <p class="leading-relaxed">大屏滚动抽题工具是一款专为课堂教学、知识竞赛、企业面试和团建活动设计的在线互动应用。相比于普通的抽题工具，它在UI上进行了深度定制，将“抽号”过程独立放大，通过极具视觉冲击力的大字号滚动动画，极大地增强了现场的悬念感和互动氛围。</p> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">核心功能</h3> <ul class="list-disc pl-6 space-y-2"> <li><strong>自定义题库解析</strong>：支持直接从 Word 或 Excel 复制粘贴内容，自动识别“题目+答案”的段落结构。</li> <li><strong>动态滚动抽题</strong>：点击开始后，序号飞速滚动，营造紧张期待的互动氛围，再次点击即可锁定题目。</li> <li><strong>答案隐藏与展示</strong>：抽中题目后答案默认隐藏，给予思考时间；点击“查看答案”后平滑显示，方便核对。</li> <li><strong>防重复抽取机制</strong>：系统自动记录已抽取的题目，默认不重复抽取，确保公平性；也可手动开启“允许重复抽题”。</li> <li><strong>实时状态追踪</strong>：实时显示题库总数、已抽取数量，随时一键重置抽题记录。</li> </ul> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">使用方法</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">1. 导入与解析题库</h4> <p>在左侧的文本框中输入或粘贴您的题目和答案。<strong>注意格式要求</strong>：题目在上，答案在下，不同题目之间必须留有一个空行。输入完毕后点击“更新并解析题库”。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">2. 开始随机抽题</h4> <p>解析成功后，点击右侧的“开始抽题”按钮，屏幕上的序号会开始随机滚动。再次点击“停止抽取”，系统将随机锁定一道题目并展示在屏幕中央。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">3. 揭晓答案</h4> <p>抽中题目后，参与者进行作答。作答完毕后，点击题目下方的“查看答案”按钮，即可展示预先录入的正确答案。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">4. 重置记录与设置</h4> <p>如果您希望已经抽过的题目可以再次被抽中，勾选右上角的“允许重复抽题”。如果题目抽完，点击“重置记录”即可开始新一轮的抽题。</p> </div> </div> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">适用场景</h3> <div class="grid md:grid-cols-2 gap-4"> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">课堂互动提问</h4> <p>教师可提前准备好复习题，在课堂上随机抽取题目让学生回答，提高学生的专注度和课堂参与感。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">知识竞赛问答</h4> <p>在公司团建、学校活动等知识竞赛中，作为公共大屏的抽题工具，配合动画效果烘托比赛气氛。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">面试题库抽取</h4> <p>面试官可将技术题库录入其中，让候选人随机抽取题目进行作答，确保面试流程的公平性和随机性。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">个人高效复习</h4> <p>学生在考前可将易错题录入系统，利用抽题工具进行自测，强迫自己回忆答案，巩固记忆。</p> </div> </div> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">常见问题</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">为什么点击解析后，提示解析失败或数量不对？</h4> <p>请严格检查输入格式：同一道题的“题目”和“答案”之间只需换行，<strong>不能有空行</strong>；而“上一题的答案”与“下一题的题目”之间<strong>必须至少有一个空行</strong>。您可以点击“导入示例”查看标准格式。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">如何配合计分和抢答使用？</h4> <p>本工具专注于题目的随机抽取。如果您在举办比赛，建议您在新标签页中同时打开本站的 在线抢答工具 和 记分牌工具 配合使用。</p> </div> </div> </div> </div> </div> </div>   </main>   <script src="assets/js/bundle.min.js"></script> <script src="assets/js/common.min.js"></script> <script>
-    $(function () {
-        // 切换移动端导航显示状态
-        $('.js-mobile-nav-toggle').on('click', function () {
-            var $button = $(this);
-            var $header = $button.closest('.js-site-header');
-            var $panel = $header.find('.js-mobile-nav-panel');
-            var isExpanded = $button.attr('aria-expanded') === 'true';
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大屏滚动抽题｜课堂工具箱</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #0f172a; color: #e5e7eb; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .top h1 { font-size: 24px; margin: 0; }
+  .top a { color: #93c5fd; text-decoration: none; font-size: 14px; }
+  .panel { background: #1e293b; border-radius: 16px; padding: 20px 22px; }
+  .panel h2 { font-size: 15px; font-weight: 500; color: #cbd5e1; margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; color: #cbd5e1; }
+  input { background: #0f172a; border: 1px solid #334155; color: #e5e7eb; border-radius: 8px; padding: 8px 10px; font-size: 14px; outline: none; }
+  input:focus { border-color: #3b82f6; }
+  textarea { width: 100%; min-height: 88px; background: #0f172a; border: 1px solid #334155; color: #e5e7eb; border-radius: 8px; padding: 10px; font-size: 14px; resize: vertical; outline: none; }
+  .display { text-align: center; margin: 30px 0 10px; }
+  .number { font-size: 112px; font-weight: 800; line-height: 1.1; color: #38bdf8; text-shadow: 0 0 30px rgba(56, 189, 248, .35); font-variant-numeric: tabular-nums; }
+  .number.rolling { color: #64748b; text-shadow: none; }
+  .sub { color: #94a3b8; font-size: 15px; margin-top: 6px; min-height: 22px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+  button.main { padding: 12px 26px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 16px; cursor: pointer; }
+  button.main:hover { background: #1d4ed8; }
+  button.main:disabled { background: #334155; cursor: not-allowed; }
+  button.ghost { padding: 12px 18px; border: 1px solid #475569; border-radius: 10px; background: transparent; color: #cbd5e1; font-size: 15px; cursor: pointer; }
+  button.ghost:hover { background: #1e293b; }
+  .stats { display: flex; gap: 22px; justify-content: center; color: #94a3b8; font-size: 14px; margin-top: 16px; }
+  .history { margin-top: 26px; }
+  .history h3 { font-size: 15px; color: #cbd5e1; font-weight: 500; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: #1e293b; border: 1px solid #334155; border-radius: 999px; padding: 5px 12px; font-size: 13px; color: #e2e8f0; }
+  .chip.used { color: #475569; text-decoration: line-through; }
+  .empty { color: #64748b; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🎲 大屏滚动抽题</h1>
+    <a href="index.html">← 返回课堂工具箱</a>
+  </div>
 
-            $button.attr('aria-expanded', isExpanded ? 'false' : 'true');
-            $panel.toggleClass('hidden');
-            $button.find('.js-mobile-nav-open-icon').toggleClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').toggleClass('hidden');
-        });
+  <div class="panel">
+    <h2>题库设置</h2>
+    <div class="row">
+      <label>题号范围</label>
+      <input id="minInput" type="number" value="1" style="width: 90px"/>
+      <span>~</span>
+      <input id="maxInput" type="number" value="30" style="width: 90px"/>
+      <button class="ghost" id="applyRange">应用范围</button>
+      <span style="color:#64748b">或直接输入题号列表</span>
+    </div>
+    <textarea id="customInput" placeholder="自定义题号，用逗号或换行分隔，例如：1,2,3,5,8" style="margin-top: 10px"></textarea>
+    <div class="row" style="margin-top: 10px">
+      <button class="ghost" id="applyCustom">应用列表</button>
+      <button class="ghost" id="clearUsed">清空已抽记录</button>
+    </div>
+  </div>
 
-        // 点击菜单项后关闭移动端导航
-        $('.js-mobile-nav-panel a').on('click', function () {
-            var $panel = $(this).closest('.js-mobile-nav-panel');
-            var $header = $panel.closest('.js-site-header');
-            var $button = $header.find('.js-mobile-nav-toggle');
+  <div class="display">
+    <div class="number" id="numberView">--</div>
+    <div class="sub" id="subView">点击「开始抽题」</div>
+  </div>
+  <div class="bar">
+    <button class="main" id="drawBtn">开始抽题</button>
+    <button class="ghost" id="resetBtn">重置</button>
+  </div>
+  <div class="stats">
+    <span>题库共 <b id="totalCount">0</b> 题</span>
+    <span>已抽 <b id="usedCount">0</b> 题</span>
+    <span>剩余 <b id="leftCount">0</b> 题</span>
+  </div>
 
-            $panel.addClass('hidden');
-            $button.attr('aria-expanded', 'false');
-            $button.find('.js-mobile-nav-open-icon').removeClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').addClass('hidden');
-        });
+  <div class="history">
+    <h3>已抽记录</h3>
+    <div class="chips" id="chips"></div>
+    <p class="empty" id="emptyTip">还没有抽题</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var STORAGE = 'classtool_chouti_v1';
+  var state = load();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { pool: range(1, 30), used: [], current: null };
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE, JSON.stringify(state)); } catch (e) {}
+  }
+  function range(min, max) {
+    var list = [];
+    for (var i = min; i <= max; i++) list.push(i);
+    return list;
+  }
+
+  var numberView = document.getElementById('numberView');
+  var subView = document.getElementById('subView');
+  var chips = document.getElementById('chips');
+  var emptyTip = document.getElementById('emptyTip');
+
+  function refreshStats() {
+    document.getElementById('totalCount').textContent = state.pool.length;
+    document.getElementById('usedCount').textContent = state.used.length;
+    document.getElementById('leftCount').textContent =
+      state.pool.filter(function (item) { return state.used.indexOf(item) < 0; }).length;
+  }
+  function renderChips() {
+    chips.innerHTML = '';
+    state.used.slice().reverse().forEach(function (num) {
+      var span = document.createElement('span');
+      span.className = 'chip';
+      span.textContent = '第 ' + num + ' 题';
+      chips.appendChild(span);
     });
-</script> <script src="assets/js/tools/chouti-2.js"></script> </body> </html> 
+    emptyTip.style.display = state.used.length ? 'none' : 'block';
+  }
+  function renderCurrent() {
+    if (state.current == null) {
+      numberView.textContent = '--';
+      subView.textContent = '点击「开始抽题」';
+    } else {
+      numberView.textContent = state.current;
+      subView.textContent = '抽中：第 ' + state.current + ' 题';
+    }
+  }
+
+  var rolling = false;
+  document.getElementById('drawBtn').addEventListener('click', function () {
+    if (rolling) return;
+    var left = state.pool.filter(function (item) { return state.used.indexOf(item) < 0; });
+    if (!left.length) {
+      subView.textContent = '题库已抽完，请清空已抽记录或修改题库';
+      return;
+    }
+    rolling = true;
+    var btn = this;
+    btn.disabled = true;
+    numberView.classList.add('rolling');
+    var ticks = 0;
+    var totalTicks = 28;
+    var timer = setInterval(function () {
+      ticks++;
+      numberView.textContent = left[Math.floor(Math.random() * left.length)];
+      if (ticks >= totalTicks) {
+        clearInterval(timer);
+        var value = left[Math.floor(Math.random() * left.length)];
+        state.current = value;
+        state.used.push(value);
+        if (state.used.length > 200) state.used.shift();
+        save();
+        numberView.textContent = value;
+        numberView.classList.remove('rolling');
+        subView.textContent = '抽中：第 ' + value + ' 题';
+        rolling = false;
+        btn.disabled = false;
+        refreshStats();
+        renderChips();
+      }
+    }, 55);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (!confirm('确定清空已抽记录吗？')) return;
+    state.used = [];
+    state.current = null;
+    save();
+    renderCurrent();
+    refreshStats();
+    renderChips();
+  });
+
+  document.getElementById('applyRange').addEventListener('click', function () {
+    var min = parseInt(document.getElementById('minInput').value, 10);
+    var max = parseInt(document.getElementById('maxInput').value, 10);
+    if (isNaN(min) || isNaN(max) || max < min) {
+      alert('请输入正确的题号范围');
+      return;
+    }
+    state.pool = range(min, max);
+    state.used = [];
+    state.current = null;
+    save();
+    renderCurrent();
+    refreshStats();
+    renderChips();
+  });
+
+  document.getElementById('applyCustom').addEventListener('click', function () {
+    var text = document.getElementById('customInput').value || '';
+    var list = [];
+    text.split(/[,，\s]+/).forEach(function (part) {
+      var num = parseInt(part, 10);
+      if (!isNaN(num) && list.indexOf(num) < 0) list.push(num);
+    });
+    if (!list.length) {
+      alert('请输入有效的题号列表');
+      return;
+    }
+    state.pool = list;
+    state.used = [];
+    state.current = null;
+    save();
+    renderCurrent();
+    refreshStats();
+    renderChips();
+  });
+
+  document.getElementById('clearUsed').addEventListener('click', function () {
+    state.used = [];
+    state.current = null;
+    save();
+    renderCurrent();
+    refreshStats();
+    renderChips();
+  });
+
+  renderCurrent();
+  refreshStats();
+  renderChips();
+})();
+</script>
+</body>
+</html>

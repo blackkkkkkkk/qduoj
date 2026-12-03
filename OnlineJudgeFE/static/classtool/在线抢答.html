@@ -1,28 +1,248 @@
-<!DOCTYPE html> <html lang="zh-CN"> <head> <meta charset="utf-8"/> <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>在线抢答工具｜课堂抢答器｜知识竞赛抢答页面 - 课堂工具箱</title> <meta name="description" content="在线抢答工具支持课堂抢答、队伍抢答和知识竞赛使用，可自定义队名与快捷键，默认两队并支持新增队伍，兼容遥控激光笔、方向键、翻页键和回车键，自动保存抢答历史记录。"/> <link rel="canonical" href="在线抢答.html"/> <script type="application/ld+json">{"@context":"http://schema.org","@type":"WebApplication","name":"课堂工具箱","description":"在线抢答工具支持课堂抢答、队伍抢答和知识竞赛使用，可自定义队名与快捷键，默认两队并支持新增队伍，兼容遥控激光笔、方向键、翻页键和回车键，自动保存抢答历史记录。","url":"https://classtool.cn/quick-answer/","applicationCategory":"Utility","operatingSystem":"All","isAccessibleForFree":true}</script> <link type="image/x-icon" rel="shortcut icon" href="assets/images/favicon.png"> <link rel="stylesheet" href="assets/css/bundle.min.css"> <link rel="stylesheet" href="assets/css/common.css"> <link rel="stylesheet" href="assets/css/font-awesome.min.css">  <link rel="stylesheet" href="assets/css/style.min.css"></head> <body class="page-tool bg-gray-50" data-alias="quick-answer" data-name="在线抢答工具">  <div class="bg-white shadow-sm relative js-site-header"> <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"> <div class="flex justify-between items-center h-16"> <a href="index.html" class="flex items-center"> <span class="text-2xl font-bold text-blue-600">课堂工具箱</span> </a> </div> </div> </div> <main id="app" class="min-h-screen">  <section class="w-full py-8 text-center bg-white border-b border-gray-200 hidden"> <div class="max-w-4xl mx-auto px-4"> <h1 class="text-3xl font-bold text-gray-900 mb-3"> 在线抢答工具 </h1> <p class="text-gray-600 text-base leading-relaxed"> 适合课堂提问、知识竞赛和团队互动的在线抢答工具，支持队名修改、快捷键绑定、默认两队、新增队伍和抢答历史记录，兼容键盘与激光翻页笔操作。 </p> </div> </section>  <div id="appBox" class="min-h-[300px] flex items-center justify-center text-gray-500 text-sm"> <p class="text-center">工具加载中...</p> </div>  <div class="max-w-6xl mx-auto px-4 pb-10">  <div class="max-w-6xl mx-auto mt-12 mb-16 bg-white rounded-xl shadow-lg p-8"> <h2 class="text-3xl font-bold text-blue-800 mb-6 text-center">在线抢答工具介绍</h2> <div class="space-y-8 text-gray-700"> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">工具简介</h3> <div class="space-y-3"> <p>在线抢答工具是一款适合课堂提问、知识竞赛、团队互动和活动抢答的网页工具。页面支持直接展示队名，每支队伍都可以单独修改名称，并绑定专属快捷键，方便教师用键盘或遥控激光笔快速触发抢答。</p> <p>本工具默认提供两支队伍，打开页面即可开始使用，也支持根据课堂分组情况继续新增队伍。每一轮抢答只记录第一支成功触发的队伍，结果会立即锁定，避免重复触发造成混乱。</p> <p>工具内置抢答历史记录，可查看每一轮是哪支队伍抢到、使用了哪个快捷键以及触发时间，非常适合课堂比赛、答题挑战、复习竞赛和公开课互动环节。</p> </div> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">核心功能</h3> <ul class="list-disc pl-6 space-y-2"> <li><strong>默认两队开局</strong>：首次打开即提供两支默认队伍，无需复杂设置即可快速开始抢答。</li> <li><strong>支持新增队伍</strong>：可按课堂实际分组数量继续添加队伍，满足多组竞赛和班级活动需求。</li> <li><strong>队名直接修改</strong>：每个队伍名称都可直接编辑，适合红队、蓝队、第一组、第二组等不同命名方式。</li> <li><strong>快捷键独立绑定</strong>：每支队伍都能绑定自己的快捷键，支持数字键、字母键、方向键、翻页键、回车键和空格键。</li> <li><strong>抢答历史记录</strong>：自动记录每轮抢答结果、按键和时间，方便课堂回顾和赛事统计。</li> </ul> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">使用方法</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">1. 修改队名</h4> <p>在队伍卡片顶部直接输入队名即可，例如“红队”“蓝队”“第一组”“挑战队”等，修改后会自动保存到浏览器本地。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">2. 绑定快捷键</h4> <p>点击“绑定快捷键”按钮后，直接按下要分配给该队伍的按键即可完成录入。抢答器支持普通键盘，也支持带翻页键的遥控激光笔。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">3. 开始抢答</h4> <p>进入等待状态后，谁先按下自己队伍已绑定的快捷键，系统就会立即锁定结果，并在页面高亮显示抢答成功的队伍。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">4. 切换下一轮</h4> <p>每轮结束后点击“新一轮”即可重新开放抢答。历史记录不会丢失，适合连续进行多轮课堂问答和团队竞赛。</p> </div> </div> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">适用场景</h3> <div class="grid md:grid-cols-2 gap-4"> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">课堂知识抢答</h4> <p>适合语文、数学、英语、科学等课堂问答抢答，教师可以快速判断哪一组先答题。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">公开课互动</h4> <p>适合公开课、观摩课和展示课使用，大屏投影后每组状态清晰可见，现场互动更有节奏。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">班级竞赛活动</h4> <p>适合班会、主题活动、节日竞赛和小组 PK 环节，搭配积分板使用效果更好。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">培训抢答环节</h4> <p>企业培训、社团活动和知识竞答场景也可直接使用，支持快速开局和历史追溯。</p> </div> </div> </div> <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">常见问题</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">激光翻页笔可以用吗？</h4> <p>可以。只要遥控激光笔在电脑上表现为翻页键、方向键、回车键或空格键，就可以绑定给某支队伍作为抢答键使用。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">刷新页面后数据会丢失吗？</h4> <p>不会。队名、快捷键、当前轮次和抢答历史都会自动保存在本地浏览器中，刷新页面后会自动恢复。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">最多能加多少支队伍？</h4> <p>理论上可以继续增加队伍，但为了大屏展示更清晰，建议在 4 到 8 支队伍之间使用，课堂视觉效果更好。</p> </div> </div> </div> </div> </div> </div>   </main>   <script src="assets/js/bundle.min.js"></script> <script src="assets/js/common.min.js"></script> <script>
-    $(function () {
-        // 切换移动端导航显示状态
-        $('.js-mobile-nav-toggle').on('click', function () {
-            var $button = $(this);
-            var $header = $button.closest('.js-site-header');
-            var $panel = $header.find('.js-mobile-nav-panel');
-            var isExpanded = $button.attr('aria-expanded') === 'true';
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>在线抢答｜课堂工具箱</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f7fb; color: #1f2937; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .top h1 { font-size: 24px; margin: 0; }
+  .top a { color: #2563eb; text-decoration: none; font-size: 14px; }
+  .hint { color: #6b7280; font-size: 13px; margin: 6px 0 22px; }
+  .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .team { background: #fff; border: 2px solid #e5e7eb; border-radius: 14px; padding: 16px; transition: all .18s; }
+  .team.win { border-color: #10b981; background: #ecfdf5; transform: scale(1.02); }
+  .team.locked { opacity: .55; }
+  .team-name { width: 100%; border: none; border-bottom: 1px dashed #d1d5db; font-size: 17px; font-weight: 600; padding: 4px 0; background: transparent; outline: none; }
+  .team-name:focus { border-color: #2563eb; }
+  .key-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: #4b5563; }
+  .key { display: inline-block; min-width: 44px; padding: 3px 8px; border-radius: 6px; background: #f3f4f6; border: 1px solid #d1d5db; font-family: monospace; text-align: center; }
+  .bind { border: 1px solid #93c5fd; color: #2563eb; background: #eff6ff; border-radius: 6px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
+  .bind.binding { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
+  .state { margin-top: 10px; font-size: 13px; color: #6b7280; }
+  .team.win .state { color: #059669; font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 10px; }
+  button.main { padding: 11px 22px; border: none; border-radius: 9px; background: #2563eb; color: #fff; font-size: 15px; cursor: pointer; }
+  button.main:hover { background: #1d4ed8; }
+  button.ghost { padding: 11px 18px; border: 1px solid #d1d5db; border-radius: 9px; background: #fff; color: #374151; font-size: 15px; cursor: pointer; }
+  button.ghost:hover { background: #f9fafb; }
+  .status { font-size: 14px; color: #374151; margin: 8px 0 0; min-height: 20px; }
+  .history { background: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 24px; }
+  .history h2 { font-size: 16px; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+  th { color: #6b7280; font-weight: 500; }
+  .empty { color: #9ca3af; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>✋ 在线抢答</h1>
+    <a href="index.html">← 返回课堂工具箱</a>
+  </div>
+  <p class="hint">修改队名 → 点「绑定快捷键」后按下按键 → 开始抢答后先按下按键的队伍获胜。数据自动保存在本机浏览器。</p>
 
-            $button.attr('aria-expanded', isExpanded ? 'false' : 'true');
-            $panel.toggleClass('hidden');
-            $button.find('.js-mobile-nav-open-icon').toggleClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').toggleClass('hidden');
+  <div id="teams" class="teams"></div>
+
+  <div class="bar">
+    <button class="main" id="startBtn">开始抢答</button>
+    <button class="ghost" id="nextBtn">新一轮</button>
+    <button class="ghost" id="addBtn">添加队伍</button>
+    <button class="ghost" id="resetBtn">重置</button>
+  </div>
+  <p class="status" id="status">等待开始</p>
+
+  <div class="history">
+    <h2>抢答历史</h2>
+    <table>
+      <thead><tr><th>轮次</th><th>队伍</th><th>按键</th><th>时间</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+    <p class="empty" id="historyEmpty">还没有抢答记录</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var STORAGE = 'classtool_quick_answer_v1';
+  var defaultTeams = [
+    { name: '红队', key: '1' },
+    { name: '蓝队', key: '2' }
+  ];
+  var state = load();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE);
+      if (!raw) return { teams: defaultTeams.slice(), round: 0, history: [], win: null, started: false };
+      var data = JSON.parse(raw);
+      if (!data.teams || !data.teams.length) data.teams = defaultTeams.slice();
+      return data;
+    } catch (e) {
+      return { teams: defaultTeams.slice(), round: 0, history: [], win: null, started: false };
+    }
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE, JSON.stringify(state)); } catch (e) {}
+  }
+  function normalizeKey(event) {
+    if (!event) return '';
+    var key = event.key || '';
+    if (key === ' ') key = 'Space';
+    if (key === 'Enter') key = 'Enter';
+    if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown') {
+      key = key.replace('Arrow', '方向');
+    }
+    if (key === 'PageUp' || key === 'PageDown') {
+      key = key === 'PageUp' ? 'PageUp' : 'PageDown';
+    }
+    if (key.length === 1) key = key.toUpperCase();
+    return key;
+  }
+
+  var teamsBox = document.getElementById('teams');
+  var statusEl = document.getElementById('status');
+  var historyBody = document.getElementById('historyBody');
+  var historyEmpty = document.getElementById('historyEmpty');
+
+  function renderTeams() {
+    teamsBox.innerHTML = '';
+    state.teams.forEach(function (team, index) {
+      var card = document.createElement('div');
+      card.className = 'team';
+      if (state.started && state.win === index) card.className += ' win';
+      if (state.started && state.win !== null && state.win !== index) card.className += ' locked';
+      card.innerHTML =
+        '<input class="team-name" maxlength="12" value="' + escapeHtml(team.name) + '"/>' +
+        '<div class="key-row"><span>快捷键</span><span class="key">' + escapeHtml(team.key || '未绑定') + '</span>' +
+        '<button class="bind">' + (team.key ? '重新绑定' : '绑定快捷键') + '</button>' +
+        (state.teams.length > 1 ? '<button class="bind" data-remove="' + index + '" style="color:#dc2626;border-color:#fca5a5;background:#fef2f2;">删除</button>' : '') +
+        '</div>' +
+        '<div class="state">' + (state.started && state.win === index ? '🎉 抢答成功' : (state.started ? '已锁定' : '等待开始')) + '</div>';
+      var nameInput = card.querySelector('.team-name');
+      nameInput.addEventListener('input', function () {
+        state.teams[index].name = nameInput.value;
+        save();
+      });
+      var bindBtn = card.querySelector('.bind');
+      bindBtn.addEventListener('click', function () {
+        bindBtn.textContent = '请按键…';
+        bindBtn.classList.add('binding');
+        var handler = function (event) {
+          event.preventDefault();
+          state.teams[index].key = normalizeKey(event);
+          document.removeEventListener('keydown', handler, true);
+          save();
+          renderTeams();
+          renderStatus();
+        };
+        document.addEventListener('keydown', handler, true);
+      });
+      var removeBtn = card.querySelector('[data-remove]');
+      if (removeBtn) {
+        removeBtn.addEventListener('click', function () {
+          state.teams.splice(index, 1);
+          state.win = null;
+          state.started = false;
+          save();
+          renderTeams();
         });
-
-        // 点击菜单项后关闭移动端导航
-        $('.js-mobile-nav-panel a').on('click', function () {
-            var $panel = $(this).closest('.js-mobile-nav-panel');
-            var $header = $panel.closest('.js-site-header');
-            var $button = $header.find('.js-mobile-nav-toggle');
-
-            $panel.addClass('hidden');
-            $button.attr('aria-expanded', 'false');
-            $button.find('.js-mobile-nav-open-icon').removeClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').addClass('hidden');
-        });
+      }
+      teamsBox.appendChild(card);
     });
-</script> <script src="assets/js/tools/quick-answer.js"></script> </body> </html> 
+  }
+
+  function renderStatus() {
+    if (state.started) {
+      if (state.win !== null && state.teams[state.win]) {
+        statusEl.textContent = '第 ' + state.round + ' 轮：' + state.teams[state.win].name + ' 抢答成功！';
+      } else {
+        statusEl.textContent = '第 ' + state.round + ' 轮进行中：按各自快捷键抢答';
+      }
+    } else {
+      statusEl.textContent = '等待开始';
+    }
+  }
+
+  function renderHistory() {
+    historyBody.innerHTML = '';
+    state.history.slice(0, 50).forEach(function (item) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + item.round + '</td><td>' + escapeHtml(item.team) + '</td><td>' +
+        escapeHtml(item.key) + '</td><td>' + escapeHtml(item.time) + '</td>';
+      historyBody.appendChild(tr);
+    });
+    historyEmpty.style.display = state.history.length ? 'none' : 'block';
+  }
+
+  function escapeHtml(text) {
+    return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', function () {
+    state.started = true;
+    state.win = null;
+    if (!state.round) state.round = 1;
+    save();
+    renderTeams();
+    renderStatus();
+  });
+  document.getElementById('nextBtn').addEventListener('click', function () {
+    state.round = (state.round || 0) + 1;
+    state.started = true;
+    state.win = null;
+    save();
+    renderTeams();
+    renderStatus();
+  });
+  document.getElementById('addBtn').addEventListener('click', function () {
+    var index = state.teams.length + 1;
+    state.teams.push({ name: '第' + index + '队', key: '' });
+    save();
+    renderTeams();
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (!confirm('确定重置队伍与历史记录吗？')) return;
+    state = { teams: defaultTeams.slice(), round: 0, history: [], win: null, started: false };
+    save();
+    renderTeams();
+    renderStatus();
+    renderHistory();
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (!state.started || state.win !== null) return;
+    var target = event.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    var key = normalizeKey(event);
+    for (var i = 0; i < state.teams.length; i++) {
+      if (state.teams[i].key && state.teams[i].key === key) {
+        state.win = i;
+        state.history.unshift({
+          round: state.round,
+          team: state.teams[i].name,
+          key: key,
+          time: new Date().toLocaleTimeString()
+        });
+        if (state.history.length > 100) state.history.length = 100;
+        save();
+        renderTeams();
+        renderStatus();
+        renderHistory();
+        return;
+      }
+    }
+  });
+
+  renderTeams();
+  renderStatus();
+  renderHistory();
+})();
+</script>
+</body>
+</html>
