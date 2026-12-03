@@ -160,6 +160,17 @@
   .tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .tabs .spacer { flex: 1; }
   .tabs .hist-btn { border-radius: 6px; margin-bottom: 4px; }
+  .tabs .back-link {
+    display: inline-flex;
+    align-items: center;
+    margin-bottom: 4px;
+    padding: 0 6px;
+    color: var(--accent);
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .tabs .back-link:hover { text-decoration: underline; }
   #lineCanvas { margin: auto; background: #fff; touch-action: none; cursor: crosshair; pointer-events: all; display: block; }
   .edge { stroke-width: 2; }
   .edge.painted { stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 5px currentColor); }
@@ -173,6 +184,7 @@
     <span class="spacer"></span>
     <button id="btnUndo" type="button" class="hist-btn" title="撤销 (Ctrl+Z)">↶ 撤销</button>
     <button id="btnRedo" type="button" class="hist-btn" title="重做 (Ctrl+Y)">↷ 重做</button>
+    <a class="back-link" href="index.html">← 返回课堂工具箱</a>
   </nav>
   <section id="pageGrid" class="page">
   <header class="toolbar">
