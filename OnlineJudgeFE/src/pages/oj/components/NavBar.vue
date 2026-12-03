@@ -38,7 +38,7 @@
           {{$t('m.OI_Rank')}}
         </Menu-item>
       </Submenu>
-      <Menu-item name="/anim/animations/">
+      <Menu-item name="/anim/animations/?v=20261203b">
         <Icon type="ios-film"></Icon>
         算法动画
       </Menu-item>

@@ -13,6 +13,8 @@
 
   // 与 NavBar.vue 中的 CLASSTOOL_VERSION 保持一致
   var CLASSTOOL_URL = '/static/classtool/index.html?v=20261203'
+  // 算法动画的 HTML 早期被浏览器按 7 天缓存存过，改版后不换 URL 就看不到新页面
+  var ANIM_URL = '/anim/animations/?v=20261203b'
 
   var SVG_ATTR = 'viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
@@ -53,7 +55,7 @@
         { label: 'OI 排名', href: '/oi-rank' }
       ]
     },
-    { key: 'anim', label: '算法动画', href: '/anim/animations/', icon: 'film' },
+    { key: 'anim', label: '算法动画', href: ANIM_URL, icon: 'film' },
     { key: 'tool', label: '教师工具', href: CLASSTOOL_URL, icon: 'briefcase' },
     {
       key: 'about', label: '关于', icon: 'info', children: [
