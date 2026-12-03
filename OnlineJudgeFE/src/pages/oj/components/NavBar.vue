@@ -19,7 +19,8 @@
         {{$t('m.Classes')}}
       </Menu-item>
       <Menu-item name="/exercise-center">
-        <Icon type="ios-list-box"></Icon>
+        <!-- 当前 iView 版本的 ios-list-box 没有字形（渲染为空白），改用 ios-albums -->
+        <Icon type="ios-albums"></Icon>
         题单中心
       </Menu-item>
       <Menu-item name="/status">
