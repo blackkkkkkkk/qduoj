@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方格画布 · 拖拽涂色与文字编辑</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --border: #d9dee7;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --cell-border: #cfd6e0;
+    --cell: 28px;
+    --font-family: "Microsoft YaHei", sans-serif;
+    --font-size: 12px;
+    --font-weight: 400;
+    --font-style: normal;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .page { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  }
+  .brand { font-weight: 700; font-size: 16px; margin-right: 6px; }
+  .toolbar label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .toolbar input[type="number"] {
+    width: 62px;
+    padding: 5px 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel);
+  }
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fmt-btn { min-width: 30px; font-weight: 700; }
+  .fmt-btn.italic { font-style: italic; }
+  .toolbar input[type="text"] {
+    width: 132px;
+    padding: 5px 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel);
+  }
+  input[type="color"] {
+    width: 34px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    cursor: pointer;
+  }
+  .sep { width: 1px; height: 24px; background: var(--border); margin: 0 2px; }
+  .workspace { padding: 20px; overflow: auto; flex: 1; display: flex; }
+  .grid {
+    display: grid;
+    margin: auto;
+    width: max-content;
+    gap: 1px;
+    padding: 1px;
+    background: var(--cell-border);
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    user-select: none;
+    touch-action: none;
+  }
+  .cell {
+    width: var(--cell);
+    height: var(--cell);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    cursor: crosshair;
+    position: relative;
+    overflow: hidden;
+  }
+  .cell-text {
+    max-width: 100%;
+    font-family: var(--font-family);
+    font-size: var(--font-size);
+    font-weight: var(--font-weight);
+    font-style: var(--font-style);
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .cell-input {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 2px solid var(--accent);
+    outline: none;
+    background: #fff;
+    color: var(--text);
+    font-family: var(--font-family);
+    font-size: var(--font-size);
+    font-weight: var(--font-weight);
+    font-style: var(--font-style);
+    text-align: center;
+  }
+  .status {
+    padding: 8px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+  }
+  [hidden] { display: none !important; }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 16px 0;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .tabs button { border-radius: 6px 6px 0 0; }
+  .tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tabs .spacer { flex: 1; }
+  .tabs .hist-btn { border-radius: 6px; margin-bottom: 4px; }
+  #lineCanvas { margin: auto; background: #fff; touch-action: none; cursor: crosshair; pointer-events: all; display: block; }
+  .edge { stroke-width: 2; }
+  .edge.painted { stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 5px currentColor); }
+  .line-label { fill: #2d5f9e; font-family: Georgia, "Times New Roman", serif; font-size: 17px; text-anchor: middle; }
+</style>
+</head>
+<body>
+  <nav class="tabs">
+    <button id="tabGrid" type="button" class="active">方格画布</button>
+    <button id="tabLines" type="button">交线绘制</button>
+    <span class="spacer"></span>
+    <button id="btnUndo" type="button" class="hist-btn" title="撤销 (Ctrl+Z)">↶ 撤销</button>
+    <button id="btnRedo" type="button" class="hist-btn" title="重做 (Ctrl+Y)">↷ 重做</button>
+  </nav>
+  <section id="pageGrid" class="page">
+  <header class="toolbar">
+    <span class="brand">方格画布</span>
+    <label>行 <input type="number" id="rows" value="20" min="1" max="100"></label>
+    <label>列 <input type="number" id="cols" value="20" min="1" max="100"></label>
+    <label>格宽 <input type="number" id="cellSize" value="28" min="12" max="60"></label>
+    <button id="applySize" type="button">应用</button>
+    <span class="sep"></span>
+    <label>画笔 <input type="color" id="color" value="#4f8cff"></label>
+    <button id="modePaint" type="button" class="active">涂色</button>
+    <button id="modeText" type="button">文字</button>
+    <span class="sep"></span>
+    <label>字体 <input type="text" id="fontFamily" list="fontOptions" value="Microsoft YaHei" placeholder="字体名称"></label>
+    <datalist id="fontOptions">
+      <option value="Microsoft YaHei"></option>
+      <option value="SimSun"></option>
+      <option value="SimHei"></option>
+      <option value="KaiTi"></option>
+      <option value="FangSong"></option>
+      <option value="Arial"></option>
+      <option value="Times New Roman"></option>
+      <option value="Consolas"></option>
+      <option value="Courier New"></option>
+      <option value="Verdana"></option>
+    </datalist>
+    <label>字号 <input type="number" id="fontSize" value="12" min="6" max="72"></label>
+    <button id="boldBtn" type="button" class="fmt-btn" title="粗体">B</button>
+    <button id="italicBtn" type="button" class="fmt-btn italic" title="斜体">I</button>
+    <span class="sep"></span>
+    <button id="clear" type="button">清空</button>
+    <button id="exportPng" type="button">导出 PNG</button>
+  </header>
+
+  <main class="workspace"><div id="grid" class="grid"></div></main>
+
+  <footer class="status" id="status"></footer>
+  </section>
+
+  <section id="pageLines" class="page" hidden>
+    <header class="toolbar">
+      <span class="brand">交线绘制</span>
+      <label>行 <input type="number" id="lineRows" value="6" min="1" max="30"></label>
+      <label>列 <input type="number" id="lineCols" value="7" min="1" max="30"></label>
+      <label>格宽 <input type="number" id="lineCellSize" value="60" min="24" max="120"></label>
+      <button id="lineApply" type="button">应用</button>
+      <span class="sep"></span>
+      <label>线色 <input type="color" id="lineColor" value="#ff2d55"></label>
+      <button id="lineSetStart" type="button">设置起点</button>
+      <button id="lineClear" type="button">清除线条</button>
+    </header>
+    <main class="workspace line-workspace"><svg id="lineCanvas" xmlns="http://www.w3.org/2000/svg"></svg></main>
+    <footer class="status" id="lineStatus"></footer>
+  </section>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'grid-canvas-v1';
+  var gridEl = document.getElementById('grid');
+  var rowsInput = document.getElementById('rows');
+  var colsInput = document.getElementById('cols');
+  var sizeInput = document.getElementById('cellSize');
+  var colorInput = document.getElementById('color');
+  var statusEl = document.getElementById('status');
+  var paintBtn = document.getElementById('modePaint');
+  var textBtn = document.getElementById('modeText');
+  var fontFamilyInput = document.getElementById('fontFamily');
+  var fontSizeInput = document.getElementById('fontSize');
+  var boldBtn = document.getElementById('boldBtn');
+  var italicBtn = document.getElementById('italicBtn');
+  var tabGrid = document.getElementById('tabGrid');
+  var tabLines = document.getElementById('tabLines');
+  var pageGrid = document.getElementById('pageGrid');
+  var pageLines = document.getElementById('pageLines');
+  var lineSvg = document.getElementById('lineCanvas');
+  var lineRowsInput = document.getElementById('lineRows');
+  var lineColsInput = document.getElementById('lineCols');
+  var lineCellInput = document.getElementById('lineCellSize');
+  var lineApplyBtn = document.getElementById('lineApply');
+  var lineColorInput = document.getElementById('lineColor');
+  var lineSetStartBtn = document.getElementById('lineSetStart');
+  var lineClearBtn = document.getElementById('lineClear');
+  var lineStatusEl = document.getElementById('lineStatus');
+  var btnUndo = document.getElementById('btnUndo');
+  var btnRedo = document.getElementById('btnRedo');
+
+  var rows = 20;
+  var cols = 20;
+  var mode = 'paint';
+  var textStyle = { family: 'Microsoft YaHei', size: 12, bold: false, italic: false };
+  var painting = false;
+  var erasing = false;
+  var saveTimer = null;
+  var cellData = makeBlank(rows, cols);
+
+  var lineRows = 6;
+  var lineCols = 7;
+  var lineCell = 60;
+  var lineEdges = [];
+  var lineEdgeMap = {};
+  var lineDotEl = null;
+  var lineStart = { c: 0, r: 0 };
+  var lineDrawing = false;
+  var lineMovingStart = false;
+  var lineSetStartMode = false;
+  var lineLastGrid = null;
+  var LINE_PAD_LEFT = 46;
+  var LINE_PAD_TOP = 36;
+  var LINE_PAD_RIGHT = 12;
+  var LINE_PAD_BOTTOM = 12;
+
+  var HISTORY_LIMIT = 50;
+  var gridUndo = [];
+  var gridRedo = [];
+  var lineUndo = [];
+  var lineRedo = [];
+
+  function makeBlank(r, c) {
+    var arr = new Array(r * c);
+    for (var i = 0; i < arr.length; i++) arr[i] = { color: '', text: '' };
+    return arr;
+  }
+
+  function clamp(value, min, max) {
+    if (!isFinite(value)) return min;
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function contrast(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '#1f2937';
+    var n = parseInt(m[1], 16);
+    var r = n >> 16;
+    var g = (n >> 8) & 255;
+    var b = n & 255;
+    return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? '#1f2937' : '#ffffff';
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.cells)) return;
+      var r = clamp(parseInt(s.rows, 10), 1, 100);
+      var c = clamp(parseInt(s.cols, 10), 1, 100);
+      if (s.cells.length !== r * c) return;
+      rows = r;
+      cols = c;
+      cellData = s.cells.map(function (x) {
+        return {
+          color: x && typeof x.color === 'string' ? x.color : '',
+          text: x && typeof x.text === 'string' ? x.text : ''
+        };
+      });
+      if (s.textStyle && typeof s.textStyle === 'object') {
+        var family = s.textStyle.family;
+        var size = parseInt(s.textStyle.size, 10);
+        if (typeof family === 'string' && family.trim()) textStyle.family = family.trim().slice(0, 100);
+        if (isFinite(size)) textStyle.size = clamp(size, 6, 72);
+        textStyle.bold = !!s.textStyle.bold;
+        textStyle.italic = !!s.textStyle.italic;
+      }
+    } catch (e) {
+      // 存储不可用时保持默认状态
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        rows: rows, cols: cols, cells: cellData, textStyle: textStyle
+      }));
+    } catch (e) {
+      // 忽略配额或隐私模式错误
+    }
+  }
+
+  function scheduleSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 300);
+  }
+
+  function updateCell(cell, data) {
+    cell.style.backgroundColor = data.color || '';
+    var textEl = cell.querySelector('.cell-text');
+    textEl.textContent = data.text || '';
+    textEl.style.color = data.color ? contrast(data.color) : '';
+  }
+
+  function syncFontControls() {
+    fontFamilyInput.value = textStyle.family;
+    fontSizeInput.value = String(textStyle.size);
+    boldBtn.classList.toggle('active', textStyle.bold);
+    italicBtn.classList.toggle('active', textStyle.italic);
+  }
+
+  function applyTextStyle() {
+    textStyle.family = textStyle.family.replace(/[;{}<>]/g, '').trim().slice(0, 100) || 'Microsoft YaHei';
+    var root = document.documentElement.style;
+    root.setProperty('--font-family', textStyle.family);
+    root.setProperty('--font-size', textStyle.size + 'px');
+    root.setProperty('--font-weight', textStyle.bold ? '700' : '400');
+    root.setProperty('--font-style', textStyle.italic ? 'italic' : 'normal');
+    syncFontControls();
+    saveState();
+  }
+
+  function fontString(size) {
+    return (textStyle.italic ? 'italic ' : '') + (textStyle.bold ? 'bold ' : '') +
+      size + 'px ' + textStyle.family;
+  }
+
+  function updateStatus() {
+    var tip = mode === 'paint'
+      ? '涂色模式：按住左键拖动涂色，按住右键拖动擦除，双击格子可编辑文字'
+      : '文字模式：单击格子编辑文字，Enter 保存，Esc 取消';
+    statusEl.textContent = tip + '　|　当前网格：' + rows + ' 行 × ' + cols + ' 列';
+  }
+
+  function buildGrid() {
+    gridEl.innerHTML = '';
+    gridEl.style.gridTemplateColumns = 'repeat(' + cols + ', var(--cell))';
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < rows * cols; i++) {
+      var cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.i = String(i);
+      var textEl = document.createElement('span');
+      textEl.className = 'cell-text';
+      cell.appendChild(textEl);
+      frag.appendChild(cell);
+    }
+    gridEl.appendChild(frag);
+    for (var j = 0; j < cellData.length; j++) {
+      updateCell(gridEl.children[j], cellData[j]);
+    }
+    updateStatus();
+  }
+
+  function paintCell(cell) {
+    var i = parseInt(cell.dataset.i, 10);
+    var color = erasing ? '' : colorInput.value;
+    if (cellData[i].color === color) return;
+    cellData[i].color = color;
+    updateCell(cell, cellData[i]);
+    scheduleSave();
+  }
+
+  function startEdit(cell) {
+    if (cell.querySelector('.cell-input')) return;
+    var i = parseInt(cell.dataset.i, 10);
+    var textEl = cell.querySelector('.cell-text');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'cell-input';
+    input.value = cellData[i].text;
+    textEl.style.display = 'none';
+    cell.appendChild(input);
+    input.focus();
+    input.select();
+
+    var finished = false;
+    var beforeSnapshot = snapshotGrid();
+    function finish(commit) {
+      if (finished) return;
+      finished = true;
+      if (commit && input.value !== cellData[i].text) {
+        pushGridHistory(beforeSnapshot);
+        cellData[i].text = input.value;
+        textEl.textContent = input.value;
+        scheduleSave();
+      }
+      if (input.parentNode) input.parentNode.removeChild(input);
+      textEl.style.display = '';
+    }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', function () { finish(true); });
+  }
+
+  function applySize() {
+    var newRows = clamp(parseInt(rowsInput.value, 10), 1, 100);
+    var newCols = clamp(parseInt(colsInput.value, 10), 1, 100);
+    rowsInput.value = String(newRows);
+    colsInput.value = String(newCols);
+    if (newRows === rows && newCols === cols) return;
+
+    pushGridHistory();
+    var oldRows = rows;
+    var oldCols = cols;
+    var old = cellData;
+    var next = makeBlank(newRows, newCols);
+    var keepRows = Math.min(newRows, oldRows);
+    var keepCols = Math.min(newCols, oldCols);
+    for (var r = 0; r < keepRows; r++) {
+      for (var c = 0; c < keepCols; c++) {
+        next[r * newCols + c] = old[r * oldCols + c];
+      }
+    }
+    rows = newRows;
+    cols = newCols;
+    cellData = next;
+    buildGrid();
+    saveState();
+  }
+
+  function exportPng() {
+    var cell = 28;
+    var line = 1;
+    var pad = 8;
+    var canvas = document.createElement('canvas');
+    canvas.width = cols * (cell + line) + pad * 2;
+    canvas.height = rows * (cell + line) + pad * 2;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (var i = 0; i < rows * cols; i++) {
+      var data = cellData[i];
+      var r = Math.floor(i / cols);
+      var c = i % cols;
+      var x = pad + c * (cell + line);
+      var y = pad + r * (cell + line);
+      if (data.color) {
+        ctx.fillStyle = data.color;
+        ctx.fillRect(x, y, cell, cell);
+      }
+      if (data.text) {
+        var size = textStyle.size;
+        ctx.font = fontString(size);
+        while (size > 6 && ctx.measureText(data.text).width > cell - 2) {
+          size--;
+          ctx.font = fontString(size);
+        }
+        ctx.fillStyle = data.color ? contrast(data.color) : '#1f2937';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(data.text, x + cell / 2, y + cell / 2, cell - 2);
+      }
+    }
+
+    ctx.strokeStyle = '#cfd6e0';
+    ctx.lineWidth = 1;
+    for (var cc = 0; cc <= cols; cc++) {
+      var gx = pad + cc * (cell + line) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(gx, pad);
+      ctx.lineTo(gx, pad + rows * (cell + line));
+      ctx.stroke();
+    }
+    for (var rr = 0; rr <= rows; rr++) {
+      var gy = pad + rr * (cell + line) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(pad, gy);
+      ctx.lineTo(pad + cols * (cell + line), gy);
+      ctx.stroke();
+    }
+
+    var link = document.createElement('a');
+    link.download = '方格画布_' + cols + 'x' + rows + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
+  function setMode(next) {
+    mode = next;
+    paintBtn.classList.toggle('active', mode === 'paint');
+    textBtn.classList.toggle('active', mode === 'text');
+    gridEl.style.cursor = mode === 'paint' ? 'crosshair' : 'text';
+    updateStatus();
+  }
+
+  // 交线绘制页
+  function switchPage(name) {
+    pageGrid.hidden = name !== 'grid';
+    pageLines.hidden = name !== 'lines';
+    tabGrid.classList.toggle('active', name === 'grid');
+    tabLines.classList.toggle('active', name === 'lines');
+    updateHistoryButtons();
+  }
+
+  // ---------- 撤销 / 重做 ----------
+  function snapshotGrid() {
+    return {
+      rows: rows, cols: cols,
+      cells: cellData.map(function (d) { return { color: d.color, text: d.text }; })
+    };
+  }
+
+  function restoreGrid(snap) {
+    rows = snap.rows;
+    cols = snap.cols;
+    cellData = snap.cells.map(function (d) { return { color: d.color, text: d.text }; });
+    rowsInput.value = String(rows);
+    colsInput.value = String(cols);
+    buildGrid();
+    saveState();
+    updateHistoryButtons();
+  }
+
+  function pushGridHistory(snap) {
+    gridUndo.push(snap || snapshotGrid());
+    if (gridUndo.length > HISTORY_LIMIT) gridUndo.shift();
+    gridRedo = [];
+    updateHistoryButtons();
+  }
+
+  function undoGrid() {
+    if (!gridUndo.length) return;
+    gridRedo.push(snapshotGrid());
+    restoreGrid(gridUndo.pop());
+  }
+
+  function redoGrid() {
+    if (!gridRedo.length) return;
+    gridUndo.push(snapshotGrid());
+    restoreGrid(gridRedo.pop());
+  }
+
+  function snapshotLine() {
+    return {
+      rows: lineRows, cols: lineCols, cell: lineCell,
+      start: { c: lineStart.c, r: lineStart.r },
+      painted: lineEdges.map(function (ed) { return ed.painted; }),
+      strokes: lineEdges.map(function (ed) { return ed.el.getAttribute('stroke') || '#333333'; })
+    };
+  }
+
+  function restoreLine(snap) {
+    lineRows = snap.rows;
+    lineCols = snap.cols;
+    lineCell = snap.cell;
+    lineRowsInput.value = String(lineRows);
+    lineColsInput.value = String(lineCols);
+    lineCellInput.value = String(lineCell);
+    lineStart = { c: snap.start.c, r: snap.start.r };
+    lineLastGrid = null;
+    buildLineCanvas();
+    for (var i = 0; i < lineEdges.length && i < snap.painted.length; i++) {
+      if (snap.painted[i]) {
+        lineEdges[i].painted = true;
+        lineEdges[i].el.setAttribute('stroke', snap.strokes[i]);
+        lineEdges[i].el.style.color = snap.strokes[i];
+        lineEdges[i].el.classList.add('painted');
+      }
+    }
+    updateHistoryButtons();
+  }
+
+  function pushLineHistory(snap) {
+    lineUndo.push(snap || snapshotLine());
+    if (lineUndo.length > HISTORY_LIMIT) lineUndo.shift();
+    lineRedo = [];
+    updateHistoryButtons();
+  }
+
+  function undoLine() {
+    if (!lineUndo.length) return;
+    lineRedo.push(snapshotLine());
+    restoreLine(lineUndo.pop());
+  }
+
+  function redoLine() {
+    if (!lineRedo.length) return;
+    lineUndo.push(snapshotLine());
+    restoreLine(lineRedo.pop());
+  }
+
+  function doUndo() {
+    if (pageGrid.hidden) { undoLine(); updateLineStatus(); }
+    else { undoGrid(); }
+  }
+
+  function doRedo() {
+    if (pageGrid.hidden) { redoLine(); updateLineStatus(); }
+    else { redoGrid(); }
+  }
+
+  function updateHistoryButtons() {
+    var undoStack = pageGrid.hidden ? lineUndo : gridUndo;
+    var redoStack = pageGrid.hidden ? lineRedo : gridRedo;
+    btnUndo.disabled = undoStack.length === 0;
+    btnRedo.disabled = redoStack.length === 0;
+    btnUndo.style.opacity = btnUndo.disabled ? '0.45' : '1';
+    btnRedo.style.opacity = btnRedo.disabled ? '0.45' : '1';
+  }
+
+  function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var len2 = dx * dx + dy * dy;
+    var t = len2 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2)) : 0;
+    var qx = x1 + t * dx;
+    var qy = y1 + t * dy;
+    return Math.hypot(px - qx, py - qy);
+  }
+
+  function buildLineCanvas() {
+    lineSvg.innerHTML = '';
+    var w = LINE_PAD_LEFT + lineCols * lineCell + LINE_PAD_RIGHT;
+    var h = LINE_PAD_TOP + lineRows * lineCell + LINE_PAD_BOTTOM;
+    lineSvg.setAttribute('width', String(w));
+    lineSvg.setAttribute('height', String(h));
+    lineSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    var ns = 'http://www.w3.org/2000/svg';
+    lineEdges = [];
+    lineEdgeMap = {};
+
+    function addText(value, x, y, anchor) {
+      var node = document.createElementNS(ns, 'text');
+      node.setAttribute('class', 'line-label');
+      node.setAttribute('x', String(x));
+      node.setAttribute('y', String(y));
+      if (anchor) node.setAttribute('text-anchor', anchor);
+      node.textContent = value;
+      lineSvg.appendChild(node);
+    }
+    for (var c = 1; c <= lineCols; c++) {
+      addText(String(c), LINE_PAD_LEFT + (c - 0.5) * lineCell, LINE_PAD_TOP - 12);
+    }
+    for (var r = 1; r <= lineRows; r++) {
+      addText(String(r), LINE_PAD_LEFT - 12, LINE_PAD_TOP + (r - 0.5) * lineCell + 6, 'end');
+    }
+
+    function addEdge(key, x1, y1, x2, y2) {
+      var node = document.createElementNS(ns, 'line');
+      node.setAttribute('class', 'edge');
+      node.setAttribute('x1', String(x1));
+      node.setAttribute('y1', String(y1));
+      node.setAttribute('x2', String(x2));
+      node.setAttribute('y2', String(y2));
+      node.setAttribute('stroke', '#333333');
+      lineSvg.appendChild(node);
+      var record = { key: key, el: node, painted: false };
+      lineEdges.push(record);
+      lineEdgeMap[key] = record;
+    }
+    for (var hr = 0; hr <= lineRows; hr++) {
+      for (var hc = 1; hc <= lineCols; hc++) {
+        addEdge('h_' + hr + '_' + hc,
+          LINE_PAD_LEFT + (hc - 1) * lineCell, LINE_PAD_TOP + hr * lineCell,
+          LINE_PAD_LEFT + hc * lineCell, LINE_PAD_TOP + hr * lineCell);
+      }
+    }
+    for (var vc = 0; vc <= lineCols; vc++) {
+      for (var vr = 1; vr <= lineRows; vr++) {
+        addEdge('v_' + vc + '_' + vr,
+          LINE_PAD_LEFT + vc * lineCell, LINE_PAD_TOP + (vr - 1) * lineCell,
+          LINE_PAD_LEFT + vc * lineCell, LINE_PAD_TOP + vr * lineCell);
+      }
+    }
+
+    lineDotEl = document.createElementNS(ns, 'circle');
+    lineDotEl.setAttribute('r', String(Math.max(8, lineCell * 0.18)));
+    lineDotEl.setAttribute('fill', '#4a86c8');
+    lineSvg.appendChild(lineDotEl);
+    updateStartDot();
+  }
+
+  function lineSvgPoint(e) {
+    var rect = lineSvg.getBoundingClientRect();
+    var vb = lineSvg.viewBox.baseVal;
+    var vbW = vb && vb.width ? vb.width : rect.width;
+    var vbH = vb && vb.height ? vb.height : rect.height;
+    var sx = rect.width ? vbW / rect.width : 1;
+    var sy = rect.height ? vbH / rect.height : 1;
+    return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
+  }
+
+  // 统一处理绘制/起点的按下逻辑
+  function handleLinePointerDown(e) {
+    var p = lineSvgPoint(e);
+    if (lineSetStartMode) {
+      lineMovingStart = true;
+      setStartFromPoint(p);
+    } else {
+      lineDrawing = true;
+      lineLastGrid = nearestGridPoint(p);
+    }
+    if (e.cancelable) e.preventDefault();
+  }
+  function handleLinePointerMove(e) {
+    var p = lineSvgPoint(e);
+    if (lineMovingStart) {
+      setStartFromPoint(p);
+      return;
+    }
+    if (!lineDrawing) return;
+    var gp = nearestGridPoint(p);
+    // 实时反馈：状态栏显示当前命中的交点
+    lineStatusEl.textContent = '拖动中… 当前交点（列 ' + gp.c + '，行 ' + gp.r + '），已画 ' +
+      lineEdges.filter(function (ed) { return ed.painted; }).length + ' 条边';
+    if (gp.c !== lineLastGrid.c || gp.r !== lineLastGrid.r) {
+      paintGridPath(lineLastGrid, gp);
+      lineLastGrid = gp;
+    }
+  }
+  function endLinePointer() {
+    lineDrawing = false;
+    lineMovingStart = false;
+    updateLineStatus();
+  }
+
+  function nearestGridPoint(p) {
+    return {
+      c: clamp(Math.round((p.x - LINE_PAD_LEFT) / lineCell), 0, lineCols),
+      r: clamp(Math.round((p.y - LINE_PAD_TOP) / lineCell), 0, lineRows)
+    };
+  }
+
+  function paintEdgeKey(key) {
+    var ed = lineEdgeMap[key];
+    if (!ed || ed.painted) return;
+    ed.painted = true;
+    ed.el.setAttribute('stroke', lineColorInput.value);
+    ed.el.style.color = lineColorInput.value;
+    ed.el.classList.add('painted');
+  }
+
+  function paintGridPath(from, to) {
+    var c = from.c;
+    var r = from.r;
+    while (c !== to.c) {
+      var nc = c + (to.c > c ? 1 : -1);
+      paintEdgeKey('h_' + r + '_' + (Math.min(c, nc) + 1));
+      c = nc;
+    }
+    while (r !== to.r) {
+      var nr = r + (to.r > r ? 1 : -1);
+      paintEdgeKey('v_' + c + '_' + (Math.min(r, nr) + 1));
+      r = nr;
+    }
+  }
+
+  function updateStartDot() {
+    if (!lineDotEl) return;
+    lineDotEl.setAttribute('cx', String(LINE_PAD_LEFT + lineStart.c * lineCell));
+    lineDotEl.setAttribute('cy', String(LINE_PAD_TOP + lineStart.r * lineCell));
+  }
+
+  function setStartFromPoint(p) {
+    lineStart = nearestGridPoint(p);
+    updateStartDot();
+  }
+
+  function updateLineStatus() {
+    lineStatusEl.textContent = lineSetStartMode
+      ? '设置起点：按住左键拖动蓝点到任意交点，或双击交点设置起点；再次点击「设置起点」返回绘制。'
+      : '按住左键拖动绘制交线（指针自动吸附到最近交点）；点击「设置起点」可移动蓝色起点。';
+  }
+
+  function applyLineSize() {
+    var r = clamp(parseInt(lineRowsInput.value, 10), 1, 30);
+    var c = clamp(parseInt(lineColsInput.value, 10), 1, 30);
+    var s = clamp(parseInt(lineCellInput.value, 10), 24, 120);
+    lineRowsInput.value = String(r);
+    lineColsInput.value = String(c);
+    lineCellInput.value = String(s);
+    pushLineHistory();
+    lineRows = r;
+    lineCols = c;
+    lineCell = s;
+    lineStart = { c: 0, r: 0 };
+    lineLastGrid = null;
+    buildLineCanvas();
+  }
+
+  // 事件绑定
+  gridEl.addEventListener('pointerdown', function (e) {
+    if (mode !== 'paint') return;
+    if (e.button !== 0 && e.button !== 2) return;
+    if (e.target.closest('.cell-input')) return;
+    var cell = e.target.closest('.cell');
+    if (!cell) return;
+    pushGridHistory();
+    painting = true;
+    erasing = e.button === 2;
+    paintCell(cell);
+    e.preventDefault();
+  });
+
+  gridEl.addEventListener('pointermove', function (e) {
+    if (!painting) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    var cell = el && el.closest ? el.closest('.cell') : null;
+    if (cell && gridEl.contains(cell)) paintCell(cell);
+  });
+
+  window.addEventListener('pointerup', function () { painting = false; });
+  window.addEventListener('pointercancel', function () { painting = false; });
+  gridEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  gridEl.addEventListener('click', function (e) {
+    if (mode !== 'text') return;
+    var cell = e.target.closest('.cell');
+    if (cell && !e.target.closest('.cell-input')) startEdit(cell);
+  });
+
+  gridEl.addEventListener('dblclick', function (e) {
+    var cell = e.target.closest('.cell');
+    if (cell && !e.target.closest('.cell-input')) startEdit(cell);
+  });
+
+  document.getElementById('applySize').addEventListener('click', applySize);
+  rowsInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') applySize(); });
+  colsInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') applySize(); });
+
+  sizeInput.addEventListener('change', function () {
+    var size = clamp(parseInt(sizeInput.value, 10), 12, 60);
+    sizeInput.value = String(size);
+    document.documentElement.style.setProperty('--cell', size + 'px');
+  });
+
+  fontFamilyInput.addEventListener('change', function () {
+    textStyle.family = fontFamilyInput.value;
+    applyTextStyle();
+  });
+  fontFamilyInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); fontFamilyInput.blur(); }
+  });
+  fontSizeInput.addEventListener('change', function () {
+    var size = parseInt(fontSizeInput.value, 10);
+    textStyle.size = isFinite(size) ? clamp(size, 6, 72) : 12;
+    applyTextStyle();
+  });
+  fontSizeInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); fontSizeInput.blur(); }
+  });
+  boldBtn.addEventListener('click', function () { textStyle.bold = !textStyle.bold; applyTextStyle(); });
+  italicBtn.addEventListener('click', function () { textStyle.italic = !textStyle.italic; applyTextStyle(); });
+
+  paintBtn.addEventListener('click', function () { setMode('paint'); });
+  textBtn.addEventListener('click', function () { setMode('text'); });
+
+  document.getElementById('clear').addEventListener('click', function () {
+    if (!window.confirm('确定清空所有格子的颜色和文字吗？')) return;
+    pushGridHistory();
+    for (var i = 0; i < cellData.length; i++) {
+      cellData[i].color = '';
+      cellData[i].text = '';
+      updateCell(gridEl.children[i], cellData[i]);
+    }
+    saveState();
+  });
+
+  document.getElementById('exportPng').addEventListener('click', exportPng);
+
+  tabGrid.addEventListener('click', function () { switchPage('grid'); });
+  tabLines.addEventListener('click', function () { switchPage('lines'); });
+
+  lineApplyBtn.addEventListener('click', applyLineSize);
+  lineRowsInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') applyLineSize(); });
+  lineColsInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') applyLineSize(); });
+  lineCellInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') applyLineSize(); });
+
+  // 交线绘制：统一使用 mouse 事件（兼容性最好，双击改起点已验证 mouse 事件可达）
+  var lineMouseActive = false;
+
+  lineSvg.addEventListener('mousedown', function (e) {
+    lineMouseActive = true;
+    pushLineHistory();
+    handleLinePointerDown(e);
+    if (e.cancelable) e.preventDefault();
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!lineMouseActive) return;
+    handleLinePointerMove(e);
+  });
+  window.addEventListener('mouseup', function () {
+    if (!lineMouseActive) return;
+    lineMouseActive = false;
+    endLinePointer();
+  });
+  lineSvg.addEventListener('dblclick', function (e) {
+    pushLineHistory();
+    setStartFromPoint(lineSvgPoint(e));
+  });
+
+  lineSetStartBtn.addEventListener('click', function () {
+    lineSetStartMode = !lineSetStartMode;
+    lineSetStartBtn.classList.toggle('active', lineSetStartMode);
+    lineDrawing = false;
+    lineMovingStart = false;
+    updateLineStatus();
+  });
+
+  lineClearBtn.addEventListener('click', function () {
+    pushLineHistory();
+    lineLastGrid = null;
+    for (var i = 0; i < lineEdges.length; i++) {
+      lineEdges[i].painted = false;
+      lineEdges[i].el.setAttribute('stroke', '#333333');
+      lineEdges[i].el.style.color = '';
+      lineEdges[i].el.classList.remove('painted');
+    }
+  });
+
+  // 撤销 / 重做：快捷键与按钮
+  btnUndo.addEventListener('click', doUndo);
+  btnRedo.addEventListener('click', doRedo);
+  window.addEventListener('keydown', function (e) {
+    if (!e.ctrlKey && !e.metaKey) return;
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    var key = (e.key || '').toLowerCase();
+    if (key === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      doUndo();
+    } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+      e.preventDefault();
+      doRedo();
+    }
+  });
+
+  // 初始化
+  loadState();
+  rowsInput.value = String(rows);
+  colsInput.value = String(cols);
+  applyTextStyle();
+  buildGrid();
+  buildLineCanvas();
+  updateLineStatus();
+  updateHistoryButtons();
+})();
+</script>
+</body>
+</html>

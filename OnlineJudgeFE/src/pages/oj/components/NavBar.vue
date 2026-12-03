@@ -42,6 +42,10 @@
         <Icon type="ios-film"></Icon>
         算法动画
       </Menu-item>
+      <Menu-item name="/static/classtool/">
+        <Icon type="ios-briefcase"></Icon>
+        教师工具
+      </Menu-item>
       <Submenu name="about">
         <template slot="title">
           <Icon type="information-circled"></Icon>
@@ -108,7 +112,7 @@
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),
       handleRoute (route) {
-        if (route && route.indexOf('/anim/') === 0) {
+        if (route && (route.indexOf('/anim/') === 0 || route.indexOf('/static/classtool/') === 0)) {
           window.open(route, '_blank')
         } else if (route && route.indexOf('admin') < 0) {
           this.$router.push(route)
