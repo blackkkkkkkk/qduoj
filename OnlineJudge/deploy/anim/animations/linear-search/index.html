@@ -74,23 +74,7 @@
     </style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="container navbar-container">
-            <a href="/" class="navbar-brand">
-                <img src="/anim/assets/oj-logo.svg" alt="信息学oj Logo" class="navbar-logo">
-                <span style="font-weight:700;font-size:18px;color:#2d8cf0;margin-left:8px;letter-spacing:.5px">信息学oj</span>
-            </a>
-            <button class="nav-toggle" onclick="toggleNav()">☰</button>
-            <ul class="nav-menu" id="navMenu">
-                <li><a href="/">首页</a></li>
-                <li><a href="/problem">问题</a></li>
-                <li><a href="/class">班级</a></li>
-                <li><a href="/status">状态</a></li>
-                <li><a href="/anim/animations/" class="active">算法动画</a></li>
-                <li><a href="/">返回 OJ</a></li>
-            </ul>
-        </div>
-    </nav>
+    <script src="/static/oj-nav/nav.js"></script>
 
     <section class="anim-hero">
         <div class="container">
@@ -135,9 +119,6 @@
 
 
     <script>
-        function toggleNav() {
-            document.getElementById('navMenu').classList.toggle('active');
-        }
         // 固定 960x720 设计尺寸按容器宽度等比缩放（归并/快排固定宽舞台
         // 在窄容器下右侧卡片会被裁掉；缩放让整幅画面完整可见）
         (function () {
@@ -162,7 +143,7 @@
     </script>
     <!-- 正文里的 C++ 代码块：CodeMirror 只读高亮（与 OJ 页同一份内置包） -->
     <script type="module">
-        import { EditorView, EditorState, basicSetup, cpp } from "/static/codemirror/cm-all.mjs";
+        import { EditorView, EditorState, basicSetup, cpp } from "/anim/static/codemirror/cm-all.mjs";
 
         document.querySelectorAll('.anim-doc pre code[class*="language-cpp"]').forEach(function (code) {
             var pre = code.parentElement;
