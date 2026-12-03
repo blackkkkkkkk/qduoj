@@ -116,12 +116,12 @@
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),
       handleRoute (route) {
-        // 工具箱入口带上版本号：这些静态页没有 hash 文件名，改变 URL 才能绕过
-        // 浏览器里可能残留的旧缓存（旧缓存曾导致工具页跳转到外站的问题修不好）。
+        // 算法动画与教师工具是 SPA 之外的原生页面，直接在当前页打开；
+        // 工具箱入口带版本号，避免浏览器沿用旧缓存（旧缓存曾导致工具页跳外站的问题修不好）。
         if (route && route.indexOf('/static/classtool/') === 0) {
-          window.open('/static/classtool/index.html?v=' + CLASSTOOL_VERSION, '_blank')
+          window.location.href = '/static/classtool/index.html?v=' + CLASSTOOL_VERSION
         } else if (route && route.indexOf('/anim/') === 0) {
-          window.open(route, '_blank')
+          window.location.href = route
         } else if (route && route.indexOf('admin') < 0) {
           this.$router.push(route)
         } else {
