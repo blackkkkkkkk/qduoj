@@ -1,28 +1,189 @@
-<!DOCTYPE html> <html lang="zh-CN"> <head> <meta charset="utf-8"/> <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>随机点名工具｜课堂随机点名｜教师点名助手 - 课堂工具箱</title> <meta name="description" content="在线随机点名工具，专为课堂教学设计，支持学生名单导入、本轮不重复、已点名标记与大屏展示，免注册打开即用。"/> <link rel="canonical" href="随机点名.html"/> <script type="application/ld+json">{"@context":"http://schema.org","@type":"WebApplication","name":"课堂工具箱","description":"在线随机点名工具，专为课堂教学设计，支持学生名单导入、本轮不重复、已点名标记与大屏展示，免注册打开即用。","url":"https://classtool.cn/random-call/","applicationCategory":"Utility","operatingSystem":"All","isAccessibleForFree":true}</script> <link type="image/x-icon" rel="shortcut icon" href="assets/images/favicon.png"> <link rel="stylesheet" href="assets/css/bundle.min.css"> <link rel="stylesheet" href="assets/css/common.css"> <link rel="stylesheet" href="assets/css/font-awesome.min.css">  <link rel="stylesheet" href="assets/css/style.min.css"></head> <body class="page-tool bg-gray-50" data-alias="random-call" data-name="随机点名工具">  <div class="bg-white shadow-sm relative js-site-header"> <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"> <div class="flex justify-between items-center h-16"> <a href="index.html" class="flex items-center"> <span class="text-2xl font-bold text-blue-600">课堂工具箱</span> </a> </div> </div> </div> <main id="app" class="min-h-screen">  <section class="w-full py-8 text-center bg-white border-b border-gray-200 hidden"> <div class="max-w-4xl mx-auto px-4"> <h1 class="text-3xl font-bold text-gray-900 mb-3"> 随机点名工具 </h1> <p class="text-gray-600 text-base leading-relaxed"> 输入学生名单，一键随机点名，支持本轮不重复与已点名标记，适合课堂提问与互动。 </p> </div> </section>  <div id="appBox" class="min-h-[300px] flex items-center justify-center text-gray-500 text-sm"> <p class="text-center">工具加载中...</p> </div>  <div class="max-w-6xl mx-auto px-4 pb-10">  <div class="max-w-6xl mx-auto mt-12 mb-16 bg-white rounded-xl shadow-lg p-8"> <h2 class="text-3xl font-bold text-blue-800 mb-6 text-center">单个姓名滚动模式介绍</h2> <div class="space-y-8">  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">工具介绍</h3> <div class="text-gray-700 space-y-3"> <p>单个姓名滚动模式以滚动文字形式持续切换候选姓名，抽取时突出显示当前结果。支持自定义字体大小、粗细与颜色，适合大型名单与舞台现场展示。</p> <p>数据本地处理不上传服务器，结合专业随机算法确保抽取公平透明。</p> <p>主要特点：</p> <ul class="list-disc pl-6 space-y-2"> <li>单个姓名滚动展示，结果突出显示</li> <li>字体大小、粗细、颜色可自定义</li> <li>滚动速度可调，节奏自由掌控</li> <li>抽中后移除避免重复抽取</li> <li>自动记录历史，支持导出保存</li> </ul> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">使用说明</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">1. 添加名单</h4> <p class="text-gray-700">在名单管理区域批量输入名单（每行一个，支持数字、姓名、奖项等内容），或使用示例名单快速演示效果。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">2. 设置抽取与滚动参数</h4> <p class="text-gray-700">设置抽取人数与滚动速度，并根据需要开启“抽中后移除”。开启后中奖姓名将从名单中移除，避免重复。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">3. 开始/停止抽取</h4> <p class="text-gray-700">点击“开始抽取”进入滚动，点击“停止抽取”定格当前姓名为结果；支持继续抽取或确定保存。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">4. 查看历史记录</h4> <p class="text-gray-700">历史区自动记录每次抽取结果与时间，支持清空与导出，便于备份与公示。</p> </div> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">常见问题解答</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 工具是否提供客户端版本？</h4> <p class="text-gray-700">A: 是的，电脑客户端版本，限时仅需9.9元，即可终身使用，不绑定电脑，当然您也可以使用限时免费的在线版本。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 抽取结果是否真的随机？</h4> <p class="text-gray-700">A: 是的，本工具使用随机洗牌算法确保每次抽取结果的随机性和公平性。每个名字被抽中的概率完全相等。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 我的名单数据会被保存吗？</h4> <p class="text-gray-700">A: 不会。本工具完全在您的浏览器中运行，所有数据仅保存在您的浏览器本地，不会上传至任何服务器。关闭或刷新页面后，数据将被清除。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 如何避免重复抽中同一个人？</h4> <p class="text-gray-700">A: 开启"抽中后移除"功能即可。开启后，每次抽中的名字将自动从名单中删除，确保不会在后续抽取中再次被选中。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 最多可以添加多少个名字？</h4> <p class="text-gray-700">A: 理论上没有严格限制，但建议控制在1000个以内，以确保最佳的使用体验和性能。对于特别大量的名单，可能会影响页面加载和抽取速度。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 可以导出抽取结果吗？</h4> <p class="text-gray-700">A: 可以，目前工具支持导出抽取结果，暂仅提供TXT格式导出。</p> </div> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">应用场景</h3> <div class="grid md:grid-cols-2 gap-4"> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">课堂随机点名</h4> <p class="text-gray-700">教师可以导入学生名单，随机抽取学生回答问题，增加课堂互动性和公平性。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">公司年会抽奖</h4> <p class="text-gray-700">导入员工名单，设置不同奖项的抽取人数，公平透明地进行年会抽奖活动。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">团队分组</h4> <p class="text-gray-700">将团队成员随机分配到不同小组，促进跨部门合作和新思路的碰撞。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">随机决策</h4> <p class="text-gray-700">当面临多个选择难以决定时，输入所有选项，让工具帮您随机选择一个或多个方案。</p> </div> </div> </div> </div> </div> </div>   </main>   <script src="assets/js/bundle.min.js"></script> <script src="assets/js/common.min.js"></script> <script>
-    $(function () {
-        // 切换移动端导航显示状态
-        $('.js-mobile-nav-toggle').on('click', function () {
-            var $button = $(this);
-            var $header = $button.closest('.js-site-header');
-            var $panel = $header.find('.js-mobile-nav-panel');
-            var isExpanded = $button.attr('aria-expanded') === 'true';
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>随机点名｜课堂工具箱</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f7fb; color: #1f2937; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .top h1 { font-size: 24px; margin: 0; }
+  .top a { color: #2563eb; text-decoration: none; font-size: 14px; }
+  .hint { color: #6b7280; font-size: 13px; margin: 6px 0 22px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 20px 22px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  textarea { width: 100%; min-height: 200px; border: 1px solid #d1d5db; border-radius: 9px; padding: 12px; font-size: 15px; line-height: 1.7; resize: vertical; outline: none; }
+  textarea:focus { border-color: #2563eb; }
+  label { font-size: 13px; color: #4b5563; display: inline-flex; align-items: center; gap: 6px; }
+  .settings { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 12px; }
+  .stage { min-height: 190px; display: flex; align-items: center; justify-content: center; background: linear-gradient(#f8fafc, #fff); border-radius: 12px; border: 1px dashed #cbd5e1; }
+  #name { font-size: 64px; font-weight: 700; color: #1d4ed8; word-break: break-all; text-align: center; }
+  #name.rolling { color: #64748b; }
+  .count { text-align: center; color: #6b7280; font-size: 13px; margin-top: 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 4px; }
+  button.main { padding: 11px 22px; border: none; border-radius: 9px; background: #2563eb; color: #fff; font-size: 15px; cursor: pointer; }
+  button.main:hover { background: #1d4ed8; }
+  button.ghost { padding: 11px 18px; border: 1px solid #d1d5db; border-radius: 9px; background: #fff; color: #374151; font-size: 15px; cursor: pointer; }
+  button.ghost:hover { background: #f9fafb; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+  th { color: #6b7280; font-weight: 500; }
+  .empty { color: #9ca3af; font-size: 13px; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🙋 随机点名</h1>
+    <a href="index.html">← 返回课堂工具箱</a>
+  </div>
+  <p class="hint">每行一个姓名，点「开始抽取」滚动，点「停止」定格。可开启抽中后移除避免重复，名单与记录保存在本机浏览器。</p>
 
-            $button.attr('aria-expanded', isExpanded ? 'false' : 'true');
-            $panel.toggleClass('hidden');
-            $button.find('.js-mobile-nav-open-icon').toggleClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').toggleClass('hidden');
-        });
+  <div class="grid">
+    <div class="card">
+      <strong style="font-size:15px;">名单管理</strong>
+      <textarea id="names" placeholder="张三&#10;李四&#10;王五"></textarea>
+      <div class="settings">
+        <label>滚动速度 <input type="range" id="speed" min="40" max="200" value="80" style="width:120px;"></label>
+        <label><input type="checkbox" id="noRepeat" checked> 抽中后移除</label>
+      </div>
+    </div>
+    <div class="card">
+      <strong style="font-size:15px;">抽取</strong>
+      <div class="stage"><div id="name">准备开始</div></div>
+      <div class="count" id="count">候选 0 人</div>
+      <div class="bar">
+        <button class="main" id="toggle">开始抽取</button>
+        <button class="ghost" id="reset">重置名单</button>
+      </div>
+    </div>
+  </div>
 
-        // 点击菜单项后关闭移动端导航
-        $('.js-mobile-nav-panel a').on('click', function () {
-            var $panel = $(this).closest('.js-mobile-nav-panel');
-            var $header = $panel.closest('.js-site-header');
-            var $button = $header.find('.js-mobile-nav-toggle');
+  <div class="card" style="margin-top:16px;">
+    <strong style="font-size:15px;">抽取历史</strong>
+    <button class="ghost" id="export" style="float:right;padding:5px 12px;font-size:13px;">导出 TXT</button>
+    <table style="margin-top:10px;">
+      <thead><tr><th>序号</th><th>姓名</th><th>时间</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+    <p class="empty" id="historyEmpty">还没有抽取记录</p>
+  </div>
+</div>
 
-            $panel.addClass('hidden');
-            $button.attr('aria-expanded', 'false');
-            $button.find('.js-mobile-nav-open-icon').removeClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').addClass('hidden');
-        });
+<script>
+(function () {
+  var KEY = 'classtool_random_call_v1';
+  var namesEl = document.getElementById('names');
+  var speedEl = document.getElementById('speed');
+  var noRepeatEl = document.getElementById('noRepeat');
+  var nameEl = document.getElementById('name');
+  var countEl = document.getElementById('count');
+  var toggleBtn = document.getElementById('toggle');
+  var historyBody = document.getElementById('historyBody');
+  var historyEmpty = document.getElementById('historyEmpty');
+  var state = { history: [] };
+  var pool = [];
+  var timer = null;
+
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var data = JSON.parse(raw);
+      namesEl.value = data.names || '';
+      if (typeof data.speed === 'number') speedEl.value = data.speed;
+      if (typeof data.noRepeat === 'boolean') noRepeatEl.checked = data.noRepeat;
+      state.history = data.history || [];
+    }
+  } catch (e) {}
+  if (!namesEl.value) namesEl.value = '张三\n李四\n王五\n赵六\n钱七\n孙八';
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        names: namesEl.value, speed: Number(speedEl.value),
+        noRepeat: noRepeatEl.checked, history: state.history
+      }));
+    } catch (e) {}
+  }
+  function names() {
+    return namesEl.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function renderCount() {
+    countEl.textContent = '候选 ' + pool.length + ' 人';
+  }
+  function renderHistory() {
+    historyBody.innerHTML = '';
+    state.history.forEach(function (item, i) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + (i + 1) + '</td><td>' + escapeHtml(item.name) + '</td><td>' + escapeHtml(item.time) + '</td>';
+      historyBody.appendChild(tr);
     });
-</script> <script src="assets/js/tools/random-call.js"></script> </body> </html> 
+    historyEmpty.style.display = state.history.length ? 'none' : 'block';
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    toggleBtn.textContent = '开始抽取';
+    nameEl.className = '';
+  }
+  function start() {
+    var all = names();
+    if (!all.length) { nameEl.textContent = '请先输入名单'; return; }
+    if (noRepeatEl.checked && !pool.length) pool = all.slice();
+    var source = noRepeatEl.checked ? pool : all;
+    if (!source.length) { nameEl.textContent = '本轮已抽完，请重置名单'; stop(); return; }
+    nameEl.className = 'rolling';
+    toggleBtn.textContent = '停止抽取';
+    timer = setInterval(function () {
+      nameEl.textContent = source[Math.floor(Math.random() * source.length)];
+    }, Number(speedEl.value));
+  }
+  function finish() {
+    stop();
+    var picked = nameEl.textContent;
+    if (!picked || picked === '准备开始' || picked === '请先输入名单') return;
+    state.history.unshift({ name: picked, time: new Date().toLocaleString('zh-CN') });
+    if (noRepeatEl.checked) {
+      var i = pool.indexOf(picked);
+      if (i > -1) pool.splice(i, 1);
+    }
+    renderCount();
+    renderHistory();
+    save();
+  }
+
+  toggleBtn.addEventListener('click', function () {
+    if (timer) finish(); else start();
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    stop(); pool = names(); renderCount(); nameEl.textContent = '准备开始';
+  });
+  namesEl.addEventListener('input', function () {
+    stop(); pool = names(); renderCount(); save();
+  });
+  speedEl.addEventListener('input', save);
+  noRepeatEl.addEventListener('change', function () {
+    stop(); pool = names(); renderCount(); save();
+  });
+  document.getElementById('export').addEventListener('click', function () {
+    var text = state.history.map(function (x) { return x.time + '  ' + x.name; }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    a.download = '随机点名记录.txt';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  pool = names();
+  renderCount();
+  renderHistory();
+})();
+</script>
+</body>
+</html>

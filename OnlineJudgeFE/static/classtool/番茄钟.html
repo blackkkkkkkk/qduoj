@@ -1,28 +1,167 @@
-<!DOCTYPE html> <html lang="zh-CN"> <head> <meta charset="utf-8"/> <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>课堂番茄时钟｜课堂专注计时器｜课堂时间管理工具 - 课堂工具箱</title> <meta name="description" content="在线课堂番茄时钟工具，支持课堂专注与休息阶段切换，一键全屏投影显示，帮助教师高效管理课堂节奏，营造专注学习氛围。"/> <link rel="canonical" href="番茄钟.html"/> <script type="application/ld+json">{"@context":"http://schema.org","@type":"WebApplication","name":"课堂工具箱","description":"在线课堂番茄时钟工具，支持课堂专注与休息阶段切换，一键全屏投影显示，帮助教师高效管理课堂节奏，营造专注学习氛围。","url":"https://classtool.cn/pomodoro/","applicationCategory":"Utility","operatingSystem":"All","isAccessibleForFree":true}</script> <link type="image/x-icon" rel="shortcut icon" href="assets/images/favicon.png"> <link rel="stylesheet" href="assets/css/bundle.min.css"> <link rel="stylesheet" href="assets/css/common.css"> <link rel="stylesheet" href="assets/css/font-awesome.min.css">  <link rel="stylesheet" href="assets/css/style.min.css"></head> <body class="page-tool bg-gray-50" data-alias="pomodoro" data-name="课堂番茄时钟">  <div class="bg-white shadow-sm relative js-site-header"> <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"> <div class="flex justify-between items-center h-16"> <a href="index.html" class="flex items-center"> <span class="text-2xl font-bold text-blue-600">课堂工具箱</span> </a> </div> </div> </div> <main id="app" class="min-h-screen">  <section class="w-full py-8 text-center bg-white border-b border-gray-200 hidden"> <div class="max-w-4xl mx-auto px-4"> <h1 class="text-3xl font-bold text-gray-900 mb-3"> 课堂番茄时钟 </h1> <p class="text-gray-600 text-base leading-relaxed"> 面向课堂场景设计的专注番茄时钟工具，支持专注与休息阶段切换，帮助教师统一课堂节奏，提升学生专注力，适合自习课、练习课与课堂专注管理。 </p> </div> </section>  <div id="appBox" class="min-h-[300px] flex items-center justify-center text-gray-500 text-sm"> <p class="text-center">工具加载中...</p> </div>  <div class="max-w-6xl mx-auto px-4 pb-10">  <div class="max-w-6xl mx-auto mt-12 mb-16 bg-white rounded-xl shadow-lg p-8"> <h2 class="text-3xl font-bold text-blue-800 mb-6 text-center">课堂番茄时钟工具介绍</h2> <div class="space-y-8">  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">工具介绍</h3> <div class="text-gray-700 space-y-3"> <p>课堂番茄时钟是一款基于“番茄工作法”设计的时间管理工具，专为提升课堂学习效率和个人专注力打造。它将时间分割为“专注时间”和“休息时间”，通过劳逸结合的方式，帮助学生和用户保持高效的学习状态。</p> <p>主要特点：</p> <ul class="list-disc pl-6 space-y-2"> <li><strong>科学分段：</strong> 默认支持25分钟专注+5分钟休息的经典番茄钟模式，也支持长休息模式。</li> <li><strong>炫酷全屏：</strong> 支持一键全屏展示，界面简洁大气，配有环形进度条动画，适合教室大屏使用。</li> <li><strong>沉浸体验：</strong> 不同状态（专注/休息）采用不同主题色，直观区分，营造沉浸式学习氛围。</li> <li><strong>灵活设置：</strong> 支持自定义专注时长、休息时长，满足不同场景的需求。</li> </ul> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">使用说明</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">1. 选择模式</h4> <p class="text-gray-700">页面上方有三个模式选项：“专注模式”、“短休息”、“长休息”。点击即可切换，时间会自动重置为对应模式的默认时长。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">2. 开始计时</h4> <p class="text-gray-700">点击中间的“开始”按钮启动倒计时。圆形进度条会随着时间流逝而减少。计时结束后会有提示音。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">3. 自定义时长</h4> <p class="text-gray-700">点击右上角的“⚙️ 设置”按钮，可以修改各个模式的时长（如将专注时间改为45分钟）。设置保存后会自动记忆。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">4. 全屏显示</h4> <p class="text-gray-700">点击右上角的“⛶ 全屏展示”按钮，工具将铺满整个屏幕，非常适合在教室多媒体屏幕上投屏使用，作为全班的统一计时器。</p> </div> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">常见问题解答</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 什么是番茄工作法？</h4> <p class="text-gray-700">A: 番茄工作法是一种时间管理方法，通常建议设定25分钟专注时间，专注期间不处理其他事务，然后休息5分钟。每4个番茄钟后进行一次较长时间的休息（15-30分钟）。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 为什么没有声音？</h4> <p class="text-gray-700">A: 计时结束时会有简单的“滴滴”提示音。请确保您的设备音量已开启，并且浏览器允许网页播放声音（部分浏览器需要用户与页面交互后才允许播放声音）。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 刷新页面后设置还在吗？</h4> <p class="text-gray-700">A: 在的。工具会自动保存您的时长设置到浏览器本地，下次打开时会保持您上次的配置。</p> </div> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">应用场景</h3> <div class="grid md:grid-cols-2 gap-4"> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">课堂自习/考试</h4> <p class="text-gray-700">老师在讲台上开启全屏模式，为全班学生提供统一的时间参照，营造安静专注的自习氛围。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">个人备考</h4> <p class="text-gray-700">学生在家复习时，利用番茄钟规律作息，避免长时间学习导致的疲劳，提高复习效率。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">作业辅导</h4> <p class="text-gray-700">家长辅导孩子写作业时，约定“写完一个番茄钟休息5分钟”，帮助孩子建立时间观念。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">办公/写作</h4> <p class="text-gray-700">职场人士在处理文档、写作或编程时，使用番茄钟保持高度专注，减少干扰。</p> </div> </div> </div> </div> </div> </div>   </main>   <script src="assets/js/bundle.min.js"></script> <script src="assets/js/common.min.js"></script> <script>
-    $(function () {
-        // 切换移动端导航显示状态
-        $('.js-mobile-nav-toggle').on('click', function () {
-            var $button = $(this);
-            var $header = $button.closest('.js-site-header');
-            var $panel = $header.find('.js-mobile-nav-panel');
-            var isExpanded = $button.attr('aria-expanded') === 'true';
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟｜课堂工具箱</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f7fb; color: #1f2937; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 28px 20px 60px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .top h1 { font-size: 24px; margin: 0; }
+  .top a { color: #2563eb; text-decoration: none; font-size: 14px; }
+  .hint { color: #6b7280; font-size: 13px; margin: 6px 0 22px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 24px; text-align: center; }
+  .modes { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+  .mode { padding: 8px 18px; border: 1px solid #d1d5db; border-radius: 20px; background: #fff; color: #374151; font-size: 14px; cursor: pointer; }
+  .mode.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+  #time { font-size: 96px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+  .stage-label { color: #6b7280; font-size: 14px; margin-top: 6px; }
+  .progress { height: 10px; background: #e5e7eb; border-radius: 6px; margin: 22px auto 8px; max-width: 520px; overflow: hidden; }
+  .progress > div { height: 100%; width: 0; background: #2563eb; transition: width .3s linear; }
+  .bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  button.main { padding: 11px 26px; border: none; border-radius: 9px; background: #2563eb; color: #fff; font-size: 15px; cursor: pointer; }
+  button.main:hover { background: #1d4ed8; }
+  button.ghost { padding: 11px 18px; border: 1px solid #d1d5db; border-radius: 9px; background: #fff; color: #374151; font-size: 15px; cursor: pointer; }
+  .settings { margin-top: 28px; display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; font-size: 13px; color: #4b5563; }
+  .settings input { width: 64px; padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 6px; text-align: center; }
+  .status { color: #6b7280; font-size: 13px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🍅 番茄钟</h1>
+    <a href="index.html">← 返回课堂工具箱</a>
+  </div>
+  <p class="hint">专注与休息自动切换，适合自习课统一节奏。时长设置与完成次数保存在本机浏览器。</p>
 
-            $button.attr('aria-expanded', isExpanded ? 'false' : 'true');
-            $panel.toggleClass('hidden');
-            $button.find('.js-mobile-nav-open-icon').toggleClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').toggleClass('hidden');
-        });
+  <div class="modes" id="modes">
+    <button class="mode active" data-mode="focus">专注</button>
+    <button class="mode" data-mode="short">短休息</button>
+    <button class="mode" data-mode="long">长休息</button>
+  </div>
 
-        // 点击菜单项后关闭移动端导航
-        $('.js-mobile-nav-panel a').on('click', function () {
-            var $panel = $(this).closest('.js-mobile-nav-panel');
-            var $header = $panel.closest('.js-site-header');
-            var $button = $header.find('.js-mobile-nav-toggle');
+  <div class="card">
+    <div id="time">25:00</div>
+    <div class="stage-label" id="stageLabel">专注时间</div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="bar">
+      <button class="main" id="toggle">开始</button>
+      <button class="ghost" id="reset">重置</button>
+      <button class="ghost" id="full">全屏展示</button>
+    </div>
+    <div class="settings">
+      <label>专注 <input type="number" id="focusMin" min="1" max="180" value="25"> 分钟</label>
+      <label>短休息 <input type="number" id="shortMin" min="1" max="60" value="5"> 分钟</label>
+      <label>长休息 <input type="number" id="longMin" min="1" max="60" value="15"> 分钟</label>
+    </div>
+    <div class="status" id="status">已完成 0 个番茄钟</div>
+  </div>
+</div>
 
-            $panel.addClass('hidden');
-            $button.attr('aria-expanded', 'false');
-            $button.find('.js-mobile-nav-open-icon').removeClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').addClass('hidden');
-        });
+<script>
+(function () {
+  var KEY = 'classtool_pomodoro_v1';
+  var modeNames = { focus: '专注时间', short: '短休息时间', long: '长休息时间' };
+  var modeInput = { focus: 'focusMin', short: 'shortMin', long: 'longMin' };
+  var state = { mode: 'focus', completed: 0 };
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var d = JSON.parse(raw);
+      if (d.mode && modeNames[d.mode]) state.mode = d.mode;
+      state.completed = d.completed || 0;
+      ['focusMin', 'shortMin', 'longMin'].forEach(function (id) {
+        if (d[id]) document.getElementById(id).value = d[id];
+      });
+    }
+  } catch (e) {}
+
+  var timeEl = document.getElementById('time');
+  var labelEl = document.getElementById('stageLabel');
+  var barEl = document.getElementById('bar');
+  var toggleBtn = document.getElementById('toggle');
+  var statusEl = document.getElementById('status');
+  var remaining = duration();
+  var timer = null;
+
+  function duration() {
+    var v = Number(document.getElementById(modeInput[state.mode]).value);
+    return Math.max(1, v || 25) * 60;
+  }
+  function save() {
+    var data = { mode: state.mode, completed: state.completed };
+    ['focusMin', 'shortMin', 'longMin'].forEach(function (id) { data[id] = document.getElementById(id).value; });
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  }
+  function fmt(s) {
+    s = Math.max(0, Math.ceil(s));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function render() {
+    timeEl.textContent = fmt(remaining);
+    labelEl.textContent = modeNames[state.mode];
+    var total = duration();
+    barEl.style.width = Math.max(0, Math.min(100, (1 - remaining / total) * 100)) + '%';
+    statusEl.textContent = '已完成 ' + state.completed + ' 个番茄钟';
+    document.querySelectorAll('.mode').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-mode') === state.mode);
     });
-</script> <script src="assets/js/tools/pomodoro.js"></script> </body> </html> 
+  }
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      [0, 0.25, 0.5].forEach(function (t) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; g.gain.value = 0.15;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.15);
+      });
+    } catch (e) {}
+  }
+  function tick() {
+    remaining--;
+    if (remaining <= 0) {
+      if (state.mode === 'focus') { state.completed++; state.mode = state.completed % 4 === 0 ? 'long' : 'short'; }
+      else state.mode = 'focus';
+      remaining = duration();
+      beep();
+      save();
+    }
+    render();
+  }
+  function pause() {
+    if (timer) { clearInterval(timer); timer = null; }
+    toggleBtn.textContent = '开始';
+  }
+  toggleBtn.addEventListener('click', function () {
+    if (timer) { pause(); return; }
+    if (remaining <= 0) remaining = duration();
+    timer = setInterval(tick, 1000);
+    toggleBtn.textContent = '暂停';
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    pause(); remaining = duration(); render();
+  });
+  document.getElementById('full').addEventListener('click', function () {
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  });
+  document.getElementById('modes').addEventListener('click', function (e) {
+    var btn = e.target.closest('.mode');
+    if (!btn) return;
+    pause(); state.mode = btn.getAttribute('data-mode'); remaining = duration(); save(); render();
+  });
+  ['focusMin', 'shortMin', 'longMin'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () {
+      pause(); remaining = duration(); save(); render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

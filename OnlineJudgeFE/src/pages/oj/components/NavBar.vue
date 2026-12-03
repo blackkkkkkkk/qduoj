@@ -101,6 +101,10 @@
   import login from '@oj/views/user/Login'
   import register from '@oj/views/user/Register'
 
+  // 课堂工具箱静态资源的缓存版本号。改过 static/classtool 下的页面后递增此值，
+  // 浏览器就会重新拉取，而不是继续用本地缓存。
+  const CLASSTOOL_VERSION = '20261203'
+
   export default {
     components: {
       login,
@@ -112,7 +116,11 @@
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),
       handleRoute (route) {
-        if (route && (route.indexOf('/anim/') === 0 || route.indexOf('/static/classtool/') === 0)) {
+        // 工具箱入口带上版本号：这些静态页没有 hash 文件名，改变 URL 才能绕过
+        // 浏览器里可能残留的旧缓存（旧缓存曾导致工具页跳转到外站的问题修不好）。
+        if (route && route.indexOf('/static/classtool/') === 0) {
+          window.open('/static/classtool/index.html?v=' + CLASSTOOL_VERSION, '_blank')
+        } else if (route && route.indexOf('/anim/') === 0) {
           window.open(route, '_blank')
         } else if (route && route.indexOf('admin') < 0) {
           this.$router.push(route)

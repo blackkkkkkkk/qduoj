@@ -1,28 +1,163 @@
-<!DOCTYPE html> <html lang="zh-CN"> <head> <meta charset="utf-8"/> <meta name="viewport" content="width=device-width, initial-scale=1.0"> <title>课堂计时器｜课堂倒计时｜教学计时工具 - 课堂工具箱</title> <meta name="description" content="在线课堂计时器工具，支持正计时、倒计时与全屏展示，适用于课堂讨论、限时答题、考试与教学管理。"/> <link rel="canonical" href="课堂计时.html"/> <script type="application/ld+json">{"@context":"http://schema.org","@type":"WebApplication","name":"课堂工具箱","description":"在线课堂计时器工具，支持正计时、倒计时与全屏展示，适用于课堂讨论、限时答题、考试与教学管理。","url":"https://classtool.cn/timer/","applicationCategory":"Utility","operatingSystem":"All","isAccessibleForFree":true}</script> <link type="image/x-icon" rel="shortcut icon" href="assets/images/favicon.png"> <link rel="stylesheet" href="assets/css/bundle.min.css"> <link rel="stylesheet" href="assets/css/common.css"> <link rel="stylesheet" href="assets/css/font-awesome.min.css">  <link rel="stylesheet" href="assets/css/style.min.css"></head> <body class="page-tool bg-gray-50" data-alias="timer" data-name="课堂计时器">  <div class="bg-white shadow-sm relative js-site-header"> <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"> <div class="flex justify-between items-center h-16"> <a href="index.html" class="flex items-center"> <span class="text-2xl font-bold text-blue-600">课堂工具箱</span> </a> </div> </div> </div> <main id="app" class="min-h-screen">  <section class="w-full py-8 text-center bg-white border-b border-gray-200 hidden"> <div class="max-w-4xl mx-auto px-4"> <h1 class="text-3xl font-bold text-gray-900 mb-3"> 课堂计时器 </h1> <p class="text-gray-600 text-base leading-relaxed"> 支持正计时与倒计时模式，大字显示，适合课堂讨论、答题与考试计时。 </p> </div> </section>  <div id="appBox" class="min-h-[300px] flex items-center justify-center text-gray-500 text-sm"> <p class="text-center">工具加载中...</p> </div>  <div class="max-w-6xl mx-auto px-4 pb-10">  <div class="max-w-6xl mx-auto mt-12 mb-16 bg-white rounded-xl shadow-lg p-8"> <h2 class="text-3xl font-bold text-blue-800 mb-6 text-center">课堂计时器 - 限时免费在线全屏倒计时工具</h2> <div class="space-y-8">  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">工具介绍</h3> <div class="text-gray-700 space-y-3"> <p>课堂计时器是一款专为教师、演讲者和会议主持人设计的限时免费在线倒计时工具。它提供简洁炫酷的全屏展示效果，支持自定义时间、快速预设切换和到点音效提醒。</p> <p>无需下载安装，打开网页即可使用，数据本地运行，安全可靠。</p> <p>主要特点：</p> <ul class="list-disc pl-6 space-y-2"> <li><strong>全屏沉浸模式</strong>：一键全屏，去除干扰，超大字体显示，适应各种投影屏幕。</li> <li><strong>快速预设时间</strong>：内置1、3、5、10、30分钟等常用时长，点击即用。</li> <li><strong>自定义倒计时</strong>：支持输入任意分钟数，满足不同场景需求。</li> <li><strong>智能音效提醒</strong>：倒计时结束自动播放“滴滴”提示音，支持循环响铃与视觉闪烁提醒，确保不错过时间。</li> <li><strong>炫酷视觉体验</strong>：深色护眼背景，动态进度条，清晰易读的数字显示。</li> </ul> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">使用说明</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">1. 快速开始</h4> <p class="text-gray-700">点击顶部的预设时间按钮（如5分钟），计时器将自动重置并准备就绪，点击“开始计时”即可。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">2. 自定义时长</h4> <p class="text-gray-700">在底部输入框输入需要的分钟数，点击“设定”按钮即可应用。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">3. 全屏与音效</h4> <p class="text-gray-700">点击右上角的“全屏”按钮进入沉浸模式，字体会自动放大。音效开关默认开启，可点击“测试”按钮试听提示音。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">4. 结束提醒</h4> <p class="text-gray-700">倒计时结束时，屏幕会闪烁红光并循环播放提示音，点击红色的“停止提醒”按钮即可结束。</p> </div> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">常见问题解答</h3> <div class="space-y-4"> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 计时器需要联网吗？</h4> <p class="text-gray-700">A: 首次加载页面需要联网，加载完成后，计时功能完全在本地运行，断网也不影响使用。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 全屏模式下怎么退出？</h4> <p class="text-gray-700">A: 您可以点击右上角的“退出”按钮，或者直接按键盘上的 Esc 键退出全屏。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 为什么没有听到提示音？</h4> <p class="text-gray-700">A: 请检查页面右上角的“音效”开关是否开启，并确认您的设备（电脑/投影仪）是否已取消静音。您可以点击“测试”按钮来验证声音。</p> </div> <div> <h4 class="text-xl font-medium text-blue-600 mb-2">Q: 可以在手机上使用吗？</h4> <p class="text-gray-700">A: 可以，本工具采用了响应式设计，在手机、平板和电脑上都能完美显示。</p> </div> </div> </div>  <div> <h3 class="text-2xl font-semibold text-blue-700 mb-4">应用场景</h3> <div class="grid md:grid-cols-2 gap-4"> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">课堂教学</h4> <p class="text-gray-700">用于课堂测验、小组讨论、限时写作等环节，帮助老师高效管理课堂时间。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">会议演讲</h4> <p class="text-gray-700">在会议发言、PPT演讲或辩论赛中使用，提醒发言者控制时间，避免超时。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">考试竞赛</h4> <p class="text-gray-700">作为考试倒计时钟或竞赛答题计时器，全屏展示，公平公正。</p> </div> <div class="bg-blue-50 p-4 rounded-lg"> <h4 class="text-lg font-medium text-blue-700 mb-2">个人番茄钟</h4> <p class="text-gray-700">作为个人的番茄工作法计时器，设定25分钟专注工作，提升学习和工作效率。</p> </div> </div> </div> </div> </div> </div>   </main>   <script src="assets/js/bundle.min.js"></script> <script src="assets/js/common.min.js"></script> <script>
-    $(function () {
-        // 切换移动端导航显示状态
-        $('.js-mobile-nav-toggle').on('click', function () {
-            var $button = $(this);
-            var $header = $button.closest('.js-site-header');
-            var $panel = $header.find('.js-mobile-nav-panel');
-            var isExpanded = $button.attr('aria-expanded') === 'true';
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>课堂计时｜课堂工具箱</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f7fb; color: #1f2937; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .top h1 { font-size: 24px; margin: 0; }
+  .top a { color: #2563eb; text-decoration: none; font-size: 14px; }
+  .hint { color: #6b7280; font-size: 13px; margin: 6px 0 22px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 24px; text-align: center; }
+  .modes { display: flex; justify-content: center; gap: 10px; margin-bottom: 18px; }
+  .mode { padding: 8px 20px; border: 1px solid #d1d5db; border-radius: 20px; background: #fff; color: #374151; font-size: 14px; cursor: pointer; }
+  .mode.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+  #time { font-size: 108px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+  .stage-label { color: #6b7280; font-size: 14px; margin-top: 4px; }
+  .presets { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .preset { padding: 7px 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #f9fafb; color: #374151; font-size: 13px; cursor: pointer; }
+  .preset:hover { border-color: #2563eb; color: #2563eb; }
+  .bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  button.main { padding: 11px 26px; border: none; border-radius: 9px; background: #2563eb; color: #fff; font-size: 15px; cursor: pointer; }
+  button.ghost { padding: 11px 18px; border: 1px solid #d1d5db; border-radius: 9px; background: #fff; color: #374151; font-size: 15px; cursor: pointer; }
+  .custom { margin-top: 22px; font-size: 13px; color: #4b5563; }
+  .custom input { width: 76px; padding: 6px 9px; border: 1px solid #d1d5db; border-radius: 6px; text-align: center; }
+  .status { color: #b91c1c; font-size: 14px; margin-top: 14px; min-height: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>⏱️ 课堂计时</h1>
+    <a href="index.html">← 返回课堂工具箱</a>
+  </div>
+  <p class="hint">正计时与倒计时大字显示，适合讨论、答题与考试。空格键可快速开始 / 暂停。</p>
 
-            $button.attr('aria-expanded', isExpanded ? 'false' : 'true');
-            $panel.toggleClass('hidden');
-            $button.find('.js-mobile-nav-open-icon').toggleClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').toggleClass('hidden');
-        });
+  <div class="modes">
+    <button class="mode active" data-mode="up">正计时</button>
+    <button class="mode" data-mode="down">倒计时</button>
+  </div>
 
-        // 点击菜单项后关闭移动端导航
-        $('.js-mobile-nav-panel a').on('click', function () {
-            var $panel = $(this).closest('.js-mobile-nav-panel');
-            var $header = $panel.closest('.js-site-header');
-            var $button = $header.find('.js-mobile-nav-toggle');
+  <div class="card">
+    <div id="time">00:00</div>
+    <div class="stage-label" id="stageLabel">正计时</div>
+    <div class="presets" id="presets">
+      <button class="preset" data-min="1">1 分钟</button>
+      <button class="preset" data-min="3">3 分钟</button>
+      <button class="preset" data-min="5">5 分钟</button>
+      <button class="preset" data-min="10">10 分钟</button>
+      <button class="preset" data-min="30">30 分钟</button>
+    </div>
+    <div class="bar">
+      <button class="main" id="toggle">开始</button>
+      <button class="ghost" id="reset">重置</button>
+      <button class="ghost" id="full">全屏展示</button>
+    </div>
+    <div class="custom">自定义时长 <input type="number" id="customMin" min="1" max="180" value="5"> 分钟 <button class="ghost" id="apply" style="padding:6px 12px;font-size:13px;">设定</button></div>
+    <div class="status" id="status"></div>
+  </div>
+</div>
 
-            $panel.addClass('hidden');
-            $button.attr('aria-expanded', 'false');
-            $button.find('.js-mobile-nav-open-icon').removeClass('hidden');
-            $button.find('.js-mobile-nav-close-icon').addClass('hidden');
-        });
-    });
-</script> <script src="assets/js/tools/timer.js"></script> </body> </html> 
+<script>
+(function () {
+  var KEY = 'classtool_timer_v1';
+  var state = { mode: 'up', seconds: 0 };
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var d = JSON.parse(raw);
+      if (d.mode === 'up' || d.mode === 'down') state.mode = d.mode;
+      if (typeof d.seconds === 'number') state.seconds = d.seconds;
+    }
+  } catch (e) {}
+  var timeEl = document.getElementById('time');
+  var statusEl = document.getElementById('status');
+  var toggleBtn = document.getElementById('toggle');
+  var remaining = state.mode === 'down' ? Math.max(60, state.seconds) : 0;
+  var elapsed = 0;
+  var timer = null;
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ mode: state.mode, seconds: remaining })); } catch (e) {}
+  }
+  function fmt(s) {
+    s = Math.max(0, Math.floor(s));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function render() {
+    timeEl.textContent = state.mode === 'up' ? fmt(elapsed) : fmt(remaining);
+    document.getElementById('stageLabel').textContent = state.mode === 'up' ? '正计时' : '倒计时';
+    document.querySelectorAll('.mode').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-mode') === state.mode); });
+    document.getElementById('presets').style.display = state.mode === 'down' ? 'flex' : 'none';
+  }
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.4);
+    } catch (e) {}
+  }
+  function tick() {
+    if (state.mode === 'up') elapsed++;
+    else {
+      remaining--;
+      if (remaining <= 0) { remaining = 0; pause(); beep(); statusEl.textContent = '时间到！'; save(); }
+    }
+    render();
+  }
+  function pause() {
+    if (timer) { clearInterval(timer); timer = null; }
+    toggleBtn.textContent = '开始';
+  }
+  toggleBtn.addEventListener('click', function () {
+    if (timer) { pause(); return; }
+    statusEl.textContent = '';
+    timer = setInterval(tick, 1000);
+    toggleBtn.textContent = '暂停';
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    pause(); statusEl.textContent = '';
+    elapsed = 0;
+    if (state.mode === 'down') remaining = Math.max(60, Number(document.getElementById('customMin').value || 5) * 60);
+    save(); render();
+  });
+  document.getElementById('full').addEventListener('click', function () {
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  });
+  document.getElementById('modes').addEventListener('click', function (e) {
+    var btn = e.target.closest('.mode'); if (!btn) return;
+    pause(); statusEl.textContent = '';
+    state.mode = btn.getAttribute('data-mode');
+    elapsed = 0; remaining = state.mode === 'down' ? 300 : 0;
+    save(); render();
+  });
+  document.getElementById('presets').addEventListener('click', function (e) {
+    var btn = e.target.closest('.preset'); if (!btn) return;
+    pause(); statusEl.textContent = '';
+    var m = Number(btn.getAttribute('data-min'));
+    document.getElementById('customMin').value = m;
+    remaining = m * 60; elapsed = 0; save(); render();
+  });
+  document.getElementById('apply').addEventListener('click', function () {
+    pause(); statusEl.textContent = '';
+    var m = Math.max(1, Number(document.getElementById('customMin').value) || 5);
+    remaining = m * 60; elapsed = 0; save(); render();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+      e.preventDefault(); toggleBtn.click();
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
