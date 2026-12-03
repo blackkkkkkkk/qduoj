@@ -7,9 +7,6 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f4f6f9; color: #1f2937; }
-  header { padding: 34px 24px 22px; background: #fff; border-bottom: 1px solid #e2e8f0; }
-  h1 { margin: 0 0 8px; font-size: 26px; }
-  p { margin: 0; color: #64748b; font-size: 14px; }
   main { max-width: 1080px; margin: 0 auto; padding: 28px 24px 48px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
   a.card { display: block; padding: 22px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; text-decoration: none; color: inherit; box-shadow: 0 2px 8px rgba(0,0,0,.04); transition: .18s; }
   a.card:hover { border-color: #2563eb; transform: translateY(-2px); box-shadow: 0 8px 18px rgba(37,99,235,.12); }
@@ -20,10 +17,8 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>课堂工具箱 · 本地版</h1>
-  <p>常用课堂工具与白板，资源已本地化，可离线使用。</p>
-</header>
+<!-- 与主站一致的顶部导航（共享脚本，见 static/oj-nav/nav.js） -->
+<script src="/static/oj-nav/nav.js"></script>
 <main>
   <a class="card" href="随机点名.html?v=20261203"><div class="icon">🙋</div><div class="name">随机点名</div><div class="desc">输入名单，一键随机点名；支持本轮不重复与已点名标记。</div></a>
   <a class="card" href="番茄钟.html?v=20261203"><div class="icon">🍅</div><div class="name">番茄钟</div><div class="desc">专注与休息阶段自动切换，统一课堂节奏。</div></a>

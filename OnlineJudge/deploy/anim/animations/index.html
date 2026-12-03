@@ -42,23 +42,8 @@
     </style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="container navbar-container">
-            <a href="/" class="navbar-brand">
-                <img src="/anim/assets/oj-logo.svg" alt="信息学oj Logo" class="navbar-logo">
-                <span style="font-weight:700;font-size:18px;color:#2d8cf0;margin-left:8px;letter-spacing:.5px">信息学oj</span>
-            </a>
-            <button class="nav-toggle" onclick="toggleNav()">☰</button>
-            <ul class="nav-menu" id="navMenu">
-                <li><a href="/">首页</a></li>
-                <li><a href="/problem">问题</a></li>
-                <li><a href="/class">班级</a></li>
-                <li><a href="/status">状态</a></li>
-                <li><a href="/anim/animations/" class="active">算法动画</a></li>
-                <li><a href="/">返回 OJ</a></li>
-            </ul>
-        </div>
-    </nav>
+    <!-- 与主站一致的顶部导航（共享脚本，见 static/oj-nav/nav.js） -->
+    <script src="/static/oj-nav/nav.js"></script>
 
     <section class="anim-hero">
         <div class="container">
@@ -85,12 +70,5 @@
         <p>算法动画合集 &middot; 仅供学习使用</p>
     </div>
 </footer>
-
-
-    <script>
-        function toggleNav() {
-            document.getElementById('navMenu').classList.toggle('active');
-        }
-    </script>
 </body>
 </html>
