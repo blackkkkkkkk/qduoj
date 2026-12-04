@@ -55,7 +55,7 @@
         </p>
         <div v-for="(item, index) in paperDetail.items" :key="item.id" class="pd-item">
           <p class="pd-head">
-            <b>[{{ typeText(item.question_type) }}]</b>
+            <b>{{ index + 1 }}. [{{ typeText(item.question_type) }}]</b>
             <Tag :color="item.correct ? 'green' : 'red'">{{ item.correct ? '答对' : '答错' }}</Tag>
             <span class="pd-got">{{ item.score_got }} / {{ item.score }} 分</span>
           </p>
