@@ -229,6 +229,13 @@
             render: (h, params) => h('span', time.utcToLocal(params.row.create_time))
           },
           {
+            title: '用户',
+            align: 'center',
+            width: 140,
+            render: (h, params) => h('span',
+              params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))
+          },
+          {
             title: '试卷',
             align: 'center',
             render: (h, params) => h('span', params.row.title)

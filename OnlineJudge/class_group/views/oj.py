@@ -1954,16 +1954,27 @@ class PaperSubmissionListAPI(APIView):
             offset = max(int(request.GET.get("offset", "0")), 0)
         except ValueError:
             limit, offset = 20, 0
-        queryset = ClassPaperSubmission.objects.filter(
-            user=request.user).select_related("paper")
+        queryset = ClassPaperSubmission.objects.select_related("paper", "user")
+        is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        if not is_admin:
+            queryset = queryset.filter(user=request.user)
+        username = request.GET.get("username")
+        if is_admin and username:
+            queryset = queryset.filter(user__username__icontains=username)
         total = queryset.count()
         results = []
         for item in queryset.order_by("-create_time")[offset:offset + limit]:
             total_score = sum(q.score for q in item.paper.questions.all())
+            try:
+                real_name = item.user.userprofile.real_name or ""
+            except Exception:  # noqa: BLE001
+                real_name = ""
             results.append({
                 "id": item.id,
                 "paper_id": item.paper_id,
                 "title": item.paper.title,
+                "username": item.user.username,
+                "real_name": real_name,
                 "score": item.score,
                 "total_score": total_score,
                 "create_time": item.create_time.isoformat(),
@@ -1983,7 +1994,8 @@ class PaperSubmissionDetailAPI(APIView):
         paper = submission.paper
         teacher = paper.class_info_id is not None and is_teacher(
             request.user, paper.class_info)
-        if submission.user_id != request.user.id and not teacher:
+        is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        if submission.user_id != request.user.id and not teacher and not is_admin:
             return self.error("No permission")
         detail_map = {}
         for item in submission.detail or []:
