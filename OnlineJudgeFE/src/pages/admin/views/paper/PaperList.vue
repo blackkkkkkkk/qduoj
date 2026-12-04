@@ -307,6 +307,10 @@
           this.$error('请填写试卷标题')
           return
         }
+        if ((this.importForm.content || '').indexOf('\u0000') >= 0) {
+          this.$error('检测到二进制内容：请通过「导入文件」选择 .zip 压缩包导入，不要直接粘贴二进制')
+          return
+        }
         if (!this.importForm.content.trim()) {
           this.$error('请上传文件或粘贴题目内容')
           return
