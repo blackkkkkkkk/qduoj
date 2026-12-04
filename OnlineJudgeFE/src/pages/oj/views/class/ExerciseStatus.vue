@@ -22,6 +22,41 @@
             @on-change="onPageChange"></Page>
     </div>
 
+    <div class="paper-section">
+      <h3 class="section-title">试卷提交记录</h3>
+      <Table :columns="paperColumns" :data="paperRows" :loading="paperLoading" border></Table>
+    </div>
+
+    <Modal v-model="paperDetailVisible" :title="'试卷提交详情：' + (paperDetail.title || '')"
+           width="900" :footer-hide="true">
+      <div class="paper-detail">
+        <p class="pd-score">
+          得分：<b>{{ paperDetail.score }}</b> / {{ paperDetail.total_score }}
+          <span v-if="paperDetail.username" style="margin-left: 16px; color: #999">
+            用户：{{ paperDetail.username }}
+          </span>
+        </p>
+        <div v-for="(item, index) in paperDetail.items" :key="item.id" class="pd-item">
+          <p class="pd-head">
+            <b>{{ index + 1 }}. [{{ typeText(item.question_type) }}]</b>
+            <Tag :color="item.correct ? 'green' : 'red'">{{ item.correct ? '答对' : '答错' }}</Tag>
+            <span class="pd-got">{{ item.score_got }} / {{ item.score }} 分</span>
+          </p>
+          <div class="pd-content" v-html="md(item.content)"></div>
+          <ul v-if="item.options && item.options.length" class="pd-options">
+            <li v-for="opt in item.options" :key="opt.key">
+              <span v-html="md(opt.key + '. ' + opt.text)"></span>
+            </li>
+          </ul>
+          <p class="pd-answer">你的答案：{{ answerText((paperDetail.answers || {})[String(item.id)]) }}</p>
+          <p class="pd-answer">正确答案：{{ answerText(item.correct_answer) }}</p>
+          <p v-if="item.analysis" class="pd-analysis">
+            解析：<span v-html="md(item.analysis)"></span>
+          </p>
+        </div>
+      </div>
+    </Modal>
+
     <Modal v-model="detailVisible" title="提交详情" :mask-closable="false" width="900">
       <div v-if="detail" class="detail-body">
         <p class="detail-meta">
@@ -79,6 +114,7 @@
 
 <script>
   import api from '@oj/api'
+  import { renderMarkdown } from '@/utils/markdown'
 
   const RESULT_MAP = {
     '-2': {text: 'CE 编译错误', color: 'orange'},
@@ -124,7 +160,11 @@
         caseIndex: '',
         caseLoading: false,
         caseData: {input: null, output: null},
-        columns: []
+        columns: [],
+        paperRows: [],
+        paperLoading: false,
+        paperDetailVisible: false,
+        paperDetail: {}
       }
     },
     computed: {
@@ -154,6 +194,9 @@
           })
         }
         return columns
+      },
+      paperColumns () {
+        return this.paperColumnList()
       }
     },
     mounted () {
@@ -161,6 +204,51 @@
       this.search()
     },
     methods: {
+      paperColumnList () {
+        return [
+          {title: '提交时间', width: 170, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
+          {title: '用户', width: 150, render: (h, params) => h('span',
+            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))},
+          {title: '试卷', render: (h, params) => h('span', params.row.title)},
+          {title: '得分', width: 120, render: (h, params) => h('span',
+            params.row.score + ' / ' + params.row.total_score)},
+          {title: '操作', width: 90, render: (h, params) => h('Button', {
+            props: {size: 'small'},
+            on: {click: () => this.openPaperDetail(params.row)}
+          }, '查看')}
+        ]
+      },
+      loadPaperSubmissions () {
+        this.paperLoading = true
+        api.getExercisePaperSubmissions({
+          exercise_id: this.exerciseId,
+          limit: 50
+        }).then(res => {
+          this.paperLoading = false
+          this.paperRows = (res.data.data || {}).results || []
+        }, () => {
+          this.paperLoading = false
+        })
+      },
+      openPaperDetail (row) {
+        api.getPaperSubmissionDetail(row.id).then(res => {
+          this.paperDetail = res.data.data || {}
+          this.paperDetailVisible = true
+        }, () => {})
+      },
+      md (text) {
+        return renderMarkdown(text)
+      },
+      typeText (type) {
+        return {single: '单选', multiple: '多选', judge: '判断', fill: '填空'}[type] || type
+      },
+      answerText (value) {
+        if (value === true) return '正确'
+        if (value === false) return '错误'
+        if (Array.isArray(value)) return value.join('、')
+        if (value === null || value === undefined || value === '') return '未作答'
+        return String(value)
+      },
       buildColumns () {
         const columns = [
           {title: '运行 ID', key: 'id', width: 150},
@@ -188,6 +276,7 @@
       search () {
         this.page = 1
         this.load()
+        this.loadPaperSubmissions()
       },
       reset () {
         this.filters = {result: '', language: '', username: '', myself: false}
@@ -358,6 +447,55 @@
       color: #80848f;
       text-align: center;
       padding: 20px 0;
+    }
+    .paper-section {
+      margin-top: 24px;
+    }
+    .section-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .paper-detail {
+      max-height: 70vh;
+      overflow-y: auto;
+      .pd-score {
+        font-size: 15px;
+        color: #333;
+        margin-bottom: 12px;
+      }
+      .pd-item {
+        border-top: 1px solid #eee;
+        padding: 12px 0;
+        .pd-head {
+          margin-bottom: 6px;
+        }
+        .pd-got {
+          color: #ff9900;
+          margin-left: 8px;
+        }
+        .pd-content {
+          margin-bottom: 6px;
+          font-size: 14px;
+        }
+        .pd-options {
+          margin: 4px 0 8px;
+          padding-left: 22px;
+          color: #444;
+        }
+        .pd-answer {
+          color: #2d8cf0;
+          margin: 2px 0;
+        }
+        .pd-analysis {
+          color: #80848f;
+          margin-top: 4px;
+        }
+        /deep/ img {
+          max-width: 100%;
+          height: auto;
+        }
+      }
     }
   }
 </style>

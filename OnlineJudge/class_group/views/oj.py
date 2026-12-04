@@ -2036,3 +2036,49 @@ class PaperSubmissionDetailAPI(APIView):
             "answers": answers,
             "items": items,
         })
+
+
+class ExercisePaperSubmissionListAPI(APIView):
+    """题单内试卷提交记录（教师看全部学生，学生只看自己）。"""
+
+    @login_required
+    def get(self, request):
+        exercise = get_exercise(request.GET.get("exercise_id"))
+        if not exercise:
+            return self.error("Exercise does not exist")
+        class_info = exercise.class_info
+        teacher = is_teacher(request.user, class_info)
+        if not teacher and not get_member(request.user, class_info):
+            return self.error("You are not a member of this class")
+        paper_ids = list(exercise.exercise_papers.values_list("paper_id", flat=True))
+        queryset = ClassPaperSubmission.objects.select_related("paper", "user").filter(
+            paper_id__in=paper_ids)
+        if not teacher:
+            queryset = queryset.filter(user=request.user)
+        username = request.GET.get("username")
+        if teacher and username:
+            queryset = queryset.filter(user__username__icontains=username)
+        try:
+            limit = min(max(int(request.GET.get("limit", "20")), 1), 100)
+            offset = max(int(request.GET.get("offset", "0")), 0)
+        except ValueError:
+            limit, offset = 20, 0
+        total = queryset.count()
+        results = []
+        for item in queryset.order_by("-create_time")[offset:offset + limit]:
+            total_score = sum(q.score for q in item.paper.questions.all())
+            try:
+                real_name = item.user.userprofile.real_name or ""
+            except Exception:  # noqa: BLE001
+                real_name = ""
+            results.append({
+                "id": item.id,
+                "paper_id": item.paper_id,
+                "title": item.paper.title,
+                "username": item.user.username,
+                "real_name": real_name,
+                "score": item.score,
+                "total_score": total_score,
+                "create_time": item.create_time.isoformat(),
+            })
+        return self.success({"results": results, "total": total})

@@ -361,6 +361,9 @@ export default {
   getExerciseSubmissions (params) {
     return ajax('class/exercise_submissions', 'get', {params})
   },
+  getExercisePaperSubmissions (params) {
+    return ajax('class/exercise_paper_submissions', 'get', {params})
+  },
   getExerciseSubmission (exerciseId, id) {
     return ajax('class/exercise_submission', 'get', {params: {exercise_id: exerciseId, id}})
   },
