@@ -965,6 +965,20 @@ class ExerciseRankAPI(APIView):
             return self.error("You are not a member of this class")
         links = list(exercise.exercise_problems.select_related("problem"))
         members = list(class_info.members.select_related("user__userprofile"))
+        paper_links = list(exercise.exercise_papers.select_related("paper"))
+        paper_totals = {
+            link.paper_id: sum(item.score for item in link.paper.questions.all())
+            for link in paper_links
+        }
+        best_papers = {}
+        if paper_links:
+            for item in ClassPaperSubmission.objects.filter(
+                    paper_id__in=[link.paper_id for link in paper_links],
+                    user_id__in=[member.user_id for member in members]):
+                key = (item.user_id, item.paper_id)
+                current = best_papers.get(key)
+                if current is None or item.score > current.score:
+                    best_papers[key] = item
         submissions = exercise_submission_queryset(exercise).order_by("create_time")
         grouped = {}
         for item in submissions:
@@ -975,6 +989,17 @@ class ExerciseRankAPI(APIView):
             total_time = 0
             total_score = 0
             problem_status = {}
+            paper_status = {}
+            paper_score = 0
+            for link in paper_links:
+                best = best_papers.get((member.user_id, link.paper_id))
+                if best is not None:
+                    paper_status[link.paper_id] = {
+                        "score": best.score, "total_score": paper_totals[link.paper_id]}
+                    paper_score += best.score
+                else:
+                    paper_status[link.paper_id] = {
+                        "score": None, "total_score": paper_totals[link.paper_id]}
             for link in links:
                 subs = grouped.get((member.user_id, link.problem_id), [])
                 if exercise.rule_type == "ACM":
@@ -1001,6 +1026,8 @@ class ExerciseRankAPI(APIView):
                     problem_status[link.problem_id] = {
                         "status": "accepted" if accepted else ("attempted" if subs else "none"),
                         "score": best, "tries": len(subs)}
+            if exercise.rule_type != "ACM":
+                total_score += paper_score
             rows.append({
                 "user_id": member.user_id,
                 "username": member.user.username,
@@ -1008,6 +1035,8 @@ class ExerciseRankAPI(APIView):
                 "solved": solved,
                 "total_time": total_time,
                 "total_score": total_score,
+                "paper_score": paper_score,
+                "papers": paper_status,
                 "problems": problem_status,
             })
         if exercise.rule_type == "ACM":
@@ -1020,6 +1049,8 @@ class ExerciseRankAPI(APIView):
             "rule_type": exercise.rule_type,
             "problems": [{"id": link.problem_id, "_id": link.problem._id,
                           "title": link.problem.title, "score": link.score} for link in links],
+            "papers": [{"id": link.paper_id, "title": link.paper.title,
+                        "total_score": paper_totals[link.paper_id]} for link in paper_links],
             "ranks": rows,
         })
 
@@ -1912,3 +1943,74 @@ class ClassExercisePackageDownloadAPI(APIView):
             return self.error("Package file does not exist")
         return FileResponse(open(record.file_path, "rb"), as_attachment=True,
                             filename=record.file_name or "package.zip")
+
+class PaperSubmissionListAPI(APIView):
+    """当前用户的试卷提交记录（状态页展示）。"""
+
+    @login_required
+    def get(self, request):
+        try:
+            limit = min(max(int(request.GET.get("limit", "20")), 1), 100)
+            offset = max(int(request.GET.get("offset", "0")), 0)
+        except ValueError:
+            limit, offset = 20, 0
+        queryset = ClassPaperSubmission.objects.filter(
+            user=request.user).select_related("paper")
+        total = queryset.count()
+        results = []
+        for item in queryset.order_by("-create_time")[offset:offset + limit]:
+            total_score = sum(q.score for q in item.paper.questions.all())
+            results.append({
+                "id": item.id,
+                "paper_id": item.paper_id,
+                "title": item.paper.title,
+                "score": item.score,
+                "total_score": total_score,
+                "create_time": item.create_time.isoformat(),
+            })
+        return self.success({"results": results, "total": total})
+
+
+class PaperSubmissionDetailAPI(APIView):
+    """试卷提交详情：查看某次提交的题目、答案、得分与解析。"""
+
+    @login_required
+    def get(self, request):
+        submission = ClassPaperSubmission.objects.select_related(
+            "paper", "user").filter(id=request.GET.get("id")).first()
+        if not submission:
+            return self.error("Submission does not exist")
+        paper = submission.paper
+        teacher = paper.class_info_id is not None and is_teacher(
+            request.user, paper.class_info)
+        if submission.user_id != request.user.id and not teacher:
+            return self.error("No permission")
+        detail_map = {}
+        for item in submission.detail or []:
+            detail_map[item.get("question_id")] = item
+        items = []
+        for question in paper.questions.all():
+            info = detail_map.get(question.id, {})
+            items.append({
+                "id": question.id,
+                "question_type": question.question_type,
+                "content": question.content,
+                "options": question.options or [],
+                "score": question.score,
+                "analysis": question.analysis or "",
+                "correct": info.get("correct", False),
+                "score_got": info.get("score", 0),
+                "correct_answer": info.get("correct_answer"),
+            })
+        answers = {}
+        for key, value in (submission.answers or {}).items():
+            answers[str(key)] = value
+        return self.success({
+            "id": submission.id,
+            "title": paper.title,
+            "score": submission.score,
+            "total_score": sum(item.score for item in paper.questions.all()),
+            "create_time": submission.create_time.isoformat(),
+            "answers": answers,
+            "items": items,
+        })

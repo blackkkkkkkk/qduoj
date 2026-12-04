@@ -22,6 +22,7 @@
       return {
         ruleType: 'ACM',
         problems: [],
+        papers: [],
         ranks: [],
         loading: false
       }
@@ -64,6 +65,18 @@
             }
           })
         })
+        this.papers.forEach(paper => {
+          columns.push({
+            title: paper.title,
+            render: (h, params) => {
+              const info = (params.row.papers || {})[paper.id] || {}
+              if (info.score === null || info.score === undefined) {
+                return h('span', '—')
+              }
+              return h('Tag', {props: {color: 'blue'}}, info.score + ' / ' + info.total_score)
+            }
+          })
+        })
         return columns
       }
     },
@@ -77,6 +90,7 @@
           const data = res.data.data
           this.ruleType = data.rule_type
           this.problems = data.problems
+          this.papers = data.papers || []
           this.ranks = data.ranks
           this.loading = false
         }, () => {

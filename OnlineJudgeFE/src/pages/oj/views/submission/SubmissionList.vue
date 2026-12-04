@@ -38,7 +38,41 @@
         <Table stripe :disabled-hover="true" :columns="columns" :data="submissions" :loading="loadingTable"></Table>
         <Pagination :total="total" :page-size="limit" @on-change="changeRoute" :current.sync="page"></Pagination>
       </Panel>
+
+      <Panel shadow style="margin-top: 16px">
+        <div slot="title">试卷提交记录</div>
+        <Table :columns="paperColumns" :data="paperSubmissions" :loading="paperLoading"></Table>
+        <Pagination v-if="paperTotal > paperLimit" :total="paperTotal" :page-size="paperLimit"
+                    @on-change="onPaperPageChange" :current.sync="paperPage"></Pagination>
+      </Panel>
     </div>
+
+    <Modal v-model="paperDetailVisible" :title="'试卷提交详情：' + (paperDetail.title || '')"
+           width="900" :footer-hide="true">
+      <div class="paper-detail">
+        <p class="pd-score">
+          得分：<b>{{ paperDetail.score }}</b> / {{ paperDetail.total_score }}
+        </p>
+        <div v-for="(item, index) in paperDetail.items" :key="item.id" class="pd-item">
+          <p class="pd-head">
+            <b>{{ index + 1 }}. [{{ typeText(item.question_type) }}]</b>
+            <Tag :color="item.correct ? 'green' : 'red'">{{ item.correct ? '答对' : '答错' }}</Tag>
+            <span class="pd-got">{{ item.score_got }} / {{ item.score }} 分</span>
+          </p>
+          <div class="pd-content" v-html="md(item.content)"></div>
+          <ul v-if="item.options && item.options.length" class="pd-options">
+            <li v-for="opt in item.options" :key="opt.key">
+              <span v-html="md(opt.key + '. ' + opt.text)"></span>
+            </li>
+          </ul>
+          <p class="pd-answer">你的答案：{{ answerText((paperDetail.answers || {})[String(item.id)]) }}</p>
+          <p class="pd-answer">正确答案：{{ answerText(item.correct_answer) }}</p>
+          <p v-if="item.analysis" class="pd-analysis">
+            解析：<span v-html="md(item.analysis)"></span>
+          </p>
+        </div>
+      </div>
+    </Modal>
   </div>
 </template>
 
@@ -48,6 +82,7 @@
   import { JUDGE_STATUS, USER_TYPE } from '@/utils/constants'
   import utils from '@/utils/utils'
   import time from '@/utils/time'
+  import { renderMarkdown } from '@/utils/markdown'
   import Pagination from '@/pages/oj/components/Pagination'
 
   export default {
@@ -180,11 +215,47 @@
         problemID: '',
         routeName: '',
         JUDGE_STATUS: '',
-        rejudge_column: false
+        rejudge_column: false,
+        paperSubmissions: [],
+        paperLoading: false,
+        paperTotal: 0,
+        paperLimit: 10,
+        paperPage: 1,
+        paperColumns: [
+          {
+            title: '提交时间',
+            align: 'center',
+            width: 200,
+            render: (h, params) => h('span', time.utcToLocal(params.row.create_time))
+          },
+          {
+            title: '试卷',
+            align: 'center',
+            render: (h, params) => h('span', params.row.title)
+          },
+          {
+            title: '得分',
+            align: 'center',
+            width: 140,
+            render: (h, params) => h('span', params.row.score + ' / ' + params.row.total_score)
+          },
+          {
+            title: '操作',
+            align: 'center',
+            width: 100,
+            render: (h, params) => h('Button', {
+              props: {size: 'small'},
+              on: {click: () => this.openPaperDetail(params.row)}
+            }, '查看')
+          }
+        ],
+        paperDetailVisible: false,
+        paperDetail: {}
       }
     },
     mounted () {
       this.init()
+      this.loadPaperSubmissions()
       this.JUDGE_STATUS = Object.assign({}, JUDGE_STATUS)
       // 去除submitting的状态 和 两个
       delete this.JUDGE_STATUS['9']
@@ -232,6 +303,45 @@
         }).catch(() => {
           this.loadingTable = false
         })
+      },
+      loadPaperSubmissions (page) {
+        if (page) {
+          this.paperPage = page
+        }
+        this.paperLoading = true
+        api.getMyPaperSubmissions({
+          offset: (this.paperPage - 1) * this.paperLimit,
+          limit: this.paperLimit
+        }).then(res => {
+          this.paperLoading = false
+          const data = res.data.data || {}
+          this.paperSubmissions = data.results || []
+          this.paperTotal = data.total || 0
+        }, () => {
+          this.paperLoading = false
+        })
+      },
+      onPaperPageChange (page) {
+        this.loadPaperSubmissions(page)
+      },
+      openPaperDetail (row) {
+        api.getPaperSubmissionDetail(row.id).then(res => {
+          this.paperDetail = res.data.data || {}
+          this.paperDetailVisible = true
+        }, () => {})
+      },
+      md (text) {
+        return renderMarkdown(text)
+      },
+      typeText (type) {
+        return {single: '单选', multiple: '多选', judge: '判断', fill: '填空'}[type] || type
+      },
+      answerText (value) {
+        if (value === true) return '正确'
+        if (value === false) return '错误'
+        if (Array.isArray(value)) return value.join('、')
+        if (value === null || value === undefined || value === '') return '未作答'
+        return String(value)
       },
       // 改变route， 通过监听route变化请求数据，这样可以产生route history， 用户返回时就会保存之前的状态
       changeRoute () {
@@ -333,6 +443,47 @@
     color: #57a3f3;
   }
 
+  .paper-detail {
+    max-height: 70vh;
+    overflow-y: auto;
+    .pd-score {
+      font-size: 15px;
+      color: #333;
+      margin-bottom: 12px;
+    }
+    .pd-item {
+      border-top: 1px solid #eee;
+      padding: 12px 0;
+      .pd-head {
+        margin-bottom: 6px;
+      }
+      .pd-got {
+        color: #ff9900;
+        margin-left: 8px;
+      }
+      .pd-content {
+        margin-bottom: 6px;
+        font-size: 14px;
+      }
+      .pd-options {
+        margin: 4px 0 8px;
+        padding-left: 22px;
+        color: #444;
+      }
+      .pd-answer {
+        color: #2d8cf0;
+        margin: 2px 0;
+      }
+      .pd-analysis {
+        color: #80848f;
+        margin-top: 4px;
+      }
+      /deep/ img {
+        max-width: 100%;
+        height: auto;
+      }
+    }
+  }
   .flex-container {
     #main {
       flex: auto;

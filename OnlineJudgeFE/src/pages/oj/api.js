@@ -371,6 +371,12 @@ export default {
   getExerciseRank (exerciseId) {
     return ajax('class/exercise_rank', 'get', {params: {exercise_id: exerciseId}})
   },
+  getMyPaperSubmissions (params) {
+    return ajax('paper_submissions', 'get', {params})
+  },
+  getPaperSubmissionDetail (id) {
+    return ajax('paper_submissions/detail', 'get', {params: {id}})
+  },
   getExerciseCenterList (tab, keyword) {
     return ajax('class/exercise_center/list', 'get', {params: {tab, keyword}})
   },
