@@ -315,6 +315,9 @@ export default {
   importPaper (data) {
     return ajax('admin/paper', 'post', {data})
   },
+  importPaperZip (formData) {
+    return ajax('admin/paper/zip', 'post', {data: formData})
+  },
   deleteAdminPaper (id) {
     return ajax('admin/paper', 'delete', {params: {id}})
   },

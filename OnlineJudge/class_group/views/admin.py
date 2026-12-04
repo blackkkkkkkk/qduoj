@@ -1,5 +1,9 @@
+import io
 import json
+import os
 import re
+import uuid
+import zipfile
 from datetime import timedelta
 
 from django.utils.dateparse import parse_datetime
@@ -304,3 +308,80 @@ class AdminPaperQuestionAPI(APIView):
             return self.error("Question does not exist")
         question.delete()
         return self.success()
+
+
+class AdminPaperZipImportAPI(APIView):
+    """试卷 zip 导入：zip 内含题目 JSON（questions.json）与 images/ 图片目录。
+
+    题目中通过相对路径（images/xxx.png）引用图片，导入时图片会保存到
+    /data/public/paper_images/<uuid>/ 并改写为可访问 URL。
+    """
+
+    # multipart 请求由 Django 解析 POST/FILES，跳过 JSON body 解析
+    request_parsers = ()
+
+    @admin_role_required
+    def post(self, request):
+        upload = request.FILES.get("file")
+        if not upload:
+            return self.error("Please upload a zip file")
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(upload.read()))
+        except zipfile.BadZipFile:
+            return self.error("Invalid zip file")
+        entries = [name for name in archive.namelist() if not name.endswith("/")]
+        json_name = None
+        for name in entries:
+            if name.lower().endswith(".json"):
+                json_name = name
+                break
+        if not json_name:
+            return self.error("zip 中缺少题目 JSON 文件（如 questions.json）")
+        try:
+            raw_text = archive.read(json_name).decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            return self.error("无法读取题目 JSON 文件")
+
+        image_dir_name = uuid.uuid4().hex
+        image_dir = os.path.join("/data/public/paper_images", image_dir_name)
+        os.makedirs(image_dir, exist_ok=True)
+        url_prefix = "/public/paper_images/" + image_dir_name + "/"
+        image_exts = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp")
+        image_count = 0
+        for name in entries:
+            if name.lower().endswith(image_exts):
+                filename = os.path.basename(name) or ("image_%d" % image_count)
+                with open(os.path.join(image_dir, filename), "wb") as image_file:
+                    image_file.write(archive.read(name))
+                image_count += 1
+        # 将 JSON 中相对图片路径（images/xxx.png）改写为可访问地址
+        raw_text = re.sub(r"(?i)images/", url_prefix, raw_text)
+        try:
+            data = json.loads(raw_text)
+        except ValueError:
+            return self.error("题目 JSON 格式错误")
+        questions = data.get("questions") if isinstance(data, dict) else data
+        if not isinstance(questions, list) or not questions:
+            return self.error('没有解析到题目（应为题目数组或 {"questions": [...]}）')
+        items = [normalize_question(item) for item in questions]
+
+        title = request.POST.get("title") or os.path.splitext(
+            os.path.basename(upload.name))[0]
+        description = request.POST.get("description") or ""
+        category_id = request.POST.get("category_id") or None
+        category = PaperCategory.objects.filter(id=category_id).first() if category_id else None
+        paper = ClassPaper.objects.create(
+            class_info=None,
+            category=category,
+            title=title,
+            description=description,
+            start_time=now() - timedelta(days=1),
+            end_time=None,
+            visible=True,
+            created_by=request.user)
+        for index, item in enumerate(items):
+            ClassPaperQuestion.objects.create(paper=paper, order_index=index, **item)
+        result = PaperListSerializer(paper).data
+        result["questions"] = PaperQuestionSerializer(paper.questions.all(), many=True).data
+        result["image_count"] = image_count
+        return self.success(result)

@@ -55,8 +55,8 @@
           <el-input v-model="importForm.description" type="textarea" :rows="2"/>
         </el-form-item>
         <el-form-item label="导入文件">
-          <input type="file" accept=".txt,.json" @change="onFileChange"/>
-          <span class="hint">支持 .txt（模板文本）或 .json 文件</span>
+          <input type="file" accept=".txt,.json,.zip" @change="onFileChange"/>
+          <span class="hint">支持 .txt / .json / .zip（zip 内含 questions.json + images/ 图片目录）</span>
         </el-form-item>
         <el-form-item label="内容">
           <el-input v-model="importForm.content" type="textarea" :rows="12"
@@ -198,6 +198,7 @@
         importVisible: false,
         importing: false,
         importForm: {title: '', description: '', category_id: '', content: ''},
+        zipFile: null,
         categoryVisible: false,
         newCategory: '',
         viewVisible: false,
@@ -248,11 +249,20 @@
       },
       openImport () {
         this.importForm = {title: '', description: '', category_id: '', content: ''}
+        this.zipFile = null
         this.importVisible = true
       },
       onFileChange (event) {
         const file = event.target.files[0]
         if (!file) return
+        if (/\.zip$/i.test(file.name)) {
+          this.zipFile = file
+          if (!this.importForm.title) {
+            this.importForm.title = file.name.replace(/\.zip$/i, '')
+          }
+          return
+        }
+        this.zipFile = null
         const reader = new FileReader()
         reader.onload = () => {
           this.importForm.content = reader.result
@@ -271,6 +281,28 @@
           '[填空] 1+1=__，首都是__。\n答案：2; 北京|Beijing\n分值：10'
       },
       doImport () {
+        if (this.zipFile) {
+          this.importing = true
+          const formData = new FormData()
+          formData.append('file', this.zipFile)
+          if (this.importForm.title) formData.append('title', this.importForm.title.trim())
+          if (this.importForm.description) formData.append('description', this.importForm.description)
+          if (this.importForm.category_id) formData.append('category_id', this.importForm.category_id)
+          api.importPaperZip(formData).then(res => {
+            this.importing = false
+            this.importVisible = false
+            this.zipFile = null
+            const data = res.data.data || {}
+            this.$success('导入成功：' + (data.question_count || 0) + ' 道题，图片 ' +
+              (data.image_count || 0) + ' 张')
+            this.loadPapers()
+            this.loadCategories()
+            this.page = 1
+          }, () => {
+            this.importing = false
+          })
+          return
+        }
         if (!this.importForm.title.trim()) {
           this.$error('请填写试卷标题')
           return
