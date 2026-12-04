@@ -55,7 +55,7 @@
           <el-input v-model="importForm.description" type="textarea" :rows="2"/>
         </el-form-item>
         <el-form-item label="导入文件">
-          <input type="file" accept=".txt,.json,.zip" @change="onFileChange"/>
+          <input type="file" accept=".txt,.json,.zip,application/zip,application/x-zip-compressed" @change="onFileChange"/>
           <span class="hint">支持 .txt / .json / .zip（zip 内含 questions.json + images/ 图片目录）</span>
         </el-form-item>
         <el-form-item label="内容">
