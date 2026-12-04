@@ -990,6 +990,16 @@
       border-radius: 4px;
       padding: 14px 18px;
       margin-bottom: 14px;
+      img {
+        max-width: 100%;
+        height: auto;
+        vertical-align: middle;
+      }
+      /deep/ .q-options img,
+      /deep/ .q-body img {
+        max-height: 120px;
+        width: auto;
+      }
       .question-head {
         display: flex;
         align-items: center;

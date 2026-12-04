@@ -464,6 +464,15 @@
   .q-item {
     border-bottom: 1px solid #eee;
     padding: 10px 0;
+    img {
+      max-width: 100%;
+      height: auto;
+      vertical-align: middle;
+    }
+    /deep/ .q-options img {
+      max-height: 120px;
+      width: auto;
+    }
     .q-title {
       font-size: 14px;
       margin-bottom: 6px;
