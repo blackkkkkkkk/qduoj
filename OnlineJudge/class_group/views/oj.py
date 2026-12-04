@@ -1955,11 +1955,16 @@ class PaperSubmissionListAPI(APIView):
         except ValueError:
             limit, offset = 20, 0
         queryset = ClassPaperSubmission.objects.select_related("paper", "user")
-        is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
-        if not is_admin:
+        can_view_all = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        if not can_view_all:
+            can_view_all = ClassInfo.objects.filter(
+                Q(created_by_id=request.user.id) |
+                Q(members__user_id=request.user.id, members__role=ClassMemberRole.TEACHER)
+            ).exists()
+        if not can_view_all:
             queryset = queryset.filter(user=request.user)
         username = request.GET.get("username")
-        if is_admin and username:
+        if can_view_all and username:
             queryset = queryset.filter(user__username__icontains=username)
         total = queryset.count()
         results = []
@@ -1994,8 +1999,13 @@ class PaperSubmissionDetailAPI(APIView):
         paper = submission.paper
         teacher = paper.class_info_id is not None and is_teacher(
             request.user, paper.class_info)
-        is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
-        if submission.user_id != request.user.id and not teacher and not is_admin:
+        can_view_all = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        if not can_view_all:
+            can_view_all = ClassInfo.objects.filter(
+                Q(created_by_id=request.user.id) |
+                Q(members__user_id=request.user.id, members__role=ClassMemberRole.TEACHER)
+            ).exists()
+        if submission.user_id != request.user.id and not teacher and not can_view_all:
             return self.error("No permission")
         detail_map = {}
         for item in submission.detail or []:
