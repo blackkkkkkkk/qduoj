@@ -499,10 +499,6 @@
         <span class="hud-value" id="hud-score">0</span>
       </div>
       <div class="hud-item">
-        <span class="hud-label">题目</span>
-        <span class="hud-value" id="hud-index" style="color:#fff">1</span>
-      </div>
-      <div class="hud-item">
         <span class="hud-label">剩余机会</span>
         <span class="lives" id="hud-lives"></span>
       </div>
@@ -512,7 +508,6 @@
 
     <div class="question-meta">
       <span class="tag" id="q-category">常识</span>
-      <span class="tag diff" id="q-diff">简单</span>
     </div>
 
     <div class="question-card" id="question-card">
@@ -706,7 +701,6 @@ function renderLives(){
 
 function updateHud(){
   $("#hud-score").textContent = state.score;
-  $("#hud-index").textContent = Math.min(state.index + 1, state.queue.length) + "/" + state.queue.length;
   $("#progress-bar").style.width = (state.index / state.queue.length * 100) + "%";
 }
 
@@ -721,7 +715,6 @@ function renderQuestion(){
   $("#progress-bar").style.width = (state.index / state.queue.length * 100) + "%";
 
   $("#q-category").textContent = q.cat;
-  $("#q-diff").textContent = q.d + "题";
 
   const textEl = $("#question-text");
   textEl.textContent = q.q;
