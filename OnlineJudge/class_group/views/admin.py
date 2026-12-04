@@ -6,6 +6,7 @@ import uuid
 import zipfile
 from datetime import timedelta
 
+from django.conf import settings
 from django.utils.dateparse import parse_datetime
 from django.utils.timezone import now
 
@@ -314,7 +315,7 @@ class AdminPaperZipImportAPI(APIView):
     """试卷 zip 导入：zip 内含题目 JSON（questions.json）与 images/ 图片目录。
 
     题目中通过相对路径（images/xxx.png）引用图片，导入时图片会保存到
-    /data/public/paper_images/<uuid>/ 并改写为可访问 URL。
+    {DATA_DIR}/public/paper_images/<uuid>/ 并改写为可访问 URL。
     """
 
     # multipart 请求由 Django 解析 POST/FILES，跳过 JSON body 解析
@@ -343,7 +344,7 @@ class AdminPaperZipImportAPI(APIView):
             return self.error("无法读取题目 JSON 文件")
 
         image_dir_name = uuid.uuid4().hex
-        image_dir = os.path.join("/data/public/paper_images", image_dir_name)
+        image_dir = os.path.join(settings.DATA_DIR, "public", "paper_images", image_dir_name)
         os.makedirs(image_dir, exist_ok=True)
         url_prefix = "/public/paper_images/" + image_dir_name + "/"
         image_exts = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp")
