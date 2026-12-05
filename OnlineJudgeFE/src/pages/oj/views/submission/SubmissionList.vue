@@ -39,7 +39,7 @@
         <Pagination :total="total" :page-size="limit" @on-change="changeRoute" :current.sync="page"></Pagination>
       </Panel>
 
-      <Panel shadow style="margin-top: 16px">
+      <Panel v-if="showPaperRecords" shadow style="margin-top: 16px">
         <div slot="title">试卷提交记录</div>
         <Table :columns="paperColumns" :data="paperSubmissions" :loading="paperLoading"></Table>
         <Pagination v-if="paperTotal > paperLimit" :total="paperTotal" :page-size="paperLimit"
@@ -258,6 +258,13 @@
         ],
         paperDetailVisible: false,
         paperDetail: {}
+      }
+    },
+    computed: {
+      showPaperRecords () {
+        const isAdmin = this.$store.getters.isAdminRole || this.$store.getters.isSuperAdmin
+        const inContest = !!this.contestID || !!this.$route.query.contest_id
+        return isAdmin && !inContest
       }
     },
     mounted () {
