@@ -75,7 +75,7 @@
           offset: (page - 1) * this.limit,
           limit: this.limit
         }
-        axios.get('/api/problem', {params}).then(res => {
+        axios.get('/problem', {params}).then(res => {
           this.loading = false
           let data = res.data.data || {}
           this.total = data.total || 0

@@ -1256,22 +1256,43 @@ class ClassPaperAPI(APIView):
         serializer_class = PaperQuestionSerializer if teacher else PaperStudentQuestionSerializer
         data["questions"] = serializer_class(paper.questions.all(), many=True).data
         submissions = ClassPaperSubmission.objects.filter(paper=paper, user=request.user)
-        best_submission = submissions.order_by("-score").first()
+        can_see_score = True
+        if contest is not None:
+            can_see_score = bool(
+                request.user.is_super_admin() or
+                request.user.can_mgmt_all_problem() or
+                contest.created_by_id == request.user.id)
+        data["can_see_score"] = can_see_score
         latest_submission = submissions.order_by("-create_time").first()
-        data["my_best"] = best_submission.score if best_submission else None
-        data["my_submissions"] = submissions.count()
-        if latest_submission:
-            data["my_latest"] = {
-                "id": latest_submission.id,
-                "score": latest_submission.score,
-                "create_time": latest_submission.create_time.isoformat(),
-                "answers": latest_submission.answers,
-                "detail": latest_submission.detail,
-            }
-        data["my_records"] = [
-            {"id": item.id, "score": item.score, "create_time": item.create_time.isoformat()}
-            for item in submissions.order_by("-create_time")[:20]
-        ]
+        if can_see_score:
+            best_submission = submissions.order_by("-score").first()
+            data["my_best"] = best_submission.score if best_submission else None
+            data["my_submissions"] = submissions.count()
+            if latest_submission:
+                data["my_latest"] = {
+                    "id": latest_submission.id,
+                    "score": latest_submission.score,
+                    "create_time": latest_submission.create_time.isoformat(),
+                    "answers": latest_submission.answers,
+                    "detail": latest_submission.detail,
+                }
+            data["my_records"] = [
+                {"id": item.id, "score": item.score,
+                 "create_time": item.create_time.isoformat()}
+                for item in submissions.order_by("-create_time")[:20]
+            ]
+        else:
+            data["my_best"] = None
+            data["my_submissions"] = submissions.count()
+            if latest_submission:
+                data["my_latest"] = {
+                    "id": latest_submission.id,
+                    "create_time": latest_submission.create_time.isoformat(),
+                }
+            data["my_records"] = [
+                {"id": item.id, "create_time": item.create_time.isoformat()}
+                for item in submissions.order_by("-create_time")[:20]
+            ]
         return self.success(data)
 
     @login_required
@@ -1431,11 +1452,22 @@ class ClassPaperSubmitAPI(APIView):
         score, detail = grade_paper(paper, answers)
         submission = ClassPaperSubmission.objects.create(
             paper=paper, user=request.user, answers=answers, score=score, detail=detail)
+        can_see_score = True
+        if contest is not None:
+            can_see_score = bool(
+                request.user.is_super_admin() or
+                request.user.can_mgmt_all_problem() or
+                contest.created_by_id == request.user.id)
+        if can_see_score:
+            return self.success({
+                "id": submission.id,
+                "score": score,
+                "total_score": sum(item.score for item in paper.questions.all()),
+                "detail": detail,
+                "create_time": submission.create_time.isoformat(),
+            })
         return self.success({
             "id": submission.id,
-            "score": score,
-            "total_score": sum(item.score for item in paper.questions.all()),
-            "detail": detail,
             "create_time": submission.create_time.isoformat(),
         })
 

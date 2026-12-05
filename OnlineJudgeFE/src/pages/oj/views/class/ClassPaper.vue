@@ -105,7 +105,7 @@
             </div>
           </template>
 
-          <template v-else>
+          <template v-else-if="showResult && canSeeScore">
             <Alert type="success" show-icon>
               本次得分：<b>{{ result.score }}</b> / {{ result.total_score }}
               <span v-if="paper.my_best !== null && paper.my_best !== undefined">
@@ -138,6 +138,12 @@
               <Alert v-else type="warning" style="display: inline-block">比赛模式只能提交一次，如需重新提交请联系老师解锁</Alert>
             </div>
           </template>
+
+          <template v-else-if="showResult">
+            <Alert type="success" show-icon>
+              提交成功，等待老师评阅。
+            </Alert>
+          </template>
         </template>
 
         <template v-if="!isTeacher && myRecords.length">
@@ -153,18 +159,23 @@
 
       <Modal v-model="resultVisible" class-name="paper-result-modal" :footer-hide="true" width="420">
         <div class="pr-card">
-          <div class="pr-badge" :class="result && result.score >= result.total_score ? 'ok' : 'warn'">
-            {{ result && result.score >= result.total_score ? 'PASS' : 'SCORE' }}
+          <div class="pr-badge" :class="canSeeScore && result && result.score >= result.total_score ? 'ok' : 'warn'">
+            {{ canSeeScore ? (result && result.score >= result.total_score ? 'PASS' : 'SCORE') : 'OK' }}
           </div>
-          <h2 class="pr-score">{{ result ? result.score : 0 }} <span>/ {{ result ? result.total_score : 0 }}</span></h2>
-          <p class="pr-sub">本次得分
-            <span v-if="paper.my_best !== null && paper.my_best !== undefined">
-              （历史最好 {{ paper.my_best }} 分）
-            </span>
+          <h2 class="pr-score" v-if="canSeeScore">{{ result ? result.score : 0 }} <span>/ {{ result ? result.total_score : 0 }}</span></h2>
+          <h2 class="pr-score" v-else>提交成功</h2>
+          <p class="pr-sub">
+            <template v-if="canSeeScore">本次得分
+              <span v-if="paper.my_best !== null && paper.my_best !== undefined">
+                （历史最好 {{ paper.my_best }} 分）
+              </span>
+            </template>
+            <template v-else>等待老师评阅</template>
           </p>
           <div class="pr-actions">
-            <Button type="primary" long @click="resultVisible = false">查看详情</Button>
-            <Button long style="margin-top: 8px" @click="retry(); resultVisible = false">再次作答</Button>
+            <Button type="primary" long @click="resultVisible = false">关闭</Button>
+            <Button v-if="canRetry" long style="margin-top: 8px"
+                    @click="retry(); resultVisible = false">再次作答</Button>
           </div>
         </div>
       </Modal>
@@ -287,6 +298,7 @@
         answers: {},
         result: null,
         resultVisible: false,
+        canSeeScore: true,
         myRecords: [],
         recordColumns: [
           {title: '提交时间', width: 200, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
@@ -373,10 +385,12 @@
         this.contestId = this.$route.query.contest_id || undefined
         api.getClassPaper(this.$route.params.paperId, this.exerciseId, this.contestId).then(res => {
           this.paper = res.data.data
+          this.canSeeScore = this.paper.can_see_score !== false
           this.questions = this.paper.questions || []
           this.myRecords = this.paper.my_records || []
           this.resetAnswers()
-          if (this.paper.my_latest && !localStorage.getItem(this.retryCacheKey())) {
+          if (this.paper.my_latest && this.paper.my_latest.detail &&
+              !localStorage.getItem(this.retryCacheKey())) {
             this.result = {
               score: this.paper.my_latest.score,
               total_score: this.totalScore,
@@ -397,6 +411,8 @@
                 this.answers[q.id] = value
               }
             })
+            this.showResult = true
+          } else if (this.paper.my_latest) {
             this.showResult = true
           }
           if (this.paper.can_manage || this.paper.can_view_scores) {
