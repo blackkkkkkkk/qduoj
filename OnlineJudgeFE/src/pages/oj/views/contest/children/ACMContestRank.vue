@@ -123,6 +123,12 @@
             render: (h, params) => {
               return h('span', this.parseTotalTime(params.row.total_time))
             }
+          },
+          {
+            title: '试卷分',
+            align: 'center',
+            width: 100,
+            render: (h, params) => h('span', params.row.paper_score || 0)
           }
         ],
         dataRank: [],

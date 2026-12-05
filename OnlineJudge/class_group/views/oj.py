@@ -1451,7 +1451,8 @@ class ClassPaperSubmitAPI(APIView):
         answers = data.get("answers") or {}
         score, detail = grade_paper(paper, answers)
         submission = ClassPaperSubmission.objects.create(
-            paper=paper, user=request.user, answers=answers, score=score, detail=detail)
+            paper=paper, user=request.user, answers=answers, score=score, detail=detail,
+            contest=contest)
         can_see_score = True
         if contest is not None:
             can_see_score = bool(
@@ -2206,15 +2207,73 @@ class ClassPaperSubmissionListAPI(APIView):
             is_teacher(request.user, paper.class_info))
         if not allowed:
             return self.error("No permission")
-        results = []
-        for item in ClassPaperSubmission.objects.filter(
-                paper=paper).select_related("user").order_by("-create_time")[:200]:
-            results.append({
-                "id": item.id,
-                "user_id": item.user_id,
-                "username": item.user.username,
-                "score": item.score,
-                "unlocked": item.unlocked,
-                "create_time": item.create_time.isoformat(),
-            })
+        queryset = ClassPaperSubmission.objects.filter(
+            paper=paper).select_related("user")
+        if contest_id:
+            queryset = queryset.filter(contest_id=contest_id)
+        rows = {}
+        for item in queryset.order_by("create_time"):
+            current = rows.get(item.user_id)
+            if current is None or item.score > current["score"]:
+                rows[item.user_id] = {
+                    "id": item.id,
+                    "user_id": item.user_id,
+                    "username": item.user.username,
+                    "score": item.score,
+                    "unlocked": item.unlocked,
+                    "create_time": item.create_time.isoformat(),
+                    "count": 1,
+                }
+            else:
+                current["count"] += 1
+                if item.unlocked:
+                    current["unlocked"] = True
+        results = sorted(rows.values(), key=lambda row: (-row["score"], row["username"]))
         return self.success({"results": results})
+
+
+
+class ContestPaperExportAPI(APIView):
+    """导出比赛试卷成绩（CSV，按分数降序）。"""
+
+    @login_required
+    def get(self, request):
+        contest = Contest.objects.filter(id=request.GET.get("contest_id")).first()
+        if not contest:
+            return self.error("Contest does not exist")
+        is_admin = (request.user.is_super_admin() or
+                    request.user.can_mgmt_all_problem() or
+                    request.user.admin_type in ("Admin", "Super Admin"))
+        if not is_admin and contest.created_by_id != request.user.id:
+            return self.error("No permission")
+        paper_links = list(contest.contest_papers.select_related("paper"))
+        paper_ids = [link.paper_id for link in paper_links]
+        rows = {}
+        if paper_ids:
+            for item in ClassPaperSubmission.objects.filter(
+                    contest=contest, paper_id__in=paper_ids).select_related("user"):
+                current = rows.get(item.user_id)
+                if current is None:
+                    current = rows[item.user_id] = {
+                        "username": item.user.username, "total": 0,
+                        "papers": {pid: 0 for pid in paper_ids}}
+                best = current["papers"].get(item.paper_id, 0)
+                if item.score > best:
+                    current["total"] += item.score - best
+                    current["papers"][item.paper_id] = item.score
+        sorted_rows = sorted(rows.values(), key=lambda row: -row["total"])
+        import csv
+        from django.http import HttpResponse
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = (
+            'attachment; filename="contest-%s-papers.csv"' % contest.id)
+        response.write("\ufeff")
+        writer = csv.writer(response)
+        header = ["排名", "学生", "试卷总分"]
+        header.extend([link.paper.title for link in paper_links])
+        writer.writerow(header)
+        for index, row in enumerate(sorted_rows, 1):
+            line = [index, row["username"], row["total"]]
+            line.extend([row["papers"].get(pid, 0) for pid in paper_ids])
+            writer.writerow(line)
+        return response

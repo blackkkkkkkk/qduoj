@@ -209,6 +209,9 @@ class ClassPaperSubmission(models.Model):
     detail = JSONField(default=list)
     # 比赛模式：提交后锁定；教师解锁后学生可重新提交
     unlocked = models.BooleanField(default=False)
+    # 比赛模式下的提交关联到比赛（用于比赛排名/提交记录过滤）
+    contest = models.ForeignKey("contest.Contest", related_name="paper_submissions",
+                                null=True, blank=True, on_delete=models.SET_NULL)
     create_time = models.DateTimeField(auto_now_add=True)
 
     class Meta:

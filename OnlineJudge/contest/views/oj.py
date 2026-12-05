@@ -9,10 +9,11 @@ from problem.models import Problem
 from utils.api import APIView, validate_serializer
 from utils.constants import CacheKey, CONTEST_PASSWORD_SESSION_KEY
 from utils.shortcuts import datetime2str, check_is_id
-from account.models import AdminType
+from account.models import AdminType, User
 from account.decorators import login_required, check_contest_permission, check_contest_password
 
 from utils.constants import ContestRuleType, ContestStatus
+from class_group.models import ClassPaperSubmission
 from ..models import ContestAnnouncement, Contest, OIContestRank, ACMContestRank
 from ..serializers import ContestAnnouncementSerializer
 from ..serializers import ContestSerializer, ContestPasswordVerifySerializer
@@ -142,6 +143,18 @@ class ContestRankAPI(APIView):
         else:
             serializer = ACMContestRankSerializer
 
+        # 比赛试卷成绩（每学生每试卷取最高分）
+        paper_scores = {}
+        for row in ClassPaperSubmission.objects.filter(contest=self.contest):
+            key = (row.user_id, row.paper_id)
+            if row.score > paper_scores.get(key, -1):
+                paper_scores[key] = row.score
+        per_user_papers = {}
+        for (user_id, paper_id), score in paper_scores.items():
+            entry = per_user_papers.setdefault(user_id, {"total": 0, "papers": {}})
+            entry["total"] += score
+            entry["papers"][str(paper_id)] = score
+
         if force_refresh == "1" and is_contest_admin:
             qs = self.get_rank()
         else:
@@ -153,6 +166,11 @@ class ContestRankAPI(APIView):
 
         if download_csv:
             data = serializer(qs, many=True, is_contest_admin=is_contest_admin).data
+            for item in data:
+                item["paper_score"] = per_user_papers.get(
+                    item["user"]["id"], {}).get("total", 0)
+            if self.contest.rule_type == ContestRuleType.OI:
+                data = sorted(data, key=lambda x: -(x["total_score"] + x["paper_score"]))
             contest_problems = Problem.objects.filter(contest=self.contest, visible=True).order_by("_id")
             problem_ids = [item.id for item in contest_problems]
 
@@ -170,7 +188,8 @@ class ContestRankAPI(APIView):
                     worksheet.write_string(index + 1, 0, str(item["user"]["id"]))
                     worksheet.write_string(index + 1, 1, item["user"]["username"])
                     worksheet.write_string(index + 1, 2, item["user"]["real_name"] or "")
-                    worksheet.write_string(index + 1, 3, str(item["total_score"]))
+                    worksheet.write_string(
+                        index + 1, 3, str(item["total_score"] + item.get("paper_score", 0)))
                     for k, v in item["submission_info"].items():
                         worksheet.write_string(index + 1, 4 + problem_ids.index(int(k)), str(v))
             else:
@@ -199,4 +218,36 @@ class ContestRankAPI(APIView):
 
         page_qs = self.paginate_data(request, qs)
         page_qs["results"] = serializer(page_qs["results"], many=True, is_contest_admin=is_contest_admin).data
+        for item in page_qs["results"]:
+            item["paper_score"] = per_user_papers.get(
+                item["user"]["id"], {}).get("total", 0)
+            if self.contest.rule_type == ContestRuleType.OI:
+                item["total_score"] = item["total_score"] + item["paper_score"]
+        if self.contest.rule_type == ContestRuleType.OI:
+            page_qs["results"].sort(key=lambda x: -x["total_score"])
+            existing_ids = {item["user"]["id"] for item in page_qs["results"]}
+            for user_id, entry in per_user_papers.items():
+                if user_id in existing_ids:
+                    continue
+                user = User.objects.filter(id=user_id).first()
+                if not user:
+                    continue
+                try:
+                    real_name = user.userprofile.real_name or ""
+                except Exception:  # noqa: BLE001
+                    real_name = ""
+                page_qs["results"].append({
+                    "user": {"id": user.id, "username": user.username,
+                             "real_name": real_name},
+                    "accepted_number": 0,
+                    "submission_number": 0,
+                    "total_time": 0,
+                    "total_score": entry["total"],
+                    "paper_score": entry["total"],
+                    "submission_info": {},
+                    "rank": 0,
+                })
+            page_qs["results"].sort(key=lambda x: -x["total_score"])
+            for index, item in enumerate(page_qs["results"], 1):
+                item["rank"] = index
         return self.success(page_qs)

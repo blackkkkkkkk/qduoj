@@ -86,6 +86,12 @@
             }
           },
           {
+            title: '试卷分',
+            align: 'center',
+            width: 100,
+            render: (h, params) => h('span', params.row.paper_score || 0)
+          },
+          {
             title: this.$i18n.t('m.Total_Score'),
             align: 'center',
             render: (h, params) => {

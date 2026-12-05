@@ -20,6 +20,9 @@
 
     <Modal v-model="submissionVisible" :title="'提交记录：' + (submissionPaper.title || '')"
            width="760" :footer-hide="true">
+      <div style="margin-bottom: 10px; text-align: right">
+        <Button size="small" type="primary" @click="exportScores">导出成绩（CSV）</Button>
+      </div>
       <Table :columns="submissionColumns" :data="submissions"
              :loading="submissionsLoading"></Table>
     </Modal>
@@ -43,6 +46,7 @@
         submissionColumns: [
           {title: '学生', key: 'username'},
           {title: '得分', width: 90, key: 'score'},
+          {title: '提交次数', width: 90, key: 'count'},
           {title: '提交时间', width: 170, render: (h, params) => h('span', new Date(params.row.create_time).toLocaleString())},
           {title: '状态', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.unlocked ? 'green' : 'orange'}
@@ -101,6 +105,9 @@
             }
           }
         })
+      },
+      exportScores () {
+        window.open('/api/class/paper/export?contest_id=' + this.$route.params.contestID)
       },
       openSubmissions (row) {
         this.submissionPaper = row
