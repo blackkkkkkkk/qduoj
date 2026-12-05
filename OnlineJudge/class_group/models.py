@@ -207,6 +207,8 @@ class ClassPaperSubmission(models.Model):
     answers = JSONField(default=dict)
     score = models.IntegerField(default=0)
     detail = JSONField(default=list)
+    # 比赛模式：提交后锁定；教师解锁后学生可重新提交
+    unlocked = models.BooleanField(default=False)
     create_time = models.DateTimeField(auto_now_add=True)
 
     class Meta:

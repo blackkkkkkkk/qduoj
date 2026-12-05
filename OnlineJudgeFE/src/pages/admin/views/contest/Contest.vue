@@ -77,6 +77,27 @@
           </el-col>
         </el-row>
       </el-form>
+      <div v-if="isEdit" class="paper-manage">
+        <el-divider content-position="left">比赛试卷</el-divider>
+        <el-table :data="papers" size="small">
+          <el-table-column prop="title" label="试卷"></el-table-column>
+          <el-table-column prop="question_count" label="题数" width="80"></el-table-column>
+          <el-table-column prop="total_score" label="总分" width="80"></el-table-column>
+          <el-table-column label="操作" width="100">
+            <template slot-scope="{row}">
+              <el-button size="mini" type="danger" @click="removePaper(row)">移除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div style="margin-top: 10px">
+          <el-select v-model="selectedPaperId" filterable placeholder="选择试卷库中的试卷"
+                     style="width: 320px">
+            <el-option v-for="item in paperOptions" :key="item.id" :label="item.title"
+                       :value="item.id"></el-option>
+          </el-select>
+          <el-button type="primary" style="margin-left: 8px" @click="addPaper">添加试卷</el-button>
+        </div>
+      </div>
       <save @click.native="saveContest"></save>
     </Panel>
   </div>
@@ -95,6 +116,10 @@
       return {
         title: 'Create Contest',
         disableRuleType: false,
+        isEdit: false,
+        papers: [],
+        paperOptions: [],
+        selectedPaperId: null,
         contest: {
           title: '',
           description: '',
@@ -134,14 +159,45 @@
         if (index !== -1) {
           this.contest.allowed_ip_ranges.splice(index, 1)
         }
+      },
+      loadPaperOptions () {
+        api.getAdminPapers({limit: 100, offset: 0}).then(res => {
+          this.paperOptions = (res.data.data || {}).results || []
+        }, () => {})
+      },
+      addPaper () {
+        if (!this.selectedPaperId) {
+          this.$error('请选择试卷')
+          return
+        }
+        api.addContestPaper({contest_id: this.$route.params.contestId,
+          paper_id: this.selectedPaperId}).then(() => {
+          this.$message.success('已添加')
+          this.selectedPaperId = null
+          this.refreshPapers()
+        }, () => {})
+      },
+      removePaper (row) {
+        api.removeContestPaper(this.$route.params.contestId, row.id).then(() => {
+          this.$message.success('已移除')
+          this.refreshPapers()
+        }, () => {})
+      },
+      refreshPapers () {
+        api.getContest(this.$route.params.contestId).then(res => {
+          this.papers = (res.data.data || {}).papers || []
+        }, () => {})
       }
     },
     mounted () {
       if (this.$route.name === 'edit-contest') {
         this.title = 'Edit Contest'
         this.disableRuleType = true
+        this.isEdit = true
+        this.loadPaperOptions()
         api.getContest(this.$route.params.contestId).then(res => {
           let data = res.data.data
+          this.papers = data.papers || []
           let ranges = []
           for (let v of data.allowed_ip_ranges) {
             ranges.push({value: v})

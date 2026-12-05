@@ -6,7 +6,7 @@ from ipaddress import ip_network
 import dateutil.parser
 from django.http import FileResponse
 
-from account.decorators import check_contest_permission, ensure_created_by
+from account.decorators import check_contest_permission, ensure_created_by, admin_role_required
 from account.models import User
 from submission.models import Submission, JudgeStatus
 from utils.api import APIView, validate_serializer
@@ -14,7 +14,8 @@ from utils.cache import cache
 from utils.constants import CacheKey
 from utils.shortcuts import rand_str
 from utils.tasks import delete_files
-from ..models import Contest, ContestAnnouncement, ACMContestRank
+from class_group.models import ClassPaper
+from ..models import Contest, ContestAnnouncement, ACMContestRank, ContestPaper
 from ..serializers import (ContestAnnouncementSerializer, ContestAdminSerializer,
                            CreateConetestSeriaizer, CreateContestAnnouncementSerializer,
                            EditConetestSeriaizer, EditContestAnnouncementSerializer,
@@ -74,7 +75,17 @@ class ContestAPI(APIView):
             try:
                 contest = Contest.objects.get(id=contest_id)
                 ensure_created_by(contest, request.user)
-                return self.success(ContestAdminSerializer(contest).data)
+                data = ContestAdminSerializer(contest).data
+                data["papers"] = [
+                    {
+                        "id": link.paper_id,
+                        "title": link.paper.title,
+                        "question_count": link.paper.questions.count(),
+                        "total_score": sum(item.score for item in link.paper.questions.all()),
+                    }
+                    for link in contest.contest_papers.select_related("paper")
+                ]
+                return self.success(data)
             except Contest.DoesNotExist:
                 return self.error("Contest does not exist")
 
@@ -239,3 +250,32 @@ class DownloadContestSubmissions(APIView):
         resp["Content-Type"] = "application/zip"
         resp["Content-Disposition"] = f"attachment;filename={os.path.basename(zip_path)}"
         return resp
+
+
+
+class ContestPaperAPI(APIView):
+    """比赛添加/移除试卷。"""
+
+    @admin_role_required
+    def post(self, request):
+        contest = Contest.objects.filter(id=request.data.get("contest_id")).first()
+        if not contest:
+            return self.error("Contest does not exist")
+        ensure_created_by(contest, request.user)
+        paper = ClassPaper.objects.filter(id=request.data.get("paper_id")).first()
+        if not paper:
+            return self.error("Paper does not exist")
+        ContestPaper.objects.get_or_create(
+            contest=contest, paper=paper,
+            defaults={"order_index": contest.contest_papers.count()})
+        return self.success()
+
+    @admin_role_required
+    def delete(self, request):
+        contest = Contest.objects.filter(id=request.GET.get("contest_id")).first()
+        if not contest:
+            return self.error("Contest does not exist")
+        ensure_created_by(contest, request.user)
+        ContestPaper.objects.filter(contest=contest,
+                                    paper_id=request.GET.get("paper_id")).delete()
+        return self.success()

@@ -484,8 +484,8 @@ export default {
   createClassPaper (data) {
     return ajax('class/paper', 'post', {data})
   },
-  getClassPaper (id, exerciseId) {
-    return ajax('class/paper', 'get', {params: {id, exercise_id: exerciseId}})
+  getClassPaper (id, exerciseId, contestId) {
+    return ajax('class/paper', 'get', {params: {id, exercise_id: exerciseId, contest_id: contestId}})
   },
   updateClassPaper (data) {
     return ajax('class/paper', 'put', {data})
@@ -501,6 +501,14 @@ export default {
   },
   deletePaperQuestion (id) {
     return ajax('class/paper/question', 'delete', {params: {id}})
+  },
+  getContestPaperSubmissions (paperId, contestId) {
+    return ajax('class/paper/submissions', 'get',
+      {params: {paper_id: paperId, contest_id: contestId}})
+  },
+  unlockPaperSubmission (paperId, userId, contestId) {
+    return ajax('class/paper/unlock', 'post',
+      {data: {paper_id: paperId, user_id: userId, contest_id: contestId}})
   },
   submitPaper (data) {
     return ajax('class/paper/submit', 'post', {data})

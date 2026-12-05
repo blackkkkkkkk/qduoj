@@ -153,6 +153,13 @@ export default {
       }
     })
   },
+  addContestPaper (data) {
+    return ajax('admin/contest/paper', 'post', {data})
+  },
+  removeContestPaper (contestId, paperId) {
+    return ajax('admin/contest/paper', 'delete',
+      {params: {contest_id: contestId, paper_id: paperId}})
+  },
   createContest (data) {
     return ajax('admin/contest', 'post', {
       data

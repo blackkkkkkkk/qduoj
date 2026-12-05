@@ -99,3 +99,16 @@ class ContestAnnouncement(models.Model):
     class Meta:
         db_table = "contest_announcement"
         ordering = ("-create_time",)
+
+class ContestPaper(models.Model):
+    """比赛关联的试卷（创建比赛后可添加试卷库中的试卷）。"""
+    contest = models.ForeignKey(Contest, related_name="contest_papers",
+                                on_delete=models.CASCADE)
+    paper = models.ForeignKey("class_group.ClassPaper", related_name="contest_links",
+                              on_delete=models.CASCADE)
+    order_index = models.IntegerField(default=0)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "contest_paper"
+        ordering = ("order_index", "id")

@@ -290,6 +290,7 @@ class SubmitPaperSerializer(serializers.Serializer):
     paper_id = serializers.IntegerField()
     answers = serializers.DictField(required=False, default=dict)
     exercise_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    contest_id = serializers.IntegerField(required=False, allow_null=True, default=None)
 
 
 class PaperCategorySerializer(serializers.ModelSerializer):

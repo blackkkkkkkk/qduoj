@@ -43,6 +43,16 @@ class ContestAPI(APIView):
             return self.error("Contest does not exist")
         data = ContestSerializer(contest).data
         data["now"] = datetime2str(now())
+        data["papers"] = [
+            {
+                "id": link.paper_id,
+                "title": link.paper.title,
+                "question_count": link.paper.questions.count(),
+                "total_score": sum(item.score for item in link.paper.questions.all()),
+            }
+            for link in contest.contest_papers.select_related("paper")
+            if link.paper.visible
+        ]
         return self.success(data)
 
 

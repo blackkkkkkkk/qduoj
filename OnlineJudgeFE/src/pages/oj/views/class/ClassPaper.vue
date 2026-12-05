@@ -134,7 +134,8 @@
               </div>
             </div>
             <div class="submit-bar">
-              <Button type="primary" @click="retry">再次作答</Button>
+              <Button v-if="canRetry" type="primary" @click="retry">再次作答</Button>
+              <Alert v-else type="warning" style="display: inline-block">比赛模式只能提交一次，如需重新提交请联系老师解锁</Alert>
             </div>
           </template>
         </template>
@@ -280,6 +281,7 @@
     data () {
       return {
         exerciseId: undefined,
+        contestId: undefined,
         paper: {},
         questions: [],
         answers: {},
@@ -329,6 +331,9 @@
       }
     },
     computed: {
+      canRetry () {
+        return !this.contestId || this.isTeacher
+      },
       isTeacher () {
         return !!this.paper.can_manage
       },
@@ -365,7 +370,8 @@
       },
       load () {
         this.exerciseId = this.$route.query.exercise_id || undefined
-        api.getClassPaper(this.$route.params.paperId, this.exerciseId).then(res => {
+        this.contestId = this.$route.query.contest_id || undefined
+        api.getClassPaper(this.$route.params.paperId, this.exerciseId, this.contestId).then(res => {
           this.paper = res.data.data
           this.questions = this.paper.questions || []
           this.myRecords = this.paper.my_records || []
@@ -556,7 +562,7 @@
       },
       doSubmit (payload) {
         this.submitting = true
-        api.submitPaper({paper_id: this.paper.id, exercise_id: this.exerciseId, answers: payload}).then(res => {
+        api.submitPaper({paper_id: this.paper.id, exercise_id: this.exerciseId, contest_id: this.contestId, answers: payload}).then(res => {
           this.submitting = false
           this.result = res.data.data
           this.showResult = true
@@ -564,7 +570,7 @@
           this.$info('得分 ' + this.result.score + ' / ' + this.result.total_score)
           this.stopExamTimer()
           this.clearPaperCaches()
-          api.getClassPaper(this.paper.id, this.exerciseId).then(detail => {
+          api.getClassPaper(this.paper.id, this.exerciseId, this.contestId).then(detail => {
             this.paper = detail.data.data
           }, () => {})
         }, () => {

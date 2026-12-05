@@ -1,6 +1,6 @@
 from django.conf.urls import url
 
-from ..views.oj import (PaperSubmissionListAPI, PaperSubmissionDetailAPI, ExercisePaperSubmissionListAPI, MyClassListAPI, PublicClassListAPI, ClassAPI, ClassJoinAPI,
+from ..views.oj import (ClassPaperUnlockAPI, ClassPaperSubmissionListAPI, PaperSubmissionListAPI, PaperSubmissionDetailAPI, ExercisePaperSubmissionListAPI, MyClassListAPI, PublicClassListAPI, ClassAPI, ClassJoinAPI,
                         ClassLeaveAPI, ClassMemberListAPI, ClassMemberAddAPI,
                         ClassMemberEditAPI, ClassMemberRemoveAPI,
                         ClassExerciseListAPI, ClassExerciseAPI, ClassExerciseProblemAPI,
@@ -63,6 +63,8 @@ urlpatterns = [
     url(r"^class/paper/?$", ClassPaperAPI.as_view(), name="class_paper_api"),
     url(r"^class/paper/question/?$", ClassPaperQuestionAPI.as_view(), name="class_paper_question_api"),
     url(r"^class/paper/submit/?$", ClassPaperSubmitAPI.as_view(), name="class_paper_submit_api"),
+    url(r"^class/paper/unlock/?$", ClassPaperUnlockAPI.as_view(), name="class_paper_unlock_api"),
+    url(r"^class/paper/submissions/?$", ClassPaperSubmissionListAPI.as_view(), name="class_paper_submission_list_api"),
     url(r"^class/paper/submissions/?$", ClassPaperSubmissionsAPI.as_view(),
         name="class_paper_submissions_api"),
     url(r"^class/exercise_paper/?$", ClassExercisePaperAPI.as_view(),

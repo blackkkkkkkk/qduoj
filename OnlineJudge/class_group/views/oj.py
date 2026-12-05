@@ -14,6 +14,7 @@ from django.utils.timezone import now
 from account.decorators import login_required, admin_role_required
 from account.models import User
 from judge.tasks import judge_task
+from contest.models import Contest
 from problem.models import Problem
 from submission.models import Submission
 from utils.api import APIView, validate_serializer
@@ -1204,19 +1205,30 @@ class ClassPaperAPI(APIView):
         if not paper:
             return self.error("Paper does not exist")
         exercise = None
+        contest = None
         if paper.class_info_id is None:
-            # 全局试卷（管理员后台导入），只能通过班级题单访问
+            # 全局试卷：通过班级题单或比赛访问
             exercise = get_exercise(request.GET.get("exercise_id"))
-            if not exercise or not exercise.exercise_papers.filter(paper=paper).exists():
-                return self.error("Paper does not exist")
-            class_info = exercise.class_info
-            is_class_teacher = is_teacher(request.user, class_info)
-            if not (get_member(request.user, class_info) or is_class_teacher):
-                return self.error("You are not a member of this class")
+            if exercise:
+                if not exercise.exercise_papers.filter(paper=paper).exists():
+                    return self.error("Paper does not exist")
+                class_info = exercise.class_info
+                is_class_teacher = is_teacher(request.user, class_info)
+                if not (get_member(request.user, class_info) or is_class_teacher):
+                    return self.error("You are not a member of this class")
+                teacher = False
+                can_view_scores = is_class_teacher
+            else:
+                contest_id = request.GET.get("contest_id")
+                contest = Contest.objects.filter(
+                    id=contest_id, visible=True).first() if contest_id else None
+                if not contest or not contest.contest_papers.filter(paper=paper).exists():
+                    return self.error("Paper does not exist")
+                class_info = None
+                teacher = False
+                can_view_scores = False
             if not paper.visible:
                 return self.error("Paper does not exist")
-            teacher = False
-            can_view_scores = is_class_teacher
         else:
             class_info = paper.class_info
             teacher = is_teacher(request.user, class_info)
@@ -1227,13 +1239,20 @@ class ClassPaperAPI(APIView):
                 if not paper.visible:
                     return self.error("Paper does not exist")
         data = PaperListSerializer(paper).data
-        data["class_id"] = class_info.id
-        data["class_name"] = class_info.name
+        if class_info:
+            data["class_id"] = class_info.id
+            data["class_name"] = class_info.name
+        else:
+            data["class_id"] = None
+            data["class_name"] = ""
         data["can_manage"] = teacher
         data["can_view_scores"] = can_view_scores
         if exercise:
             data["exercise_id"] = exercise.id
             data["exercise_title"] = exercise.title
+        if contest:
+            data["contest_id"] = contest.id
+            data["contest_title"] = contest.title
         serializer_class = PaperQuestionSerializer if teacher else PaperStudentQuestionSerializer
         data["questions"] = serializer_class(paper.questions.all(), many=True).data
         submissions = ClassPaperSubmission.objects.filter(paper=paper, user=request.user)
@@ -1361,19 +1380,41 @@ class ClassPaperSubmitAPI(APIView):
         if not paper:
             return self.error("Paper does not exist")
         exercise = None
+        contest = None
         if paper.class_info_id is None:
             exercise = get_exercise(data.get("exercise_id"))
-            if not exercise or not exercise.exercise_papers.filter(paper=paper).exists():
-                return self.error("Paper does not exist")
-            class_info = exercise.class_info
-            if not (get_member(request.user, class_info) or is_teacher(request.user, class_info)):
-                return self.error("You are not a member of this class")
-            if not paper.visible:
-                return self.error("Paper does not exist")
-            if paper.status == ExerciseStatus.NOT_START:
-                return self.error("Paper has not started")
-            if paper.status == ExerciseStatus.ENDED:
-                return self.error("Paper has ended")
+            if exercise:
+                if not exercise.exercise_papers.filter(paper=paper).exists():
+                    return self.error("Paper does not exist")
+                class_info = exercise.class_info
+                if not (get_member(request.user, class_info) or is_teacher(request.user, class_info)):
+                    return self.error("You are not a member of this class")
+                if not paper.visible:
+                    return self.error("Paper does not exist")
+                if paper.status == ExerciseStatus.NOT_START:
+                    return self.error("Paper has not started")
+                if paper.status == ExerciseStatus.ENDED:
+                    return self.error("Paper has ended")
+            else:
+                contest_id = data.get("contest_id")
+                contest = Contest.objects.filter(
+                    id=contest_id, visible=True).first() if contest_id else None
+                if not contest or not contest.contest_papers.filter(paper=paper).exists():
+                    return self.error("Paper does not exist")
+                if not paper.visible:
+                    return self.error("Paper does not exist")
+                is_admin = (request.user.is_super_admin() or
+                            request.user.can_mgmt_all_problem())
+                if not is_admin:
+                    cur = now()
+                    if contest.start_time and cur < contest.start_time:
+                        return self.error("The contest has not started")
+                    if contest.end_time and cur > contest.end_time:
+                        return self.error("The contest has ended")
+                    if ClassPaperSubmission.objects.filter(
+                            paper=paper, user=request.user).exclude(
+                            unlocked=True).exists():
+                        return self.error("比赛模式只能提交一次，如需重做请联系老师解锁")
         else:
             class_info = paper.class_info
             teacher = is_teacher(request.user, class_info)
@@ -2082,3 +2123,64 @@ class ExercisePaperSubmissionListAPI(APIView):
                 "create_time": item.create_time.isoformat(),
             })
         return self.success({"results": results, "total": total})
+
+
+
+class ClassPaperUnlockAPI(APIView):
+    """教师解锁学生的试卷提交（解锁后学生可重新提交）。"""
+
+    @login_required
+    def post(self, request):
+        paper = get_paper(request.data.get("paper_id"))
+        if not paper:
+            return self.error("Paper does not exist")
+        is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        contest = None
+        contest_id = request.data.get("contest_id")
+        if contest_id:
+            contest = Contest.objects.filter(id=contest_id).first()
+        allowed = is_admin or (
+            contest and contest.created_by_id == request.user.id) or (
+            paper.class_info_id is not None and
+            is_teacher(request.user, paper.class_info))
+        if not allowed:
+            return self.error("No permission")
+        user_id = request.data.get("user_id")
+        if not user_id:
+            return self.error("user_id is required")
+        ClassPaperSubmission.objects.filter(
+            paper=paper, user_id=user_id).update(unlocked=True)
+        return self.success()
+
+
+class ClassPaperSubmissionListAPI(APIView):
+    """教师查看某试卷的学生提交记录（含锁定状态）。"""
+
+    @login_required
+    def get(self, request):
+        paper = get_paper(request.GET.get("paper_id"))
+        if not paper:
+            return self.error("Paper does not exist")
+        is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        contest = None
+        contest_id = request.GET.get("contest_id")
+        if contest_id:
+            contest = Contest.objects.filter(id=contest_id).first()
+        allowed = is_admin or (
+            contest and contest.created_by_id == request.user.id) or (
+            paper.class_info_id is not None and
+            is_teacher(request.user, paper.class_info))
+        if not allowed:
+            return self.error("No permission")
+        results = []
+        for item in ClassPaperSubmission.objects.filter(
+                paper=paper).select_related("user").order_by("-create_time")[:200]:
+            results.append({
+                "id": item.id,
+                "user_id": item.user_id,
+                "username": item.user.username,
+                "score": item.score,
+                "unlocked": item.unlocked,
+                "create_time": item.create_time.isoformat(),
+            })
+        return self.success({"results": results})

@@ -27,6 +27,10 @@
               </div>
             </Panel>
             <Table :columns="columns" :data="contest_table" disabled-hover style="margin-bottom: 40px;"></Table>
+            <Panel v-if="contest.papers && contest.papers.length" shadow style="margin-bottom: 40px">
+              <div slot="title">试卷</div>
+              <Table :columns="paperColumns" :data="contest.papers" disabled-hover></Table>
+            </Panel>
           </div>
         </template>
       </div>
@@ -72,6 +76,12 @@
         </VerticalMenu-item>
       </VerticalMenu>
     </div>
+
+    <Modal v-model="submissionVisible" :title="'提交记录：' + (submissionPaper.title || '')"
+           width="760" :footer-hide="true">
+      <Table :columns="submissionColumns" :data="submissions"
+             :loading="submissionsLoading"></Table>
+    </Modal>
   </div>
 </template>
 
@@ -93,6 +103,41 @@
         btnLoading: false,
         contestID: '',
         contestPassword: '',
+        submissionVisible: false,
+        submissionsLoading: false,
+        submissions: [],
+        submissionPaper: {},
+        submissionColumns: [
+          {title: '学生', key: 'username'},
+          {title: '得分', width: 90, key: 'score'},
+          {title: '提交时间', width: 170, render: (h, params) => h('span', new Date(params.row.create_time).toLocaleString())},
+          {title: '状态', width: 100, render: (h, params) => h('Tag', {
+            props: {color: params.row.unlocked ? 'green' : 'orange'}
+          }, params.row.unlocked ? '已解锁' : '已锁定')},
+          {title: '操作', width: 100, render: (h, params) => h('Button', {
+            props: {size: 'small'},
+            on: {click: () => this.unlockSubmission(params.row)}
+          }, '解锁')}
+        ],
+        paperColumns: [
+          {title: '试卷', key: 'title'},
+          {title: '题数', width: 90, render: (h, params) => h('span', params.row.question_count || 0)},
+          {title: '总分', width: 90, render: (h, params) => h('span', params.row.total_score || 0)},
+          {title: '操作', width: 220, render: (h, params) => {
+            const buttons = [h('Button', {
+              props: {type: 'primary', size: 'small'},
+              on: {click: () => this.goPaper(params.row)}
+            }, '开始答题')]
+            if (this.canManage) {
+              buttons.push(h('Button', {
+                props: {size: 'small'},
+                style: {marginLeft: '6px'},
+                on: {click: () => this.openSubmissions(params.row)}
+              }, '提交记录'))
+            }
+            return h('div', buttons)
+          }}
+        ],
         columns: [
           {
             title: this.$i18n.t('m.StartAt'),
@@ -143,6 +188,29 @@
     },
     methods: {
       ...mapActions(['changeDomTitle']),
+      goPaper (row) {
+        this.$router.push({path: '/class/paper/' + row.id, query: {contest_id: this.contestID}})
+      },
+      openSubmissions (row) {
+        this.submissionPaper = row
+        this.submissionVisible = true
+        this.loadSubmissions()
+      },
+      loadSubmissions () {
+        this.submissionsLoading = true
+        api.getContestPaperSubmissions(this.submissionPaper.id, this.contestID).then(res => {
+          this.submissionsLoading = false
+          this.submissions = (res.data.data || {}).results || []
+        }, () => {
+          this.submissionsLoading = false
+        })
+      },
+      unlockSubmission (row) {
+        api.unlockPaperSubmission(this.submissionPaper.id, row.user_id, this.contestID).then(() => {
+          this.$message.success('已解锁，学生可重新提交')
+          this.loadSubmissions()
+        }, () => {})
+      },
       handleRoute (route) {
         this.$router.push(route)
       },
@@ -162,6 +230,12 @@
       }
     },
     computed: {
+      canManage () {
+        const user = this.$store.getters.user || {}
+        const creator = (this.contest && this.contest.created_by) || {}
+        return (user.id && creator.id === user.id) ||
+          this.$store.getters.isAdminRole || this.$store.getters.isSuperAdmin
+      },
       ...mapState({
         showMenu: state => state.contest.itemVisible.menu,
         contest: state => state.contest.contest,
