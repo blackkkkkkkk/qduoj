@@ -141,7 +141,7 @@ const actions = {
         let contest = res.data.data
         commit(types.CHANGE_CONTEST, {contest: contest})
         commit(types.NOW, {now: moment(contest.now)})
-        if (contest.contest_type === CONTEST_TYPE.PRIVATE) {
+        if (contest.contest_type !== CONTEST_TYPE.PUBLIC) {
           dispatch('getContestAccess')
         }
       }, err => {

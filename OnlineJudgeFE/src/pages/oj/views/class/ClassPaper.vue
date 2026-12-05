@@ -17,6 +17,10 @@
           <Button type="error" style="margin-left: 8px" @click="removePaper">删除</Button>
         </div>
 
+        <Alert v-if="contestId && paper.my_latest" type="warning" show-icon
+               class="paper-submitted-alert">
+          已提交（比赛模式），如需重新提交请联系老师解锁
+        </Alert>
         <div class="paper-meta">
           <span>题数：{{ questions.length }}</span>
           <span>总分：{{ totalScore }}</span>
@@ -411,8 +415,6 @@
                 this.answers[q.id] = value
               }
             })
-            this.showResult = true
-          } else if (this.paper.my_latest) {
             this.showResult = true
           }
           if (this.paper.can_manage || this.paper.can_view_scores) {

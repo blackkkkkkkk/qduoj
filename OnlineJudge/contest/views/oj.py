@@ -169,6 +169,24 @@ class ContestRankAPI(APIView):
             for item in data:
                 item["paper_score"] = per_user_papers.get(
                     item["user"]["id"], {}).get("total", 0)
+            existing_ids = {item["user"]["id"] for item in data}
+            for user_id, entry in per_user_papers.items():
+                if user_id in existing_ids:
+                    continue
+                user = User.objects.filter(id=user_id).first()
+                if not user or user.admin_type != AdminType.REGULAR_USER or user.is_disabled:
+                    continue
+                try:
+                    real_name = user.userprofile.real_name or ""
+                except Exception:  # noqa: BLE001
+                    real_name = ""
+                data.append({
+                    "user": {"id": user.id, "username": user.username,
+                             "real_name": real_name},
+                    "accepted_number": 0, "submission_number": 0,
+                    "total_time": 0, "total_score": entry["total"],
+                    "paper_score": entry["total"], "submission_info": {},
+                })
             if self.contest.rule_type == ContestRuleType.OI:
                 data = sorted(data, key=lambda x: -(x["total_score"] + x["paper_score"]))
             contest_problems = Problem.objects.filter(contest=self.contest, visible=True).order_by("_id")
@@ -181,23 +199,26 @@ class ContestRankAPI(APIView):
             worksheet.write("B1", "Username")
             worksheet.write("C1", "Real Name")
             if self.contest.rule_type == ContestRuleType.OI:
-                worksheet.write("D1", "Total Score")
+                worksheet.write("D1", "总成绩")
+                worksheet.write("E1", "试卷分")
                 for item in range(contest_problems.count()):
-                    worksheet.write(self.column_string(5 + item) + "1", f"{contest_problems[item].title}")
+                    worksheet.write(self.column_string(6 + item) + "1", f"{contest_problems[item].title}")
                 for index, item in enumerate(data):
                     worksheet.write_string(index + 1, 0, str(item["user"]["id"]))
                     worksheet.write_string(index + 1, 1, item["user"]["username"])
                     worksheet.write_string(index + 1, 2, item["user"]["real_name"] or "")
-                    worksheet.write_string(
-                        index + 1, 3, str(item["total_score"] + item.get("paper_score", 0)))
+                    paper_score = item.get("paper_score", 0)
+                    worksheet.write_string(index + 1, 3, str(item["total_score"] + paper_score))
+                    worksheet.write_string(index + 1, 4, str(paper_score))
                     for k, v in item["submission_info"].items():
-                        worksheet.write_string(index + 1, 4 + problem_ids.index(int(k)), str(v))
+                        worksheet.write_string(index + 1, 5 + problem_ids.index(int(k)), str(v))
             else:
                 worksheet.write("D1", "AC")
                 worksheet.write("E1", "Total Submission")
                 worksheet.write("F1", "Total Time")
+                worksheet.write("G1", "试卷分")
                 for item in range(contest_problems.count()):
-                    worksheet.write(self.column_string(7 + item) + "1", f"{contest_problems[item].title}")
+                    worksheet.write(self.column_string(8 + item) + "1", f"{contest_problems[item].title}")
 
                 for index, item in enumerate(data):
                     worksheet.write_string(index + 1, 0, str(item["user"]["id"]))
@@ -206,8 +227,9 @@ class ContestRankAPI(APIView):
                     worksheet.write_string(index + 1, 3, str(item["accepted_number"]))
                     worksheet.write_string(index + 1, 4, str(item["submission_number"]))
                     worksheet.write_string(index + 1, 5, str(item["total_time"]))
+                    worksheet.write_string(index + 1, 6, str(item.get("paper_score", 0)))
                     for k, v in item["submission_info"].items():
-                        worksheet.write_string(index + 1, 6 + problem_ids.index(int(k)), str(v["is_ac"]))
+                        worksheet.write_string(index + 1, 7 + problem_ids.index(int(k)), str(v["is_ac"]))
 
             workbook.close()
             f.seek(0)
@@ -223,31 +245,31 @@ class ContestRankAPI(APIView):
                 item["user"]["id"], {}).get("total", 0)
             if self.contest.rule_type == ContestRuleType.OI:
                 item["total_score"] = item["total_score"] + item["paper_score"]
+        # 只交了试卷、没有题目提交的学生也加入排名（OI/ACM 通用）
+        existing_ids = {item["user"]["id"] for item in page_qs["results"]}
+        for user_id, entry in per_user_papers.items():
+            if user_id in existing_ids:
+                continue
+            user = User.objects.filter(id=user_id).first()
+            if not user or user.admin_type != AdminType.REGULAR_USER or user.is_disabled:
+                continue
+            try:
+                real_name = user.userprofile.real_name or ""
+            except Exception:  # noqa: BLE001
+                real_name = ""
+            page_qs["results"].append({
+                "user": {"id": user.id, "username": user.username,
+                         "real_name": real_name},
+                "accepted_number": 0,
+                "submission_number": 0,
+                "total_time": 0,
+                "total_score": entry["total"],
+                "paper_score": entry["total"],
+                "submission_info": {},
+                "rank": 0,
+            })
         if self.contest.rule_type == ContestRuleType.OI:
             page_qs["results"].sort(key=lambda x: -x["total_score"])
-            existing_ids = {item["user"]["id"] for item in page_qs["results"]}
-            for user_id, entry in per_user_papers.items():
-                if user_id in existing_ids:
-                    continue
-                user = User.objects.filter(id=user_id).first()
-                if not user:
-                    continue
-                try:
-                    real_name = user.userprofile.real_name or ""
-                except Exception:  # noqa: BLE001
-                    real_name = ""
-                page_qs["results"].append({
-                    "user": {"id": user.id, "username": user.username,
-                             "real_name": real_name},
-                    "accepted_number": 0,
-                    "submission_number": 0,
-                    "total_time": 0,
-                    "total_score": entry["total"],
-                    "paper_score": entry["total"],
-                    "submission_info": {},
-                    "rank": 0,
-                })
-            page_qs["results"].sort(key=lambda x: -x["total_score"])
-            for index, item in enumerate(page_qs["results"], 1):
-                item["rank"] = index
+        for index, item in enumerate(page_qs["results"], 1):
+            item["rank"] = index
         return self.success(page_qs)

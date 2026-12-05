@@ -51,7 +51,11 @@
 <style scoped lang="less">
   .page {
     margin: 20px;
-    float: right;
+    overflow: hidden;
+    text-align: right;
+    /deep/ .ivu-page {
+      display: inline-block;
+    }
   }
 </style>
 

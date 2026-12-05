@@ -69,11 +69,7 @@
           {title: '提交时间', width: 170, render: (h, params) => h('span', new Date(params.row.create_time).toLocaleString())},
           {title: '状态', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.unlocked ? 'green' : 'orange'}
-          }, params.row.unlocked ? '已解锁' : '已锁定')},
-          {title: '操作', width: 100, render: (h, params) => h('Button', {
-            props: {size: 'small'},
-            on: {click: () => this.unlockSubmission(params.row)}
-          }, '解锁')}
+          }, params.row.unlocked ? '已解锁' : '已锁定')}
         ],
         ACMTableColumns: [
           {
@@ -136,7 +132,7 @@
       },
       unlockStudent (row) {
         api.unlockPaperSubmission(this.submissionPaper.id, row.user_id, this.$route.params.contestID).then(() => {
-          this.$message.success('已解锁，学生可重新提交')
+          this.$Message.success('已解锁，学生可重新提交')
           this.loadSubmissions()
         }, () => {})
       },
@@ -157,7 +153,7 @@
       },
       unlockSubmission (row) {
         api.unlockPaperSubmission(this.submissionPaper.id, row.user_id, this.$route.params.contestID).then(() => {
-          this.$message.success('已解锁，学生可重新提交')
+          this.$Message.success('已解锁，学生可重新提交')
           this.loadSubmissions()
         }, () => {})
       },

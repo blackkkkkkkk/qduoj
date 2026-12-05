@@ -173,6 +173,7 @@
       this.route_name = this.$route.name
       this.$store.dispatch('getContest').then(res => {
         this.changeDomTitle({title: res.data.data.title})
+        this.$nextTick(() => this.guardPasswordPage())
         let data = res.data.data
         let endTime = moment(data.end_time)
         if (endTime.isAfter(moment(data.now))) {
@@ -184,6 +185,22 @@
     },
     methods: {
       ...mapActions(['changeDomTitle']),
+      guardPasswordPage () {
+        if (this.$route.name === 'contest-details') return
+        const contest = this.contest || {}
+        const needPassword = contest.contest_type && contest.contest_type !== 'Public'
+        const isAdmin = this.$store.getters.isContestAdmin
+        if (!needPassword || isAdmin) return
+        this.$store.dispatch('getContestAccess').then(() => {
+          if (!this.$store.state.contest.access) {
+            this.$router.replace({name: 'contest-details',
+              params: {contestID: this.contestID}})
+          }
+        }, () => {
+          this.$router.replace({name: 'contest-details',
+            params: {contestID: this.contestID}})
+        })
+      },
       goPaper (row) {
         this.$router.push({path: '/class/paper/' + row.id, query: {contest_id: this.contestID}})
       },
@@ -203,7 +220,7 @@
       },
       unlockSubmission (row) {
         api.unlockPaperSubmission(this.submissionPaper.id, row.user_id, this.contestID).then(() => {
-          this.$message.success('已解锁，学生可重新提交')
+          this.$Message.success('已解锁，学生可重新提交')
           this.loadSubmissions()
         }, () => {})
       },
@@ -253,6 +270,7 @@
     },
     watch: {
       '$route' (newVal) {
+        this.$nextTick(() => this.guardPasswordPage())
         this.route_name = newVal.name
         this.contestID = newVal.params.contestID
         this.changeDomTitle({title: this.contest.title})

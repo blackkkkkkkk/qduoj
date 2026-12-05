@@ -2214,7 +2214,7 @@ class ClassPaperSubmissionListAPI(APIView):
         rows = {}
         for item in queryset.order_by("create_time"):
             current = rows.get(item.user_id)
-            if current is None or item.score > current["score"]:
+            if current is None:
                 rows[item.user_id] = {
                     "id": item.id,
                     "user_id": item.user_id,
@@ -2226,8 +2226,10 @@ class ClassPaperSubmissionListAPI(APIView):
                 }
             else:
                 current["count"] += 1
-                if item.unlocked:
-                    current["unlocked"] = True
+                if item.score > current["score"]:
+                    current["score"] = item.score
+                # 只要存在未解锁的提交，就视为已锁定（重新提交后会再次锁定）
+                current["unlocked"] = current["unlocked"] and item.unlocked
         results = sorted(rows.values(), key=lambda row: (-row["score"], row["username"]))
         return self.success({"results": results})
 

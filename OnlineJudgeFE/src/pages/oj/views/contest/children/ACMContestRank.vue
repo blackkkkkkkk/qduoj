@@ -2,6 +2,8 @@
   <Panel shadow>
     <div slot="title">{{ contest.title }}</div>
     <div slot="extra">
+      <Button type="primary" size="small" style="margin-right: 10px"
+              @click="downloadRankCSV">导出成绩</Button>
       <screen-full :height="18" :width="18" class="screen-full"></screen-full>
       <Poptip trigger="hover" placement="left-start">
         <Icon type="android-settings" size="20"></Icon>
@@ -26,9 +28,7 @@
               <i-switch :disabled="refreshDisabled" v-model="forceUpdate"></i-switch>
             </p>
           </template>
-          <template>
-            <Button type="primary" size="small" @click="downloadRankCSV">{{$t('m.download_csv')}}</Button>
-          </template>
+
         </div>
       </Poptip>
     </div>
