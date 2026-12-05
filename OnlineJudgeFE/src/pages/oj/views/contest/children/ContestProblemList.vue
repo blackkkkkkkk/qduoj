@@ -12,6 +12,10 @@
              :columns="OITableColumns"
              @on-row-click="goContestProblem"
              no-data-text="$t('m.No_Problems')"></Table>
+      <div v-if="contestPapers.length" class="contest-papers">
+        <h3 class="papers-title">试卷</h3>
+        <Table :columns="paperColumns" :data="contestPapers" @on-row-click="goPaper"></Table>
+      </div>
     </Panel>
   </div>
 </template>
@@ -75,6 +79,10 @@
           }
         })
       },
+      goPaper (row) {
+        this.$router.push({path: '/class/paper/' + row.id,
+          query: {contest_id: this.$route.params.contestID}})
+      },
       goContestProblem (row) {
         this.$router.push({
           name: 'contest-problem-details',
@@ -87,12 +95,31 @@
     },
     computed: {
       ...mapState({
-        problems: state => state.contest.contestProblems
+        problems: state => state.contest.contestProblems,
+        contest: state => state.contest.contest
       }),
+      contestPapers () {
+        return (this.contest && this.contest.papers) || []
+      },
+      paperColumns () {
+        return [
+          {title: '试卷', key: 'title'},
+          {title: '题数', width: 90, key: 'question_count'},
+          {title: '总分', width: 90, key: 'total_score'}
+        ]
+      },
       ...mapGetters(['isAuthenticated', 'contestRuleType', 'OIContestRealTimePermission'])
     }
   }
 </script>
 
 <style scoped lang="less">
+  .contest-papers {
+    margin-top: 20px;
+    .papers-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+  }
 </style>

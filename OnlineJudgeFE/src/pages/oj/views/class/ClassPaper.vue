@@ -30,7 +30,7 @@
             历史最好：{{ paper.my_best }} / {{ totalScore }}
           </span>
           <span v-if="paper.exercise_title">来源题单：{{ paper.exercise_title }}</span>
-          <a class="switch" @click="goClass">返回班级</a>
+          <a class="switch" @click="goClass">{{ paper.contest_id ? '返回比赛' : '返回班级' }}</a>
         </div>
         <p class="description" v-if="paper.description" v-html="md(paper.description)"></p>
 
@@ -496,7 +496,10 @@
         return value ? new Date(value).toLocaleString() : ''
       },
       goClass () {
-        if (this.paper.exercise_id) {
+        if (this.paper.contest_id) {
+          this.$router.push({name: 'contest-details',
+            params: {contestID: this.paper.contest_id}})
+        } else if (this.paper.exercise_id) {
           this.$router.push({name: 'class-exercise', params: {exerciseId: this.paper.exercise_id}})
         } else {
           this.$router.push({name: 'class-details', params: {classId: this.paper.class_id}})

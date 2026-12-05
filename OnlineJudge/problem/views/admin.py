@@ -313,9 +313,12 @@ class ContestProblemAPI(ProblemBase):
         data = request.data
         try:
             contest = Contest.objects.get(id=data.pop("contest_id"))
-            ensure_created_by(contest, request.user)
         except Contest.DoesNotExist:
             return self.error("Contest does not exist")
+        if not (request.user.is_super_admin() or
+                request.user.admin_type in ("Admin", "Super Admin") or
+                contest.created_by_id == request.user.id):
+            return self.error("No permission")
 
         if data["rule_type"] != contest.rule_type:
             return self.error("Invalid rule type")
@@ -477,6 +480,10 @@ class AddContestProblemAPI(APIView):
             problem = Problem.objects.get(id=data["problem_id"])
         except (Contest.DoesNotExist, Problem.DoesNotExist):
             return self.error("Contest or Problem does not exist")
+        if not (request.user.is_super_admin() or
+                request.user.admin_type in ("Admin", "Super Admin") or
+                contest.created_by_id == request.user.id):
+            return self.error("No permission")
 
         if contest.status == ContestStatus.CONTEST_ENDED:
             return self.error("Contest has ended")

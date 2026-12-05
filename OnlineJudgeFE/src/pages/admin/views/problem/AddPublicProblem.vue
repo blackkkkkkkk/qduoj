@@ -27,7 +27,7 @@
         fixed="right">
         <template slot-scope="{row}">
           <icon-btn icon="plus" name="Add the problem"
-                    @click.native="handleAddProblem(row.id)"></icon-btn>
+                    @click.native="handleAddProblem(row)"></icon-btn>
         </template>
       </el-table-column>
     </el-table>
@@ -81,17 +81,14 @@
         }).catch(() => {
         })
       },
-      handleAddProblem (problemID) {
-        this.$prompt('Please input display id for the contest problem', 'confirm').then(({value}) => {
-          let data = {
-            problem_id: problemID,
-            contest_id: this.contestID,
-            display_id: value
-          }
-          api.addProblemFromPublic(data).then(() => {
-            this.$emit('on-change')
-          }, () => {
-          })
+      handleAddProblem (row) {
+        let data = {
+          problem_id: row.id,
+          contest_id: this.contestID,
+          display_id: row._id
+        }
+        api.addProblemFromPublic(data).then(() => {
+          this.$emit('on-change')
         }, () => {
         })
       }

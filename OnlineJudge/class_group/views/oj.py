@@ -2135,11 +2135,12 @@ class ClassPaperUnlockAPI(APIView):
         if not paper:
             return self.error("Paper does not exist")
         is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        is_teacher_admin = request.user.admin_type in ("Admin", "Super Admin")
         contest = None
         contest_id = request.data.get("contest_id")
         if contest_id:
             contest = Contest.objects.filter(id=contest_id).first()
-        allowed = is_admin or (
+        allowed = is_admin or is_teacher_admin or (
             contest and contest.created_by_id == request.user.id) or (
             paper.class_info_id is not None and
             is_teacher(request.user, paper.class_info))
@@ -2162,11 +2163,12 @@ class ClassPaperSubmissionListAPI(APIView):
         if not paper:
             return self.error("Paper does not exist")
         is_admin = request.user.is_super_admin() or request.user.can_mgmt_all_problem()
+        is_teacher_admin = request.user.admin_type in ("Admin", "Super Admin")
         contest = None
         contest_id = request.GET.get("contest_id")
         if contest_id:
             contest = Contest.objects.filter(id=contest_id).first()
-        allowed = is_admin or (
+        allowed = is_admin or is_teacher_admin or (
             contest and contest.created_by_id == request.user.id) or (
             paper.class_info_id is not None and
             is_teacher(request.user, paper.class_info))
