@@ -43,6 +43,7 @@
 </template>
 <script>
   import api from '@admin/api'
+  import axios from 'axios'
 
   export default {
     name: 'add-problem-from-public',
@@ -69,16 +70,18 @@
       getPublicProblem (page) {
         this.loading = true
         let params = {
+          paging: true,
           keyword: this.keyword,
           offset: (page - 1) * this.limit,
-          limit: this.limit,
-          rule_type: this.contest.rule_type
+          limit: this.limit
         }
-        api.getProblemList(params).then(res => {
+        axios.get('/api/problem', {params}).then(res => {
           this.loading = false
-          this.total = res.data.data.total
-          this.problems = res.data.data.results
+          let data = res.data.data || {}
+          this.total = data.total || 0
+          this.problems = data.results || []
         }).catch(() => {
+          this.loading = false
         })
       },
       handleAddProblem (row) {

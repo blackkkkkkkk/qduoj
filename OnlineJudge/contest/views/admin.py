@@ -74,7 +74,9 @@ class ContestAPI(APIView):
         if contest_id:
             try:
                 contest = Contest.objects.get(id=contest_id)
-                ensure_created_by(contest, request.user)
+                if not (request.user.is_super_admin() or
+                        request.user.admin_type in ("Admin", "Super Admin")):
+                    ensure_created_by(contest, request.user)
                 data = ContestAdminSerializer(contest).data
                 data["papers"] = [
                     {

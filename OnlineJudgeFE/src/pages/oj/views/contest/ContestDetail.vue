@@ -27,10 +27,6 @@
               </div>
             </Panel>
             <Table :columns="columns" :data="contest_table" disabled-hover style="margin-bottom: 40px;"></Table>
-            <Panel v-if="contest.papers && contest.papers.length" shadow style="margin-bottom: 40px">
-              <div slot="title">试卷</div>
-              <Table :columns="paperColumns" :data="contest.papers" disabled-hover></Table>
-            </Panel>
           </div>
         </template>
       </div>
