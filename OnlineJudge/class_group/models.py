@@ -220,6 +220,11 @@ class ClassPaperSubmission(models.Model):
     class Meta:
         db_table = "class_paper_submission"
         ordering = ("-create_time",)
+        indexes = [
+            models.Index(fields=["paper_id", "user_id"], name="idx_cps_paper_user"),
+            models.Index(fields=["contest_id"], name="idx_cps_contest"),
+            models.Index(fields=["exam_id"], name="idx_cps_exam"),
+        ]
 
 
 class ClassExercisePaper(models.Model):
@@ -336,6 +341,9 @@ class BrainGameScore(models.Model):
     class Meta:
         db_table = "brain_game_score"
         ordering = ("-score", "create_time")
+        indexes = [
+            models.Index(fields=["-score"], name="idx_bgs_score"),
+        ]
 
 
 class Article(models.Model):
@@ -353,6 +361,11 @@ class Article(models.Model):
     class Meta:
         db_table = "article"
         ordering = ("-pinned", "-create_time")
+        indexes = [
+            models.Index(fields=["-create_time"], name="idx_article_ctime"),
+            models.Index(fields=["category"], name="idx_article_cat"),
+            models.Index(fields=["visible"], name="idx_article_vis"),
+        ]
 
 
 class Exam(models.Model):

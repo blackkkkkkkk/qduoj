@@ -1,3 +1,4 @@
+from django.core.cache import cache
 import io
 import json
 import os
@@ -202,6 +203,7 @@ class PaperCategoryAPI(APIView):
         if not category:
             return self.error("Category does not exist")
         category.delete()
+        cache.delete_pattern("article_categories:*")
         return self.success()
 
 
@@ -499,6 +501,8 @@ class AdminArticleAPI(APIView):
         title = str(data.get("title") or "").strip()
         if not title:
             return self.error("Title is required")
+        from django.core.cache import cache
+        cache.delete_pattern("article_list:*")
         article = Article.objects.create(
             title=title,
             content=str(data.get("content") or ""),
@@ -519,6 +523,7 @@ class AdminArticleAPI(APIView):
             if field in request.data:
                 setattr(article, field, request.data[field])
         article.save()
+        cache.delete_pattern("article_list:*")
         return self.success()
 
     @admin_role_required
@@ -527,6 +532,7 @@ class AdminArticleAPI(APIView):
         if not article:
             return self.error("Article does not exist")
         article.delete()
+        cache.delete_pattern("article_list:*")
         return self.success()
 
 
@@ -615,6 +621,7 @@ class ArticleCategoryAPI(APIView):
             return self.error("分类已存在")
         category = ArticleCategory.objects.create(
             name=name, order_index=ArticleCategory.objects.count())
+        cache.delete_pattern("article_categories:*")
         return self.success({"id": category.id})
 
     @admin_role_required

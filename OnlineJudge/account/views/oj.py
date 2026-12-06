@@ -381,13 +381,21 @@ class UserRankAPI(APIView):
         rule_type = request.GET.get("rule")
         if rule_type not in ContestRuleType.choices():
             rule_type = ContestRuleType.ACM
+        offset = int(request.GET.get("offset") or 0)
+        limit = int(request.GET.get("limit") or 10)
+        cache_key = "user_rank:%s:%s:%s" % (rule_type, offset, limit)
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return self.success(cached)
         profiles = UserProfile.objects.filter(user__admin_type=AdminType.REGULAR_USER, user__is_disabled=False) \
             .select_related("user")
         if rule_type == ContestRuleType.ACM:
             profiles = profiles.filter(submission_number__gt=0).order_by("-accepted_number", "submission_number")
         else:
             profiles = profiles.filter(total_score__gt=0).order_by("-total_score")
-        return self.success(self.paginate_data(request, profiles, RankInfoSerializer))
+        data = self.paginate_data(request, profiles, RankInfoSerializer)
+        cache.set(cache_key, data, 30)
+        return self.success(data)
 
 
 class RecentUserRankAPI(APIView):

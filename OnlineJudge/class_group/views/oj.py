@@ -9,6 +9,21 @@ from django.conf import settings
 from django.http import FileResponse
 from django.db.models import Count, Q
 from django.utils.dateparse import parse_datetime
+from django.core.cache import cache
+
+
+def invalidate_article_cache():
+    try:
+        cache.delete_pattern("article_list:*")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def invalidate_category_cache():
+    try:
+        cache.delete_pattern("article_categories:*")
+    except Exception:  # noqa: BLE001
+        pass
 from django.utils.timezone import now
 
 from account.decorators import login_required, admin_role_required
@@ -2438,33 +2453,51 @@ class ArticleListAPI(APIView):
     """文章中心列表。"""
 
     def get(self, request):
+        category = request.GET.get("category") or ""
+        keyword = request.GET.get("keyword") or ""
+        filter_type = request.GET.get("filter") or ""
+        offset = int(request.GET.get("offset") or 0)
+        limit = int(request.GET.get("limit") or 10)
+        use_cache = not filter_type
+        cache_key = "article_list:%s:%s:%s:%s" % (category, keyword, offset, limit)
+        if use_cache:
+            cached = cache.get(cache_key)
+            if cached is not None:
+                self._fill_article_user_state(request, cached["results"])
+                return self.success(cached)
         articles = Article.objects.filter(visible=True)
-        category = request.GET.get("category")
         if category:
             articles = articles.filter(category=category)
-        keyword = request.GET.get("keyword")
         if keyword:
             articles = articles.filter(title__contains=keyword)
-        filter_type = request.GET.get("filter")
         if request.user.is_authenticated:
             if filter_type == "favorited":
                 articles = articles.filter(favorites__user=request.user)
             elif filter_type == "liked":
                 articles = articles.filter(likes__user=request.user)
-        data = self.paginate_data(request, articles, ArticleListSerializer)
+        from django.db.models import Count
+        articles = articles.annotate(
+            like_count=Count("likes", distinct=True),
+            favorite_count=Count("favorites", distinct=True),
+            comment_count=Count("comments", distinct=True),
+        )
+        total = articles.count()
+        results = ArticleListSerializer(articles[offset:offset + limit], many=True).data
+        data = {"results": results, "total": total}
+        if use_cache:
+            cache.set(cache_key, data, 60)
+        self._fill_article_user_state(request, results)
+        return self.success(data)
+
+    def _fill_article_user_state(self, request, results):
         if request.user.is_authenticated:
             liked = set(ArticleLike.objects.filter(user=request.user).values_list("article_id", flat=True))
             favored = set(ArticleFavorite.objects.filter(user=request.user).values_list("article_id", flat=True))
         else:
             liked, favored = set(), set()
-        for item in data["results"]:
-            article_id = item["id"]
-            item["like_count"] = ArticleLike.objects.filter(article_id=article_id).count()
-            item["favorite_count"] = ArticleFavorite.objects.filter(article_id=article_id).count()
-            item["comment_count"] = ArticleComment.objects.filter(article_id=article_id).count()
-            item["liked"] = article_id in liked
-            item["favorited"] = article_id in favored
-        return self.success(data)
+        for item in results:
+            item["liked"] = item["id"] in liked
+            item["favorited"] = item["id"] in favored
 
 
 class ArticleAPI(APIView):
@@ -2537,24 +2570,34 @@ class FreePapersAPI(APIView):
     """考试中心：可自由选择作答的试卷库（教师上传的试卷）。"""
 
     def get(self, request):
+        keyword = request.GET.get("keyword") or ""
+        cache_key = "free_papers:%s" % keyword
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return self.success(cached)
+        from django.db.models import Count, Sum
         papers = ClassPaper.objects.filter(visible=True, class_info__isnull=True)
-        keyword = request.GET.get("keyword")
         if keyword:
             papers = papers.filter(title__contains=keyword)
+        papers = papers.select_related("created_by").annotate(
+            question_count=Count("questions", distinct=True),
+            total_score=Sum("questions__score"),
+        ).order_by("-create_time")[:200]
         data = []
-        for paper in papers.select_related("created_by").order_by("-create_time")[:200]:
+        for paper in papers:
             data.append({
                 "id": paper.id,
                 "title": paper.title,
                 "description": paper.description or "",
-                "question_count": paper.questions.count(),
-                "total_score": sum(item.score for item in paper.questions.all()),
+                "question_count": paper.question_count or 0,
+                "total_score": paper.total_score or 0,
                 "duration": paper.duration,
                 "start_time": paper.start_time.isoformat() if paper.start_time else None,
                 "end_time": paper.end_time.isoformat() if paper.end_time else None,
                 "created_by": paper.created_by.username if paper.created_by else "",
                 "create_time": paper.create_time.isoformat(),
             })
+        cache.set(cache_key, data, 60)
         return self.success(data)
 
 
@@ -2604,6 +2647,7 @@ class ArticleLikeAPI(APIView):
             liked = False
         else:
             liked = True
+        invalidate_article_cache()
         return self.success({"liked": liked,
                              "like_count": ArticleLike.objects.filter(article=article).count()})
 
@@ -2624,6 +2668,7 @@ class ArticleFavoriteAPI(APIView):
             favorited = False
         else:
             favorited = True
+        invalidate_article_cache()
         return self.success({"favorited": favorited,
                              "favorite_count": ArticleFavorite.objects.filter(article=article).count()})
 
@@ -2658,6 +2703,7 @@ class ArticleCommentsAPI(APIView):
             return self.error("Comment is empty")
         comment = ArticleComment.objects.create(
             article=article, user=request.user, content=content[:2000])
+        invalidate_article_cache()
         return self.success({"id": comment.id})
 
     @login_required
@@ -2670,6 +2716,7 @@ class ArticleCommentsAPI(APIView):
         if not is_admin and comment.user_id != request.user.id:
             return self.error("No permission")
         comment.delete()
+        invalidate_article_cache()
         return self.success()
 
 
@@ -2677,5 +2724,10 @@ class ArticleCategoryListAPI(APIView):
     """文章分类列表（公开）。"""
 
     def get(self, request):
+        cached = cache.get("article_categories:all")
+        if cached is not None:
+            return self.success(cached)
         categories = ArticleCategory.objects.all()
-        return self.success([{"id": item.id, "name": item.name} for item in categories])
+        data = [{"id": item.id, "name": item.name} for item in categories]
+        cache.set("article_categories:all", data, 60)
+        return self.success(data)

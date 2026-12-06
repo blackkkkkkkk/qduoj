@@ -364,10 +364,14 @@ class EditAdminPaperSerializer(serializers.Serializer):
 
 class ArticleListSerializer(serializers.ModelSerializer):
     created_by = serializers.SlugRelatedField(slug_field="username", read_only=True)
+    like_count = serializers.IntegerField(read_only=True, default=0)
+    favorite_count = serializers.IntegerField(read_only=True, default=0)
+    comment_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Article
-        fields = ("id", "title", "category", "pinned", "create_time", "created_by")
+        fields = ("id", "title", "category", "pinned", "create_time", "created_by",
+                  "like_count", "favorite_count", "comment_count")
 
 
 class ArticleSerializer(ArticleListSerializer):

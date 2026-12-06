@@ -24,13 +24,17 @@ class SessionRecordMiddleware(MiddlewareMixin):
         request.ip = request.META.get(settings.IP_HEADER, request.META.get("REMOTE_ADDR"))
         if request.user.is_authenticated:
             session = request.session
-            session["user_agent"] = request.META.get("HTTP_USER_AGENT", "")
-            session["ip"] = request.ip
-            session["last_activity"] = now()
-            user_sessions = request.user.session_keys
-            if session.session_key not in user_sessions:
-                user_sessions.append(session.session_key)
-                request.user.save()
+            cur = now()
+            last = session.get("last_activity")
+            # 30 秒内不重复写 session，减少每请求的 Redis 写入
+            if last is None or (cur - last).total_seconds() > 30:
+                session["user_agent"] = request.META.get("HTTP_USER_AGENT", "")
+                session["ip"] = request.ip
+                session["last_activity"] = cur
+                user_sessions = request.user.session_keys
+                if session.session_key not in user_sessions:
+                    user_sessions.append(session.session_key)
+                    request.user.save()
 
 
 class AdminRoleRequiredMiddleware(MiddlewareMixin):

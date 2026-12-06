@@ -1,5 +1,5 @@
-import SolutionList from './SolutionList.vue'
-import SolutionDetail from './SolutionDetail.vue'
+const SolutionList = () => import(/* webpackChunkName: "solution" */ './SolutionList.vue')
+const SolutionDetail = () => import(/* webpackChunkName: "solution" */ './SolutionDetail.vue')
 
 export {
   SolutionList,

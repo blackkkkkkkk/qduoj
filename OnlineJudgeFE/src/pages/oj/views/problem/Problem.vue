@@ -371,6 +371,11 @@
           })
           problem.languages = problem.languages.sort()
           this.problem = problem
+          this.$nextTick(() => {
+            document.querySelectorAll('#problem-content img').forEach(img => {
+              img.setAttribute('loading', 'lazy')
+            })
+          })
           if (problem.statistic_info) {
             this.changePie(problem)
           }

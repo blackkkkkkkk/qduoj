@@ -21,9 +21,9 @@ import * as Contest from '@oj/views/contest'
 import * as Class from '@oj/views/class'
 import * as Setting from '@oj/views/setting'
 import * as Solution from '@oj/views/solution'
-import ExamList from '@oj/views/exam/ExamList.vue'
-import ArticleList from '@oj/views/article/ArticleList.vue'
-import ArticleDetail from '@oj/views/article/ArticleDetail.vue'
+const ExamList = () => import(/* webpackChunkName: "exam" */ '@oj/views/exam/ExamList.vue')
+const ArticleList = () => import(/* webpackChunkName: "article" */ '@oj/views/article/ArticleList.vue')
+const ArticleDetail = () => import(/* webpackChunkName: "article" */ '@oj/views/article/ArticleDetail.vue')
 
 export default [
   {

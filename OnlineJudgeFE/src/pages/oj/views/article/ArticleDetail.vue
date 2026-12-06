@@ -70,9 +70,15 @@
       loadArticle () {
         api.getArticle(this.$route.params.articleID).then(res => {
           this.article = res.data.data || {}
+          this.$nextTick(() => this.lazyImages())
         }, () => {
           this.$Message.error('文章不存在或已下架')
           this.$router.push({name: 'article-list'})
+        })
+      },
+      lazyImages () {
+        document.querySelectorAll('.article-content img').forEach(img => {
+          img.setAttribute('loading', 'lazy')
         })
       },
       loadComments () {
