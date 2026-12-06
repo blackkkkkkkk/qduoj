@@ -2,7 +2,7 @@ import Vue from 'vue'
 import VueRouter from 'vue-router'
 // 引入 view 组件
 import { Announcement, Conf, Contest, ContestList, Home, JudgeServer, Login,
-  Problem, ProblemList, User, PruneTestCase, Dashboard, ProblemImportOrExport, PaperList } from './views'
+  Problem, ProblemList, User, PruneTestCase, Dashboard, ProblemImportOrExport, PaperList, ArticleList } from './views'
 Vue.use(VueRouter)
 
 export default new VueRouter({
@@ -58,6 +58,11 @@ export default new VueRouter({
           path: '/papers',
           name: 'paper-list',
           component: PaperList
+        },
+        {
+          path: '/article',
+          name: 'article-list',
+          component: ArticleList
         },
         {
           path: '/problem/create',

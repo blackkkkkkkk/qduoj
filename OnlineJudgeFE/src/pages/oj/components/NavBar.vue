@@ -14,6 +14,10 @@
         <Icon type="trophy"></Icon>
         {{$t('m.Contests')}}
       </Menu-item>
+      <Menu-item name="/exam">
+        <Icon type="ios-paper"></Icon>
+        试卷
+      </Menu-item>
       <Menu-item name="/class">
         <Icon type="ios-people"></Icon>
         {{$t('m.Classes')}}
@@ -21,7 +25,11 @@
       <Menu-item name="/exercise-center">
         <!-- 当前 iView 版本的 ios-list-box 没有字形（渲染为空白），改用 ios-albums -->
         <Icon type="ios-albums"></Icon>
-        题单中心
+        题单
+      </Menu-item>
+      <Menu-item name="/article">
+        <Icon type="ios-bookmarks"></Icon>
+        文章
       </Menu-item>
       <Menu-item name="/status">
         <Icon type="ios-pulse-strong"></Icon>

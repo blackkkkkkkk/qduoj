@@ -478,14 +478,51 @@ export default {
   cancelClassInvitation (id) {
     return ajax('class/invitation', 'delete', {params: {id}})
   },
+  getArticles (params) {
+    return ajax('articles', 'get', {params})
+  },
+  likeArticle (articleId) {
+    return ajax('article/like', 'post', {data: {article_id: articleId}})
+  },
+  favoriteArticle (articleId) {
+    return ajax('article/favorite', 'post', {data: {article_id: articleId}})
+  },
+  getArticleComments (articleId) {
+    return ajax('article/comments', 'get', {params: {article_id: articleId}})
+  },
+  deleteArticleComment (id) {
+    return ajax('article/comments', 'delete', {params: {id}})
+  },
+  postArticleComment (articleId, content) {
+    return ajax('article/comments', 'post', {data: {article_id: articleId, content}})
+  },
+  getArticleCategories () {
+    return ajax('article_categories', 'get')
+  },
+  getArticle (id) {
+    return ajax('article', 'get', {params: {id}})
+  },
+  getPaperRecords (paperId) {
+    return ajax('paper_records', 'get', {params: {paper_id: paperId}})
+  },
+  getFreePapers (params) {
+    return ajax('free_papers', 'get', {params})
+  },
+  getExams (params) {
+    return ajax('exams', 'get', {params})
+  },
+  getExam (id) {
+    return ajax('exam', 'get', {params: {id}})
+  },
   getClassPapers (classId) {
     return ajax('class/papers', 'get', {params: {class_id: classId}})
   },
   createClassPaper (data) {
     return ajax('class/paper', 'post', {data})
   },
-  getClassPaper (id, exerciseId, contestId) {
-    return ajax('class/paper', 'get', {params: {id, exercise_id: exerciseId, contest_id: contestId}})
+  getClassPaper (id, exerciseId, contestId, examId) {
+    return ajax('class/paper', 'get',
+      {params: {id, exercise_id: exerciseId, contest_id: contestId, exam_id: examId}})
   },
   updateClassPaper (data) {
     return ajax('class/paper', 'put', {data})

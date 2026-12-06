@@ -4,6 +4,7 @@ import os
 import re
 import uuid
 import zipfile
+import dateutil.parser
 from datetime import timedelta
 
 from django.conf import settings
@@ -13,11 +14,26 @@ from django.utils.timezone import now
 from account.decorators import admin_role_required
 from utils.api import APIView, validate_serializer
 
-from ..models import (BrainGameQuestion, ClassPaper, ClassPaperQuestion, PaperCategory, PaperQuestionType)
-from ..serializers import (PaperListSerializer, PaperQuestionSerializer,
-                           PaperCategorySerializer, ImportPaperSerializer,
-                           CreatePaperCategorySerializer, EditPaperCategorySerializer,
-                           EditAdminPaperSerializer)
+from ..models import (BrainGameQuestion,
+                           ClassPaper,
+                           ClassPaperQuestion,
+                           PaperCategory,
+                           PaperQuestionType,
+                           Article,
+                           Exam,
+                           ExamPaper,
+                           ArticleCategory)
+from ..serializers import (PaperListSerializer,
+                             PaperQuestionSerializer,
+                             PaperCategorySerializer,
+                             ImportPaperSerializer,
+                             CreatePaperCategorySerializer,
+                             EditPaperCategorySerializer,
+                             EditAdminPaperSerializer,
+                             ArticleListSerializer,
+                             ArticleSerializer,
+                             ExamListSerializer,
+                             ExamSerializer)
 
 QUESTION_TYPE_MAP = {
     "单选": PaperQuestionType.SINGLE,
@@ -461,3 +477,150 @@ class BrainGameClearAPI(APIView):
             return self.error("No permission")
         deleted, _ = BrainGameQuestion.objects.all().delete()
         return self.success({"deleted": deleted})
+
+
+class AdminArticleAPI(APIView):
+    """文章管理（管理员/教师）。"""
+
+    @admin_role_required
+    def get(self, request):
+        articles = Article.objects.all()
+        article_id = request.GET.get("id")
+        if article_id:
+            article = articles.filter(id=article_id).first()
+            if not article:
+                return self.error("Article does not exist")
+            return self.success(ArticleSerializer(article).data)
+        return self.success(self.paginate_data(request, articles, ArticleListSerializer))
+
+    @admin_role_required
+    def post(self, request):
+        data = request.data
+        title = str(data.get("title") or "").strip()
+        if not title:
+            return self.error("Title is required")
+        article = Article.objects.create(
+            title=title,
+            content=str(data.get("content") or ""),
+            category=str(data.get("category") or "公告"),
+            created_by=request.user,
+            visible=bool(data.get("visible", True)),
+            pinned=bool(data.get("pinned", False)))
+        return self.success({"id": article.id})
+
+    @admin_role_required
+    def put(self, request):
+        article = Article.objects.filter(id=request.data.get("id")).first()
+        if not article:
+            return self.error("Article does not exist")
+        if request.user.is_admin():
+            pass
+        for field in ("title", "content", "category", "visible", "pinned"):
+            if field in request.data:
+                setattr(article, field, request.data[field])
+        article.save()
+        return self.success()
+
+    @admin_role_required
+    def delete(self, request):
+        article = Article.objects.filter(id=request.GET.get("id")).first()
+        if not article:
+            return self.error("Article does not exist")
+        article.delete()
+        return self.success()
+
+
+class AdminExamAPI(APIView):
+    """考试管理（管理员/教师）。"""
+
+    @admin_role_required
+    def get(self, request):
+        exam_id = request.GET.get("id")
+        if exam_id:
+            exam = Exam.objects.filter(id=exam_id).first()
+            if not exam:
+                return self.error("Exam does not exist")
+            data = ExamSerializer(exam).data
+            data["paper_ids"] = [link.paper_id for link in exam.exam_papers.all()]
+            return self.success(data)
+        exams = Exam.objects.all()
+        return self.success(self.paginate_data(request, exams, ExamListSerializer))
+
+    @admin_role_required
+    def post(self, request):
+        data = request.data
+        try:
+            start = dateutil.parser.parse(data["start_time"])
+            end = dateutil.parser.parse(data["end_time"])
+        except (KeyError, ValueError, TypeError):
+            return self.error("Invalid time")
+        if end <= start:
+            return self.error("End time must be later than start time")
+        exam = Exam.objects.create(
+            title=str(data.get("title") or "考试"),
+            description=str(data.get("description") or ""),
+            start_time=start, end_time=end,
+            duration=int(data.get("duration") or 0),
+            visible=bool(data.get("visible", True)),
+            created_by=request.user)
+        for index, paper_id in enumerate(data.get("paper_ids") or []):
+            ExamPaper.objects.get_or_create(
+                exam=exam, paper_id=paper_id,
+                defaults={"order_index": index})
+        return self.success({"id": exam.id})
+
+    @admin_role_required
+    def put(self, request):
+        data = request.data
+        exam = Exam.objects.filter(id=data.get("id")).first()
+        if not exam:
+            return self.error("Exam does not exist")
+        for field in ("title", "description", "duration", "visible"):
+            if field in data:
+                setattr(exam, field, data[field])
+        if data.get("start_time"):
+            exam.start_time = dateutil.parser.parse(data["start_time"])
+        if data.get("end_time"):
+            exam.end_time = dateutil.parser.parse(data["end_time"])
+        exam.save()
+        if "paper_ids" in data:
+            exam.exam_papers.all().delete()
+            for index, paper_id in enumerate(data.get("paper_ids") or []):
+                ExamPaper.objects.create(exam=exam, paper_id=paper_id, order_index=index)
+        return self.success()
+
+    @admin_role_required
+    def delete(self, request):
+        exam = Exam.objects.filter(id=request.GET.get("id")).first()
+        if not exam:
+            return self.error("Exam does not exist")
+        exam.delete()
+        return self.success()
+
+
+class ArticleCategoryAPI(APIView):
+    """文章分类管理（管理员/教师）。"""
+
+    @admin_role_required
+    def get(self, request):
+        categories = ArticleCategory.objects.all()
+        return self.success([{"id": item.id, "name": item.name} for item in categories])
+
+    @admin_role_required
+    def post(self, request):
+        name = str(request.data.get("name") or "").strip()
+        if not name:
+            return self.error("Name is required")
+        if ArticleCategory.objects.filter(name=name).exists():
+            return self.error("分类已存在")
+        category = ArticleCategory.objects.create(
+            name=name, order_index=ArticleCategory.objects.count())
+        return self.success({"id": category.id})
+
+    @admin_role_required
+    def delete(self, request):
+        category = ArticleCategory.objects.filter(id=request.GET.get("id")).first()
+        if not category:
+            return self.error("Category does not exist")
+        category.delete()
+        return self.success()

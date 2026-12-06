@@ -1,7 +1,7 @@
 <template>
   <div class="exercise-center">
     <Panel shadow>
-      <div slot="title">题单中心</div>
+      <div slot="title">题单</div>
 
       <div class="center-toolbar">
         <Tabs v-model="tab" @on-click="load">

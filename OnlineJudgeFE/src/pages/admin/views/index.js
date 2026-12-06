@@ -12,8 +12,9 @@ import Login from './general/Login.vue'
 import Home from './Home.vue'
 import ProblemImportOrExport from './problem/ImportAndExport.vue'
 import PaperList from './paper/PaperList.vue'
+import ArticleList from './article/ArticleList.vue'
 
 export {
   Announcement, User, Conf, JudgeServer, Problem, ProblemList, Contest,
-  ContestList, Login, Home, PruneTestCase, Dashboard, ProblemImportOrExport, PaperList
+  ContestList, Login, Home, PruneTestCase, Dashboard, ProblemImportOrExport, PaperList, ArticleList
 }

@@ -313,6 +313,41 @@ export default {
   deletePaperCategory (id) {
     return ajax('admin/paper/category', 'delete', {params: {id}})
   },
+  getArticleCategories () {
+    return ajax('admin/article_category', 'get')
+  },
+  createArticleCategory (name) {
+    return ajax('admin/article_category', 'post', {data: {name}})
+  },
+  deleteArticleCategory (id) {
+    return ajax('admin/article_category', 'delete', {params: {id}})
+  },
+  getAdminArticles (params) {
+    params = utils.filterEmptyValue(params)
+    return ajax('admin/article', 'get', {params})
+  },
+  createArticle (data) {
+    return ajax('admin/article', 'post', {data})
+  },
+  updateArticle (data) {
+    return ajax('admin/article', 'put', {data})
+  },
+  deleteArticle (id) {
+    return ajax('admin/article', 'delete', {params: {id}})
+  },
+  getAdminExams (params) {
+    params = utils.filterEmptyValue(params)
+    return ajax('admin/exam', 'get', {params})
+  },
+  createExam (data) {
+    return ajax('admin/exam', 'post', {data})
+  },
+  updateExam (data) {
+    return ajax('admin/exam', 'put', {data})
+  },
+  deleteExam (id) {
+    return ajax('admin/exam', 'delete', {params: {id}})
+  },
   getAdminPapers (params) {
     return ajax('admin/paper', 'get', {params})
   },

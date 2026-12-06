@@ -212,6 +212,9 @@ class ClassPaperSubmission(models.Model):
     # 比赛模式下的提交关联到比赛（用于比赛排名/提交记录过滤）
     contest = models.ForeignKey("contest.Contest", related_name="paper_submissions",
                                 null=True, blank=True, on_delete=models.SET_NULL)
+    # 考试模式下的提交关联到考试
+    exam = models.ForeignKey("Exam", related_name="paper_submissions",
+                             null=True, blank=True, on_delete=models.SET_NULL)
     create_time = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -333,3 +336,95 @@ class BrainGameScore(models.Model):
     class Meta:
         db_table = "brain_game_score"
         ordering = ("-score", "create_time")
+
+
+class Article(models.Model):
+    """文章中心：公告 / 教程 / 经验分享。"""
+    title = models.TextField()
+    content = RichTextField()
+    category = models.TextField(default="公告")  # 公告 / 教程 / 经验分享
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE,
+                                   related_name="articles")
+    visible = models.BooleanField(default=True)
+    pinned = models.BooleanField(default=False)
+    create_time = models.DateTimeField(auto_now_add=True)
+    last_update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "article"
+        ordering = ("-pinned", "-create_time")
+
+
+class Exam(models.Model):
+    """考试中心：限时考试（关联试卷）。"""
+    title = models.TextField()
+    description = RichTextField()
+    start_time = models.DateTimeField()
+    end_time = models.DateTimeField()
+    duration = models.IntegerField(default=0)  # 分钟；0 表示仅按起止时间
+    visible = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE,
+                                   related_name="exams")
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "exam"
+        ordering = ("-create_time",)
+
+
+class ExamPaper(models.Model):
+    """考试-试卷关联。"""
+    exam = models.ForeignKey(Exam, related_name="exam_papers",
+                             on_delete=models.CASCADE)
+    paper = models.ForeignKey(ClassPaper, related_name="exam_links",
+                              on_delete=models.CASCADE)
+    order_index = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "exam_paper"
+        ordering = ("order_index", "id")
+
+
+class ArticleLike(models.Model):
+    """文章点赞。"""
+    article = models.ForeignKey(Article, related_name="likes", on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="article_likes")
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "article_like"
+        unique_together = (("article", "user"),)
+
+
+class ArticleFavorite(models.Model):
+    """文章收藏。"""
+    article = models.ForeignKey(Article, related_name="favorites", on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="article_favorites")
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "article_favorite"
+        unique_together = (("article", "user"),)
+
+
+class ArticleComment(models.Model):
+    """文章评论。"""
+    article = models.ForeignKey(Article, related_name="comments", on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="article_comments")
+    content = models.TextField()
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "article_comment"
+        ordering = ("create_time",)
+
+
+class ArticleCategory(models.Model):
+    """文章分类（可管理）。"""
+    name = models.TextField(unique=True)
+    order_index = models.IntegerField(default=0)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "article_category"
+        ordering = ("order_index", "id")

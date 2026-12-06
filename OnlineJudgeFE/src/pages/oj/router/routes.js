@@ -21,6 +21,9 @@ import * as Contest from '@oj/views/contest'
 import * as Class from '@oj/views/class'
 import * as Setting from '@oj/views/setting'
 import * as Solution from '@oj/views/solution'
+import ExamList from '@oj/views/exam/ExamList.vue'
+import ArticleList from '@oj/views/article/ArticleList.vue'
+import ArticleDetail from '@oj/views/article/ArticleDetail.vue'
 
 export default [
   {
@@ -120,6 +123,24 @@ export default [
     path: '/class',
     meta: {requiresAuth: true, title: 'Classes'},
     component: Class.ClassList
+  },
+  {
+    name: 'article-list',
+    path: '/article',
+    meta: {title: '文章中心'},
+    component: ArticleList
+  },
+  {
+    name: 'article-detail',
+    path: '/article/:articleID',
+    meta: {title: '文章详情'},
+    component: ArticleDetail
+  },
+  {
+    name: 'exam-list',
+    path: '/exam',
+    meta: {title: '考试中心'},
+    component: ExamList
   },
   {
     name: 'exercise-center',

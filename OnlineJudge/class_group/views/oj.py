@@ -39,24 +39,51 @@ from ..models import (ClassInfo,
                            PublicExerciseProblem,
                            PublicExerciseSection,
                            BrainGameQuestion,
-                           BrainGameScore)
-from ..serializers import (ClassListSerializer, ClassDetailSerializer, ClassMemberSerializer,
-                           ExerciseListSerializer, ExerciseDetailSerializer,
-                           ProblemSelectorSerializer, ClassInvitationSerializer,
-                           InvitationActionSerializer,
-                           PaperListSerializer, PaperQuestionSerializer,
-                           PaperStudentQuestionSerializer, PaperSubmissionSerializer,
-                           CreatePaperSerializer, EditPaperSerializer,
-                           SavePaperQuestionSerializer, EditPaperQuestionSerializer,
-                           SubmitPaperSerializer, AddExercisePaperSerializer,
-                           BatchAddExerciseProblemSerializer, SetExerciseBundleSerializer,
-                           SubmitPackageSerializer,
-                           PaperCategorySerializer,
-                           CreateClassSerializer, EditClassSerializer, JoinClassSerializer,
-                           AddClassMemberSerializer, EditClassMemberSerializer,
-                           RemoveClassMemberSerializer, MemberSolutionPermissionSerializer, CreateExerciseSerializer,
-                           EditExerciseSerializer, AddExerciseProblemSerializer,
-                           UpdateExerciseProblemsSerializer, RemoveExerciseProblemSerializer)
+                           BrainGameScore,
+                           Article,
+                           Exam,
+                           ArticleLike,
+                           ArticleFavorite,
+                           ArticleComment,
+                           ArticleCategory)
+from ..serializers import (ClassListSerializer,
+                             ClassDetailSerializer,
+                             ClassMemberSerializer,
+                             ExerciseListSerializer,
+                             ExerciseDetailSerializer,
+                             ProblemSelectorSerializer,
+                             ClassInvitationSerializer,
+                             InvitationActionSerializer,
+                             PaperListSerializer,
+                             PaperQuestionSerializer,
+                             PaperStudentQuestionSerializer,
+                             PaperSubmissionSerializer,
+                             CreatePaperSerializer,
+                             EditPaperSerializer,
+                             SavePaperQuestionSerializer,
+                             EditPaperQuestionSerializer,
+                             SubmitPaperSerializer,
+                             AddExercisePaperSerializer,
+                             BatchAddExerciseProblemSerializer,
+                             SetExerciseBundleSerializer,
+                             SubmitPackageSerializer,
+                             PaperCategorySerializer,
+                             CreateClassSerializer,
+                             EditClassSerializer,
+                             JoinClassSerializer,
+                             AddClassMemberSerializer,
+                             EditClassMemberSerializer,
+                             RemoveClassMemberSerializer,
+                             MemberSolutionPermissionSerializer,
+                             CreateExerciseSerializer,
+                             EditExerciseSerializer,
+                             AddExerciseProblemSerializer,
+                             UpdateExerciseProblemsSerializer,
+                             RemoveExerciseProblemSerializer,
+                             ArticleListSerializer,
+                             ArticleSerializer,
+                             ExamListSerializer,
+                             ExamSerializer)
 
 
 def to_int(value):
@@ -1235,10 +1262,21 @@ class ClassPaperAPI(APIView):
                 can_view_scores = is_class_teacher
             else:
                 contest_id = request.GET.get("contest_id")
-                contest = Contest.objects.filter(
-                    id=contest_id, visible=True).first() if contest_id else None
-                if not contest or not contest.contest_papers.filter(paper=paper).exists():
-                    return self.error("Paper does not exist")
+                exam_id = request.GET.get("exam_id")
+                contest = None
+                exam = None
+                if contest_id:
+                    contest = Contest.objects.filter(
+                        id=contest_id, visible=True).first()
+                    if not contest or not contest.contest_papers.filter(paper=paper).exists():
+                        return self.error("Paper does not exist")
+                elif exam_id:
+                    exam = Exam.objects.filter(id=exam_id, visible=True).first()
+                    if not exam or not exam.exam_papers.filter(paper=paper).exists():
+                        return self.error("Paper does not exist")
+                else:
+                    # 自由练习：全局试卷（考试中心）无时间限制，学生可自由选择做题
+                    pass
                 class_info = None
                 teacher = False
                 can_view_scores = False
@@ -1268,6 +1306,9 @@ class ClassPaperAPI(APIView):
         if contest:
             data["contest_id"] = contest.id
             data["contest_title"] = contest.title
+        if exam:
+            data["exam_id"] = exam.id
+            data["exam_title"] = exam.title
         serializer_class = PaperQuestionSerializer if teacher else PaperStudentQuestionSerializer
         data["questions"] = serializer_class(paper.questions.all(), many=True).data
         submissions = ClassPaperSubmission.objects.filter(paper=paper, user=request.user)
@@ -1433,24 +1474,46 @@ class ClassPaperSubmitAPI(APIView):
                     return self.error("Paper has ended")
             else:
                 contest_id = data.get("contest_id")
-                contest = Contest.objects.filter(
-                    id=contest_id, visible=True).first() if contest_id else None
-                if not contest or not contest.contest_papers.filter(paper=paper).exists():
-                    return self.error("Paper does not exist")
-                if not paper.visible:
-                    return self.error("Paper does not exist")
+                exam_id = data.get("exam_id")
+                contest = None
+                exam = None
                 is_admin = (request.user.is_super_admin() or
                             request.user.can_mgmt_all_problem())
-                if not is_admin:
-                    cur = now()
-                    if contest.start_time and cur < contest.start_time:
-                        return self.error("The contest has not started")
-                    if contest.end_time and cur > contest.end_time:
-                        return self.error("The contest has ended")
-                    if ClassPaperSubmission.objects.filter(
-                            paper=paper, user=request.user).exclude(
-                            unlocked=True).exists():
-                        return self.error("比赛模式只能提交一次，如需重做请联系老师解锁")
+                if contest_id:
+                    contest = Contest.objects.filter(
+                        id=contest_id, visible=True).first()
+                    if not contest or not contest.contest_papers.filter(paper=paper).exists():
+                        return self.error("Paper does not exist")
+                    if not paper.visible:
+                        return self.error("Paper does not exist")
+                    if not is_admin:
+                        cur = now()
+                        if contest.start_time and cur < contest.start_time:
+                            return self.error("The contest has not started")
+                        if contest.end_time and cur > contest.end_time:
+                            return self.error("The contest has ended")
+                        if ClassPaperSubmission.objects.filter(
+                                paper=paper, user=request.user).exclude(
+                                unlocked=True).exists():
+                            return self.error("比赛模式只能提交一次，如需重做请联系老师解锁")
+                elif exam_id:
+                    exam = Exam.objects.filter(id=exam_id, visible=True).first()
+                    if not exam or not exam.exam_papers.filter(paper=paper).exists():
+                        return self.error("Paper does not exist")
+                    if not paper.visible:
+                        return self.error("Paper does not exist")
+                    if not is_admin:
+                        cur = now()
+                        if exam.start_time and cur < exam.start_time:
+                            return self.error("The exam has not started")
+                        if exam.end_time and cur > exam.end_time:
+                            return self.error("The exam has ended")
+                        if ClassPaperSubmission.objects.filter(
+                                paper=paper, user=request.user, exam=exam).exists():
+                            return self.error("考试只能提交一次，如需重做请联系老师解锁")
+                else:
+                    # 自由练习：无上下文，直接允许提交
+                    pass
         else:
             class_info = paper.class_info
             teacher = is_teacher(request.user, class_info)
@@ -1467,7 +1530,7 @@ class ClassPaperSubmitAPI(APIView):
         score, detail = grade_paper(paper, answers)
         submission = ClassPaperSubmission.objects.create(
             paper=paper, user=request.user, answers=answers, score=score, detail=detail,
-            contest=contest)
+            contest=contest, exam=exam)
         can_see_score = True
         if contest is not None:
             can_see_score = bool(
@@ -2369,3 +2432,250 @@ class BrainGameScoreAPI(APIView):
             right_count=right_count, wrong_count=wrong_count,
             rank_name=rank_name)
         return self.success({"id": item.id, "score": item.score})
+
+
+class ArticleListAPI(APIView):
+    """文章中心列表。"""
+
+    def get(self, request):
+        articles = Article.objects.filter(visible=True)
+        category = request.GET.get("category")
+        if category:
+            articles = articles.filter(category=category)
+        keyword = request.GET.get("keyword")
+        if keyword:
+            articles = articles.filter(title__contains=keyword)
+        filter_type = request.GET.get("filter")
+        if request.user.is_authenticated:
+            if filter_type == "favorited":
+                articles = articles.filter(favorites__user=request.user)
+            elif filter_type == "liked":
+                articles = articles.filter(likes__user=request.user)
+        data = self.paginate_data(request, articles, ArticleListSerializer)
+        if request.user.is_authenticated:
+            liked = set(ArticleLike.objects.filter(user=request.user).values_list("article_id", flat=True))
+            favored = set(ArticleFavorite.objects.filter(user=request.user).values_list("article_id", flat=True))
+        else:
+            liked, favored = set(), set()
+        for item in data["results"]:
+            article_id = item["id"]
+            item["like_count"] = ArticleLike.objects.filter(article_id=article_id).count()
+            item["favorite_count"] = ArticleFavorite.objects.filter(article_id=article_id).count()
+            item["comment_count"] = ArticleComment.objects.filter(article_id=article_id).count()
+            item["liked"] = article_id in liked
+            item["favorited"] = article_id in favored
+        return self.success(data)
+
+
+class ArticleAPI(APIView):
+    """文章详情。"""
+
+    def get(self, request):
+        article = Article.objects.filter(
+            id=to_int(request.GET.get("id")), visible=True).first()
+        if not article:
+            return self.error("Article does not exist")
+        data = ArticleSerializer(article).data
+        data["like_count"] = ArticleLike.objects.filter(article=article).count()
+        data["favorite_count"] = ArticleFavorite.objects.filter(article=article).count()
+        data["comment_count"] = ArticleComment.objects.filter(article=article).count()
+        if request.user.is_authenticated:
+            data["liked"] = ArticleLike.objects.filter(article=article, user=request.user).exists()
+            data["favorited"] = ArticleFavorite.objects.filter(article=article, user=request.user).exists()
+        else:
+            data["liked"] = False
+            data["favorited"] = False
+        return self.success(data)
+
+
+class ExamListAPI(APIView):
+    """考试中心列表。"""
+
+    def get(self, request):
+        from django.utils.timezone import now
+        exams = Exam.objects.filter(visible=True)
+        status = request.GET.get("status")
+        cur = now()
+        if status == "upcoming":
+            exams = exams.filter(start_time__gt=cur)
+        elif status == "ongoing":
+            exams = exams.filter(start_time__lte=cur, end_time__gte=cur)
+        elif status == "ended":
+            exams = exams.filter(end_time__lt=cur)
+        return self.success(self.paginate_data(request, exams, ExamListSerializer))
+
+
+class ExamAPI(APIView):
+    """考试详情（含试卷与我的考试记录）。"""
+
+    def get(self, request):
+        exam = Exam.objects.filter(
+            id=to_int(request.GET.get("id")), visible=True).first()
+        if not exam:
+            return self.error("Exam does not exist")
+        data = ExamSerializer(exam).data
+        data["papers"] = [{
+            "id": link.paper_id,
+            "title": link.paper.title,
+            "question_count": link.paper.questions.count(),
+            "total_score": sum(q.score for q in link.paper.questions.all()),
+        } for link in exam.exam_papers.select_related("paper")
+            if link.paper.visible]
+        data["my_submissions"] = []
+        if request.user.is_authenticated:
+            data["my_submissions"] = [{
+                "id": item.id,
+                "paper_id": item.paper_id,
+                "score": item.score,
+                "create_time": item.create_time.isoformat(),
+            } for item in ClassPaperSubmission.objects.filter(
+                exam=exam, user=request.user).order_by("-create_time")]
+        return self.success(data)
+
+
+class FreePapersAPI(APIView):
+    """考试中心：可自由选择作答的试卷库（教师上传的试卷）。"""
+
+    def get(self, request):
+        papers = ClassPaper.objects.filter(visible=True, class_info__isnull=True)
+        keyword = request.GET.get("keyword")
+        if keyword:
+            papers = papers.filter(title__contains=keyword)
+        data = []
+        for paper in papers.select_related("created_by").order_by("-create_time")[:200]:
+            data.append({
+                "id": paper.id,
+                "title": paper.title,
+                "description": paper.description or "",
+                "question_count": paper.questions.count(),
+                "total_score": sum(item.score for item in paper.questions.all()),
+                "duration": paper.duration,
+                "start_time": paper.start_time.isoformat() if paper.start_time else None,
+                "end_time": paper.end_time.isoformat() if paper.end_time else None,
+                "created_by": paper.created_by.username if paper.created_by else "",
+                "create_time": paper.create_time.isoformat(),
+            })
+        return self.success(data)
+
+
+class PaperRecordsAPI(APIView):
+    """我的试卷考试记录（自由练习 / 考试中心）。"""
+
+    @login_required
+    def get(self, request):
+        paper = get_paper(request.GET.get("paper_id"))
+        if not paper:
+            return self.error("Paper does not exist")
+        questions = [{
+            "id": question.id,
+            "question_type": question.question_type,
+            "content": question.content,
+            "options": question.options or [],
+            "answer": question.answer,
+            "score": question.score,
+            "analysis": question.analysis or "",
+        } for question in paper.questions.all()]
+        total_score = sum(item["score"] for item in questions)
+        records = ClassPaperSubmission.objects.filter(
+            paper=paper, user=request.user).order_by("-create_time")[:50]
+        data = [{
+            "id": item.id,
+            "score": item.score,
+            "total_score": total_score,
+            "create_time": item.create_time.isoformat(),
+            "answers": item.answers or {},
+            "detail": item.detail or [],
+        } for item in records]
+        return self.success({"results": data, "questions": questions, "total": len(data)})
+
+
+class ArticleLikeAPI(APIView):
+    """文章点赞（切换）。"""
+
+    @login_required
+    def post(self, request):
+        article = Article.objects.filter(id=to_int(request.data.get("article_id")),
+                                         visible=True).first()
+        if not article:
+            return self.error("Article does not exist")
+        like, created = ArticleLike.objects.get_or_create(article=article, user=request.user)
+        if not created:
+            like.delete()
+            liked = False
+        else:
+            liked = True
+        return self.success({"liked": liked,
+                             "like_count": ArticleLike.objects.filter(article=article).count()})
+
+
+class ArticleFavoriteAPI(APIView):
+    """文章收藏（切换）。"""
+
+    @login_required
+    def post(self, request):
+        article = Article.objects.filter(id=to_int(request.data.get("article_id")),
+                                         visible=True).first()
+        if not article:
+            return self.error("Article does not exist")
+        favorite, created = ArticleFavorite.objects.get_or_create(
+            article=article, user=request.user)
+        if not created:
+            favorite.delete()
+            favorited = False
+        else:
+            favorited = True
+        return self.success({"favorited": favorited,
+                             "favorite_count": ArticleFavorite.objects.filter(article=article).count()})
+
+
+class ArticleCommentsAPI(APIView):
+    """文章评论列表 / 发表评论。"""
+
+    def get(self, request):
+        article = Article.objects.filter(id=to_int(request.GET.get("article_id")),
+                                         visible=True).first()
+        if not article:
+            return self.error("Article does not exist")
+        comments = ArticleComment.objects.filter(article=article).select_related(
+            "user").order_by("-create_time")[:200]
+        data = [{
+            "id": item.id,
+            "username": item.user.username,
+            "content": item.content,
+            "create_time": item.create_time.isoformat(),
+            "mine": request.user.is_authenticated and item.user_id == request.user.id,
+        } for item in comments]
+        return self.success({"results": data, "total": len(data)})
+
+    @login_required
+    def post(self, request):
+        article = Article.objects.filter(id=to_int(request.data.get("article_id")),
+                                         visible=True).first()
+        if not article:
+            return self.error("Article does not exist")
+        content = str(request.data.get("content") or "").strip()
+        if not content:
+            return self.error("Comment is empty")
+        comment = ArticleComment.objects.create(
+            article=article, user=request.user, content=content[:2000])
+        return self.success({"id": comment.id})
+
+    @login_required
+    def delete(self, request):
+        comment = ArticleComment.objects.filter(id=to_int(request.GET.get("id"))).first()
+        if not comment:
+            return self.error("Comment does not exist")
+        is_admin = (request.user.is_super_admin() or
+                    request.user.admin_type in ("Admin", "Super Admin"))
+        if not is_admin and comment.user_id != request.user.id:
+            return self.error("No permission")
+        comment.delete()
+        return self.success()
+
+
+class ArticleCategoryListAPI(APIView):
+    """文章分类列表（公开）。"""
+
+    def get(self, request):
+        categories = ArticleCategory.objects.all()
+        return self.success([{"id": item.id, "name": item.name} for item in categories])

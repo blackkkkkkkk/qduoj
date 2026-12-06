@@ -26,6 +26,7 @@
       <el-menu-item index="/contest/create">{{$t('m.Create_Contest')}}</el-menu-item>
     </el-submenu>
     <el-menu-item index="/papers"><i class="el-icon-document"></i>试卷管理</el-menu-item>
+    <el-menu-item index="/article"><i class="el-icon-document"></i>文章管理</el-menu-item>
   </el-menu>
 </template>
 

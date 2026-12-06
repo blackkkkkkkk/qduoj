@@ -4,10 +4,20 @@ from problem.models import Problem
 from utils.api import UsernameSerializer
 from utils.constants import ContestRuleType
 
-from .models import (ClassInfo, ClassExercise, ClassExerciseProblem,
-                     ClassMemberRole, ExerciseStatus, ClassInvitation,
-                     ClassPaper, ClassPaperQuestion, ClassPaperSubmission,
-                     PaperQuestionType, PAPER_QUESTION_TYPES, PaperCategory)
+from .models import (ClassInfo,
+    ClassExercise,
+    ClassExerciseProblem,
+    ClassMemberRole,
+    ExerciseStatus,
+    ClassInvitation,
+    ClassPaper,
+    ClassPaperQuestion,
+    ClassPaperSubmission,
+    PaperQuestionType,
+    PAPER_QUESTION_TYPES,
+    PaperCategory,
+    Article,
+    Exam)
 
 
 class ClassListSerializer(serializers.ModelSerializer):
@@ -350,3 +360,40 @@ class EditAdminPaperSerializer(serializers.Serializer):
     end_time = serializers.DateTimeField(required=False, allow_null=True)
     duration = serializers.IntegerField(required=False, default=0, min_value=0, max_value=1440)
     visible = serializers.BooleanField(required=False, default=True)
+
+
+class ArticleListSerializer(serializers.ModelSerializer):
+    created_by = serializers.SlugRelatedField(slug_field="username", read_only=True)
+
+    class Meta:
+        model = Article
+        fields = ("id", "title", "category", "pinned", "create_time", "created_by")
+
+
+class ArticleSerializer(ArticleListSerializer):
+    class Meta(ArticleListSerializer.Meta):
+        fields = ArticleListSerializer.Meta.fields + ("content", "visible")
+
+
+class ExamListSerializer(serializers.ModelSerializer):
+    created_by = serializers.SlugRelatedField(slug_field="username", read_only=True)
+    status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Exam
+        fields = ("id", "title", "start_time", "end_time", "duration", "visible",
+                  "created_by", "status", "create_time")
+
+    def get_status(self, obj):
+        from django.utils.timezone import now
+        cur = now()
+        if obj.start_time > cur:
+            return "upcoming"
+        if obj.end_time < cur:
+            return "ended"
+        return "ongoing"
+
+
+class ExamSerializer(ExamListSerializer):
+    class Meta(ExamListSerializer.Meta):
+        fields = ExamListSerializer.Meta.fields + ("description",)

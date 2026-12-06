@@ -34,7 +34,9 @@
             历史最好：{{ paper.my_best }} / {{ totalScore }}
           </span>
           <span v-if="paper.exercise_title">来源题单：{{ paper.exercise_title }}</span>
-          <a class="switch" @click="goClass">{{ paper.contest_id ? '返回比赛' : '返回班级' }}</a>
+          <a v-if="paper.contest_id" class="switch" @click="goClass">返回比赛</a>
+          <a v-else-if="paper.class_id || paper.exercise_id" class="switch"
+             @click="goClass">返回班级</a>
         </div>
         <p class="description" v-if="paper.description" v-html="md(paper.description)"></p>
 
@@ -297,6 +299,7 @@
       return {
         exerciseId: undefined,
         contestId: undefined,
+        examId: undefined,
         paper: {},
         questions: [],
         answers: {},
@@ -387,7 +390,8 @@
       load () {
         this.exerciseId = this.$route.query.exercise_id || undefined
         this.contestId = this.$route.query.contest_id || undefined
-        api.getClassPaper(this.$route.params.paperId, this.exerciseId, this.contestId).then(res => {
+        this.examId = this.$route.query.exam_id || undefined
+        api.getClassPaper(this.$route.params.paperId, this.exerciseId, this.contestId, this.examId).then(res => {
           this.paper = res.data.data
           this.canSeeScore = this.paper.can_see_score !== false
           this.questions = this.paper.questions || []
@@ -583,7 +587,7 @@
       },
       doSubmit (payload) {
         this.submitting = true
-        api.submitPaper({paper_id: this.paper.id, exercise_id: this.exerciseId, contest_id: this.contestId, answers: payload}).then(res => {
+        api.submitPaper({paper_id: this.paper.id, exercise_id: this.exerciseId, contest_id: this.contestId, exam_id: this.examId, answers: payload}).then(res => {
           this.submitting = false
           this.result = res.data.data
           this.showResult = true
@@ -591,7 +595,7 @@
           this.$info('得分 ' + this.result.score + ' / ' + this.result.total_score)
           this.stopExamTimer()
           this.clearPaperCaches()
-          api.getClassPaper(this.paper.id, this.exerciseId, this.contestId).then(detail => {
+          api.getClassPaper(this.paper.id, this.exerciseId, this.contestId, this.examId).then(detail => {
             this.paper = detail.data.data
           }, () => {})
         }, () => {

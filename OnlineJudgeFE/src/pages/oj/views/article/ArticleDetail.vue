@@ -1,0 +1,205 @@
+<template>
+  <div class="flex-container">
+    <div id="main">
+      <Panel shadow>
+        <div slot="title">
+          <a class="back" @click="$router.back()"><Icon type="ios-arrow-back"></Icon> 返回</a>
+          <span class="title">{{ article.title }}</span>
+        </div>
+        <div class="article-meta">
+          <Tag color="blue">{{ article.category }}</Tag>
+          <span>{{ article.created_by }}</span>
+          <span>{{ article.create_time }}</span>
+        </div>
+
+        <div class="article-content markdown-body" v-html="article.content"></div>
+
+        <div class="article-actions">
+          <Button :type="article.liked ? 'error' : 'default'" @click="toggleLike">
+            ❤ 点赞 {{ article.like_count || 0 }}
+          </Button>
+          <Button :type="article.favorited ? 'warning' : 'default'" style="margin-left: 8px"
+                  @click="toggleFavorite">
+            ⭐ 收藏 {{ article.favorite_count || 0 }}
+          </Button>
+        </div>
+
+        <div class="comment-section">
+          <h3 class="section-title">评论（{{ comments.length }}）</h3>
+          <div class="comment-editor">
+            <Input v-model="commentText" type="textarea" :rows="3"
+                   placeholder="写下你的评论..." maxlength="2000" show-word-limit/>
+            <Button type="primary" style="margin-top: 8px" :loading="commentLoading"
+                    @click="submitComment">发表评论</Button>
+          </div>
+          <div class="comment-list">
+            <div v-for="item in comments" :key="item.id" class="comment-item">
+              <div class="comment-head">
+                <b>{{ item.username }}</b>
+                <span>{{ item.create_time }}</span>
+                <a v-if="canDelete(item)" class="comment-delete" @click="deleteComment(item)">删除</a>
+              </div>
+              <div class="comment-content">{{ item.content }}</div>
+            </div>
+            <div v-if="!comments.length" class="empty">还没有评论，来抢沙发吧</div>
+          </div>
+        </div>
+      </Panel>
+    </div>
+  </div>
+</template>
+
+<script>
+  import api from '@oj/api'
+
+  export default {
+    name: 'ArticleDetail',
+    data () {
+      return {
+        article: {},
+        comments: [],
+        commentText: '',
+        commentLoading: false
+      }
+    },
+    mounted () {
+      this.loadArticle()
+      this.loadComments()
+    },
+    methods: {
+      loadArticle () {
+        api.getArticle(this.$route.params.articleID).then(res => {
+          this.article = res.data.data || {}
+        }, () => {
+          this.$Message.error('文章不存在或已下架')
+          this.$router.push({name: 'article-list'})
+        })
+      },
+      loadComments () {
+        api.getArticleComments(this.$route.params.articleID).then(res => {
+          this.comments = (res.data.data || {}).results || []
+        }, () => {})
+      },
+      toggleLike () {
+        api.likeArticle(this.$route.params.articleID).then(res => {
+          let data = res.data.data || {}
+          this.article.liked = data.liked
+          this.article.like_count = data.like_count
+        }, () => {})
+      },
+      toggleFavorite () {
+        api.favoriteArticle(this.$route.params.articleID).then(res => {
+          let data = res.data.data || {}
+          this.article.favorited = data.favorited
+          this.article.favorite_count = data.favorite_count
+        }, () => {})
+      },
+      canDelete (item) {
+        const user = this.$store.getters.user || {}
+        if (user.admin_type === 'Admin' || user.admin_type === 'Super Admin') {
+          return true
+        }
+        return !!item.mine
+      },
+      deleteComment (item) {
+        this.$Modal.confirm({
+          title: '删除评论',
+          content: '确定删除该评论吗？',
+          onOk: () => {
+            api.deleteArticleComment(item.id).then(() => {
+              this.loadComments()
+              this.loadArticle()
+            }, () => {})
+          }
+        })
+      },
+      submitComment () {
+        const content = (this.commentText || '').trim()
+        if (!content) {
+          this.$Message.warning('评论不能为空')
+          return
+        }
+        this.commentLoading = true
+        api.postArticleComment(this.$route.params.articleID, content).then(() => {
+          this.commentLoading = false
+          this.commentText = ''
+          this.loadComments()
+          this.loadArticle()
+        }, () => {
+          this.commentLoading = false
+        })
+      }
+    }
+  }
+</script>
+
+<style scoped lang="less">
+  #main {
+    flex: auto;
+  }
+  .back {
+    margin-right: 10px;
+  }
+  .title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .article-meta {
+    margin-bottom: 16px;
+    color: #80848f;
+    font-size: 12px;
+    span {
+      margin-right: 12px;
+    }
+  }
+  .article-content {
+    font-size: 14px;
+    line-height: 1.8;
+    /deep/ img {
+      max-width: 100%;
+    }
+  }
+  .article-actions {
+    margin: 18px 0 6px;
+  }
+  .comment-section {
+    margin-top: 24px;
+    border-top: 1px solid #eee;
+    padding-top: 16px;
+  }
+  .section-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .comment-list {
+    margin-top: 14px;
+  }
+  .comment-item {
+    border-bottom: 1px solid #f5f5f5;
+    padding: 10px 0;
+  }
+  .comment-head {
+    color: #80848f;
+    font-size: 12px;
+    margin-bottom: 4px;
+    span {
+      margin-left: 10px;
+    }
+  }
+  .comment-delete {
+    color: #ed4014;
+    margin-left: 12px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .comment-content {
+    font-size: 14px;
+    white-space: pre-wrap;
+  }
+  .empty {
+    text-align: center;
+    color: #999;
+    padding: 20px 0;
+  }
+</style>
