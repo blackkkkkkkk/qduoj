@@ -13,7 +13,7 @@ from django.utils.timezone import now
 from account.decorators import admin_role_required
 from utils.api import APIView, validate_serializer
 
-from ..models import (ClassPaper, ClassPaperQuestion, PaperCategory, PaperQuestionType)
+from ..models import (BrainGameQuestion, ClassPaper, ClassPaperQuestion, PaperCategory, PaperQuestionType)
 from ..serializers import (PaperListSerializer, PaperQuestionSerializer,
                            PaperCategorySerializer, ImportPaperSerializer,
                            CreatePaperCategorySerializer, EditPaperCategorySerializer,
@@ -386,3 +386,78 @@ class AdminPaperZipImportAPI(APIView):
         result["questions"] = PaperQuestionSerializer(paper.questions.all(), many=True).data
         result["image_count"] = image_count
         return self.success(result)
+
+
+class BrainGameImportAPI(APIView):
+    """导入脑强王者题目（支持单选/多选）。"""
+
+    @admin_role_required
+    def post(self, request):
+        items = request.data.get("questions") if isinstance(request.data, dict) else request.data
+        if not isinstance(items, list):
+            return self.error("questions must be a list")
+        created = 0
+        skipped = 0
+        import json as _json
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                continue
+            content = str(item.get("q") or item.get("content") or "").strip()
+            options = item.get("o") or item.get("options") or []
+            if not content or not isinstance(options, list) or not options:
+                skipped += 1
+                continue
+            qtype = item.get("type") or item.get("question_type") or "single"
+            if qtype not in ("single", "multiple"):
+                qtype = "single"
+            raw_answer = item.get("a", item.get("answer", []))
+            if isinstance(raw_answer, int):
+                answers = [raw_answer]
+            elif isinstance(raw_answer, list):
+                answers = []
+                for value in raw_answer:
+                    try:
+                        answers.append(int(value))
+                    except (TypeError, ValueError):
+                        continue
+            else:
+                answers = []
+            answer_map = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4, "F": 5}
+            answers = [a for a in answers if 0 <= a < len(options)]
+            if not answers and isinstance(raw_answer, str):
+                letters = [c for c in raw_answer.upper() if c in answer_map]
+                answers = [answer_map[c] for c in letters if answer_map[c] < len(options)]
+            if not answers:
+                skipped += 1
+                continue
+            if len(answers) > 1:
+                qtype = "multiple"
+            options_sig = _json.dumps(options, ensure_ascii=False, sort_keys=True)
+            answer_sig = _json.dumps(answers)
+            duplicate = False
+            for old in BrainGameQuestion.objects.filter(content=content).only("options", "answer"):
+                if (_json.dumps(old.options, ensure_ascii=False, sort_keys=True) == options_sig
+                        and _json.dumps(old.answer) == answer_sig):
+                    duplicate = True
+                    break
+            if duplicate:
+                skipped += 1
+                continue
+            BrainGameQuestion.objects.create(
+                question_type=qtype, content=content, options=options,
+                answer=answers, category=str(item.get("cat") or ""),
+                difficulty=str(item.get("d") or "简单"),
+                tip=str(item.get("tip") or ""), order_index=index)
+            created += 1
+        return self.success({"created": created, "skipped": skipped})
+
+
+class BrainGameClearAPI(APIView):
+    """清空脑强王者题库（仅超级管理员）。"""
+
+    @admin_role_required
+    def post(self, request):
+        if not request.user.is_super_admin():
+            return self.error("No permission")
+        deleted, _ = BrainGameQuestion.objects.all().delete()
+        return self.success({"deleted": deleted})

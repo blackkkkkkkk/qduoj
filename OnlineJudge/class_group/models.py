@@ -297,3 +297,37 @@ class PublicExerciseProblem(models.Model):
         db_table = "public_exercise_problem"
         unique_together = (("exercise", "problem"),)
         ordering = ("order_index", "id")
+
+
+class BrainGameQuestion(models.Model):
+    """脑强王者题库（支持单选/多选）。"""
+    question_type = models.TextField(default="single")  # single / multiple
+    content = models.TextField()
+    options = JSONField(default=list)   # ["选项1", "选项2", ...]
+    answer = JSONField(default=list)    # 单选 [0]；多选 [0, 2]
+    category = models.TextField(default="")
+    difficulty = models.TextField(default="简单")
+    tip = models.TextField(default="")
+    order_index = models.IntegerField(default=0)
+    visible = models.BooleanField(default=True)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "brain_game_question"
+        ordering = ("order_index", "id")
+
+
+class BrainGameScore(models.Model):
+    """脑强王者排行榜（全站统一）。"""
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="brain_game_scores")
+    nickname = models.TextField()
+    score = models.IntegerField(default=0)
+    right_count = models.IntegerField(default=0)
+    wrong_count = models.IntegerField(default=0)
+    rank_name = models.TextField(default="")
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "brain_game_score"
+        ordering = ("-score", "create_time")

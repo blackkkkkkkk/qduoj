@@ -256,6 +256,10 @@
   }
   .option.wrong .key{background:rgba(248,113,113,.3);color:#ffe1e1;border-color:transparent}
   .option.dim{opacity:.42}
+  .option.selected,.option.selected:hover{background:rgba(99,102,241,.42)!important;border-color:#8b5cf6!important;box-shadow:0 0 0 2px rgba(139,92,246,.5);transform:translateX(3px)}
+  .option.selected .key{background:#8b5cf6;color:#fff;border-color:transparent}
+  .option.selected::after{content:"✓";margin-left:auto;color:#a78bfa;font-weight:700;font-size:16px}
+  .multi-tip{margin-left:auto;font-size:12px;opacity:.65;letter-spacing:1px}
   @keyframes pop{0%{transform:scale(.98)}60%{transform:scale(1.015)}100%{transform:scale(1)}}
   @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
   .feedback{
@@ -482,6 +486,10 @@
     </div>
 
     <button class="btn btn-primary" id="btn-start">开始挑战</button>
+    <button class="btn btn-ghost" id="btn-import" style="display:none">📥 导入题目</button>
+    <button class="btn btn-ghost" id="btn-export" style="display:none">📤 导出题库</button>
+    <button class="btn btn-ghost" id="btn-clear-bank" style="display:none">🗑 清空题库</button>
+    <input type="file" id="import-file" accept=".json,application/json" style="display:none">
     <button class="btn btn-ghost" id="btn-board-home">🏅 积分排行榜</button>
 
     <div class="home-stats">
@@ -515,6 +523,10 @@
     </div>
 
     <div class="options" id="options"></div>
+          <div id="multi-submit-wrap" style="display:none;margin-top:14px">
+            <button class="btn btn-primary" id="btn-multi-submit" style="width:100%">提交答案（可多选）</button>
+            <div id="multi-count" style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px">已选 0 项</div>
+          </div>
 
     <div class="feedback" id="feedback">
       <div class="feedback-title" id="feedback-title"></div>
@@ -634,14 +646,20 @@ function toast(msg){
   t._timer = setTimeout(() => t.classList.remove("show"), 1900);
 }
 
-function loadBoard(){
-  try{
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(data) ? data : [];
-  }catch(e){ return []; }
+let RANK_CACHE = {results: [], total: 0};
+function getCsrfToken(){
+  const m = document.cookie.match(/csrftoken=([^;]+)/);
+  return m ? m[1] : "";
 }
-function saveBoard(list){
-  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50))); }catch(e){}
+async function fetchRank(){
+  try{
+    const res = await fetch("/api/brain_game/rank?limit=50", { cache: "no-store" });
+    const payload = await res.json();
+    RANK_CACHE = (payload && payload.data) || {results: [], total: 0};
+  }catch(e){
+    RANK_CACHE = {results: [], total: 0};
+  }
+  return RANK_CACHE;
 }
 
 /* ================= 游戏流程 ================= */
@@ -727,20 +745,91 @@ function renderQuestion(){
   fb.className = "feedback";
   $("#next-hint").classList.remove("show");
 
-  // 生成打乱后的选项
-  const opts = shuffle(q.o.map((text, i) => ({ text, correct: i === q.a })));
+  // 生成打乱后的选项（支持单选/多选）
+  const answerSet = new Set((q.a || []).map(Number));
+  const opts = shuffle(q.o.map((text, i) => ({ text, correct: answerSet.has(i) })));
   const box = $("#options");
   box.innerHTML = "";
-  const keys = ["A", "B", "C", "D"];
+  const keys = ["A", "B", "C", "D", "E", "F"];
+  const multi = q.type === "multiple";
+  state.selected = [];
   opts.forEach((opt, i) => {
     const btn = document.createElement("button");
     btn.className = "option";
     btn.dataset.correct = opt.correct ? "1" : "0";
-    btn.innerHTML = `<span class="key">${keys[i]}</span><span class="opt-text"></span>`;
+    btn.innerHTML = `<span class="key">${keys[i]}</span><span class="opt-text"></span>` +
+      (multi ? '<span class="multi-tip">可多选</span>' : "");
     btn.querySelector(".opt-text").textContent = opt.text;
-    btn.addEventListener("click", () => selectOption(btn, opt.correct));
+    btn.addEventListener("click", () => multi ? toggleMultiOption(btn) : selectOption(btn, opt.correct));
     box.appendChild(btn);
   });
+  const wrap = $("#multi-submit-wrap");
+  if(wrap) wrap.style.display = multi ? "block" : "none";
+  if(multi && $("#btn-multi-submit")) $("#btn-multi-submit").disabled = false;
+  const countEl = document.getElementById("multi-count");
+  if(countEl) countEl.textContent = "已选 0 项";
+}
+
+function toggleMultiOption(btn){
+  if(state.answered || state.finished) return;
+  btn.classList.toggle("selected");
+  if(btn.classList.contains("selected")){
+    btn.classList.add("picked");
+  }else{
+    btn.classList.remove("picked");
+  }
+  const countEl = document.getElementById("multi-count");
+  if(countEl){
+    const count = document.querySelectorAll("#options .option.selected").length;
+    countEl.textContent = `已选 ${count} 项`;
+  }
+}
+
+function submitMultiAnswers(){
+  if(state.answered || state.finished) return;
+  const q = state.queue[state.index];
+  const allOpts = Array.from(document.querySelectorAll("#options .option"));
+  const selected = allOpts.filter(el => el.classList.contains("selected"));
+  if(!selected.length){ toast("请至少选择一个选项"); return; }
+  state.answered = true;
+  allOpts.forEach(el => el.classList.add("locked"));
+  const correctCount = allOpts.filter(el => el.dataset.correct === "1").length;
+  const selectedCorrect = selected.filter(el => el.dataset.correct === "1").length;
+  const isCorrect = selectedCorrect === correctCount && selected.length === correctCount;
+  const fb = $("#feedback");
+  if(isCorrect){
+    state.score += POINT_PER_Q;
+    state.right++;
+    selected.forEach(el => el.classList.add("correct"));
+    allOpts.forEach(el => { if(!selected.includes(el)) el.classList.add("dim"); });
+    fb.className = "feedback ok show";
+    $("#feedback-title").textContent = `答对啦！+${POINT_PER_Q} 分`;
+    $("#feedback-desc").textContent = q.tip || "继续加油，冲击更高段位！";
+    updateHud();
+    autoTimer = setTimeout(nextQuestion, 1100);
+  }else{
+    state.lives--;
+    state.wrong++;
+    selected.forEach(el => { if(el.dataset.correct !== "1") el.classList.add("wrong"); });
+    allOpts.forEach(el => {
+      if(el.dataset.correct === "1") el.classList.add("correct");
+      else if(!selected.includes(el)) el.classList.add("dim");
+    });
+    const answers = allOpts.filter(el => el.dataset.correct === "1")
+      .map(el => el.querySelector(".opt-text").textContent).join("、");
+    fb.className = "feedback bad show";
+    $("#feedback-title").textContent = state.lives > 0 ? `回答错误，还剩 ${state.lives} 次机会` : "机会用尽";
+    $("#feedback-desc").innerHTML = `正确答案：<b>${answers}</b>` + (q.tip ? `<br>${q.tip}` : "");
+    state.answeredAt = Date.now();
+    try{ fb.scrollIntoView({behavior: "smooth", block: "nearest"}); }catch(e){}
+    renderLives();
+    updateHud();
+    if(state.lives <= 0){
+      autoTimer = setTimeout(finishGame, 1900);
+    }else{
+      $("#next-hint").classList.add("show");
+    }
+  }
 }
 
 function selectOption(btn, isCorrect){
@@ -788,6 +877,7 @@ function selectOption(btn, isCorrect){
 function continueGame(){
   if(!state.answered || state.finished) return;
   if($("#feedback").classList.contains("bad") && state.lives <= 0) return;
+  if(state.answeredAt && Date.now() - state.answeredAt < 800) return;
   clearTimeout(autoTimer);
   nextQuestion();
 }
@@ -846,7 +936,8 @@ function rankColor(name){
 
 /* ================= 排行榜 ================= */
 function getBestScore(){
-  return loadBoard().reduce((max, item) => Math.max(max, item.score || 0), 0);
+  const list = (RANK_CACHE.results || []);
+  return list.reduce((max, item) => Math.max(max, item.score || 0), 0);
 }
 
 function escapeHtml(str){
@@ -861,12 +952,13 @@ function formatDate(ts){
   return `${p(d.getMonth() + 1)}/${p(d.getDate())}`;
 }
 
-function renderBoard(highlightId){
+async function renderBoard(highlightId){
   const row = document.querySelector("#modal-board .sheet-sub");
-  const list = loadBoard().sort((a, b) => (b.score - a.score) || (a.date - b.date));
+  const data = await fetchRank();
+  const list = data.results || [];
   const board = $("#board");
 
-  if(row) row.textContent = "按积分从高到低排列 · 仅保留前 50 名";
+  if(row) row.textContent = "全站统一排行榜 · 按积分从高到低 · 前 50 名";
 
   if(!list.length){
     board.innerHTML = `<div class="empty"><span class="big">🏅</span>排行榜还空着<br>快去答题，成为第一位王者！</div>`;
@@ -896,55 +988,77 @@ function renderBoard(highlightId){
 }
 
 function openBoard(highlightId){
-  renderBoard(highlightId);
   $("#modal-board").classList.add("active");
+  const board = $("#board");
+  if(board) board.innerHTML = `<div class="empty">排行榜加载中…</div>`;
+  renderBoard(highlightId);
 }
 
-function saveScore(){
+async function saveScore(){
   if(state.savedId) return;
   const input = $("#player-name");
-  const name = (input.value.trim() || window.__ojUsername || "匿名王者").slice(0, 10);
+  const name = (input.value.trim() || (window.__ojUsername || "匿名王者")).slice(0, 10);
   localStorage.setItem(NAME_KEY, name);
-
-  const id = Date.now() + "_" + Math.random().toString(36).slice(2, 7);
-  const entry = {
-    id,
-    name,
-    score: state.score,
-    right: state.right,
-    rank: getRank(state.score).name,
-    date: Date.now()
-  };
-  const list = loadBoard();
-  list.push(entry);
-  list.sort((a, b) => (b.score - a.score) || (a.date - b.date));
-  saveBoard(list);
-
-  state.savedId = id;
-  $("#btn-save").disabled = true;
-  $("#saved-tip").textContent = "✅ 已上榜！点击下方查看排行榜";
-  $("#saved-tip").style.color = "var(--green)";
-  updateHomeStats();
-  toast("成绩已保存到排行榜");
+  try{
+    const res = await fetch("/api/brain_game/score", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": getCsrfToken()},
+      credentials: "same-origin",
+      body: JSON.stringify({nickname: name, score: state.score, right: state.right,
+        wrong: state.wrong, rank: getRank(state.score).name})
+    });
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const payload = await res.json();
+    const saved = (payload && payload.data) || {};
+    state.savedId = saved.id || "saved";
+    $("#btn-save").disabled = true;
+    $("#saved-tip").textContent = "✅ 已上榜（全站统一排行榜）！点击下方查看排行榜";
+    $("#saved-tip").style.color = "var(--green)";
+    RANK_CACHE = {results: [], total: RANK_CACHE.total};
+    updateHomeStats();
+    toast("成绩已保存到全站排行榜");
+  }catch(e){
+    toast("保存失败，请稍后重试");
+  }
 }
 
-function updateHomeStats(){
-  const list = loadBoard();
-  const best = list.reduce((max, item) => Math.max(max, item.score || 0), 0);
+async function updateHomeStats(){
+  const best = getBestScore();
   $("#stat-best").textContent = best;
   $("#stat-count").textContent = QUESTIONS.length;
-  $("#stat-players").textContent = list.length;
+  const data = await fetchRank();
+  $("#stat-players").textContent = data.total || 0;
 }
 
 /* ================= 题库加载 ================= */
 async function loadQuestions(){
   const startBtn = $("#btn-start");
   try{
-    const res = await fetch("questions.json", { cache: "no-store" });
-    if(!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
+    let data = null;
+    try{
+      const res = await fetch("/api/brain_game/questions", { cache: "no-store" });
+      if(res.ok){
+        const payload = await res.json();
+        if(payload && payload.data && Array.isArray(payload.data) && payload.data.length){
+          data = payload.data;
+        }
+      }
+    }catch(e){ /* 接口不可用时回退本地题库 */ }
+    if(!data){
+      const res = await fetch("questions.json", { cache: "no-store" });
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const local = await res.json();
+      data = (local || []).map(item => ({
+        q: item.q, o: item.o, cat: item.cat, d: item.d, tip: item.tip,
+        type: "single", a: [item.a]
+      }));
+    }
     if(!Array.isArray(data) || data.length === 0) throw new Error("题库格式不正确");
-    QUESTIONS = data;
+    QUESTIONS = data.map(item => ({
+      ...item,
+      type: item.type === "multiple" ? "multiple" : "single",
+      a: Array.isArray(item.a) ? item.a : [item.a]
+    }));
     questionsReady = true;
     updateHomeStats();
   }catch(err){
@@ -967,6 +1081,7 @@ $("#btn-board-home").addEventListener("click", () => openBoard());
 $("#btn-board-result").addEventListener("click", () => openBoard(state.savedId));
 $("#btn-close-board").addEventListener("click", () => $("#modal-board").classList.remove("active"));
 $("#btn-save").addEventListener("click", saveScore);
+$("#btn-multi-submit").addEventListener("click", submitMultiAnswers);
 $("#player-name").addEventListener("keydown", e => { if(e.key === "Enter") saveScore(); });
 
 $("#modal-board").addEventListener("click", e => {
@@ -974,14 +1089,7 @@ $("#modal-board").addEventListener("click", e => {
 });
 
 $("#btn-clear-board").addEventListener("click", () => {
-  if(!loadBoard().length){ toast("排行榜已经是空的了"); return; }
-  if(confirm("确定要清空排行榜吗？此操作不可恢复。")){
-    saveBoard([]);
-    state.savedId = null;
-    renderBoard();
-    updateHomeStats();
-    toast("排行榜已清空");
-  }
+  toast("排行榜由服务器统一保存，不能清空");
 });
 
 // 答错后点击空白处继续下一题
@@ -1001,6 +1109,82 @@ document.addEventListener("keydown", e => {
   }
 });
 
+async function importBrainQuestions(fileInput){
+  const file = fileInput.files && fileInput.files[0];
+  if(!file) return;
+  try{
+    const text = await file.text();
+    let parsed = JSON.parse(text);
+    let list = Array.isArray(parsed) ? parsed : (parsed.questions || []);
+    if(!Array.isArray(list) || !list.length){ toast("文件格式不正确（应为题目数组）"); return; }
+    const res = await fetch("/api/admin/brain_game/import", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": getCsrfToken()},
+      credentials: "same-origin",
+      body: JSON.stringify({questions: list})
+    });
+    const payload = await res.json();
+    if(payload.error){ toast("导入失败：" + payload.data); return; }
+    const data = payload.data || {};
+    toast(`导入完成：新增 ${data.created || 0} 题，跳过 ${data.skipped || 0} 题`);
+    await loadQuestions();
+  }catch(err){
+    toast("导入失败：文件不是有效 JSON");
+  }finally{
+    fileInput.value = "";
+  }
+}
+document.getElementById("btn-import").addEventListener("click", () => {
+  document.getElementById("import-file").click();
+});
+document.getElementById("import-file").addEventListener("change", e => {
+  importBrainQuestions(e.target);
+});
+document.getElementById("btn-export").addEventListener("click", async () => {
+  try{
+    const res = await fetch("/api/brain_game/questions", { cache: "no-store" });
+    const payload = await res.json();
+    const list = (payload && payload.data) || [];
+    if(!list.length){ toast("题库为空，没有可导出的题目"); return; }
+    const exportItems = list.map(item => ({
+      q: item.q, o: item.o, a: item.a, type: item.type,
+      cat: item.cat, d: item.d, tip: item.tip
+    }));
+    const blob = new Blob([JSON.stringify(exportItems, null, 2)], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+    link.href = url;
+    link.download = `brain_questions_${stamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast(`已导出 ${list.length} 道题目`);
+  }catch(e){
+    toast("导出失败，请稍后重试");
+  }
+});
+document.getElementById("btn-clear-bank").addEventListener("click", async () => {
+  if(!confirm("确定清空题库吗？此操作会删除数据库中的全部题目，且不可恢复。")) return;
+  try{
+    const res = await fetch("/api/admin/brain_game/clear", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-CSRFToken": getCsrfToken()},
+      credentials: "same-origin",
+      body: JSON.stringify({})
+    });
+    const payload = await res.json();
+    if(payload.error){ toast("清空失败：" + payload.data); return; }
+    const data = payload.data || {};
+    toast(`题库已清空（删除 ${data.deleted || 0} 道题）`);
+    await loadQuestions();
+  }catch(e){
+    toast("清空失败，请稍后重试");
+  }
+});
+
 updateHomeStats();
 loadQuestions();
 
@@ -1010,6 +1194,12 @@ fetch('/api/profile', {credentials: 'same-origin'})
   .then(res => {
     const user = (res && res.data && res.data.user) || {};
     window.__ojUsername = user.username || '';
+    if(user.admin_type === 'Super Admin'){
+      ['btn-import', 'btn-export', 'btn-clear-bank'].forEach(id => {
+        const btn = document.getElementById(id);
+        if(btn) btn.style.display = '';
+      });
+    }
     const input = document.getElementById('player-name');
     if (input && window.__ojUsername && !input.value) {
       input.value = window.__ojUsername.slice(0, 10);

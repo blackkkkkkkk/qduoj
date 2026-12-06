@@ -20,11 +20,26 @@ from submission.models import Submission
 from utils.api import APIView, validate_serializer
 from utils.constants import ContestRuleType
 
-from ..models import (ClassInfo, ClassMember, ClassExercise, ClassExerciseProblem,
-                      ClassMemberRole, ExerciseStatus, ClassInvitation, ClassInvitationStatus,
-                      ClassPaper, ClassPaperQuestion, ClassPaperSubmission, PaperQuestionType,
-                      ClassExercisePaper, PaperCategory, ClassPackageSubmission,
-                      PublicExercise, PublicExerciseProblem, PublicExerciseSection)
+from ..models import (ClassInfo,
+                           ClassMember,
+                           ClassExercise,
+                           ClassExerciseProblem,
+                           ClassMemberRole,
+                           ExerciseStatus,
+                           ClassInvitation,
+                           ClassInvitationStatus,
+                           ClassPaper,
+                           ClassPaperQuestion,
+                           ClassPaperSubmission,
+                           PaperQuestionType,
+                           ClassExercisePaper,
+                           PaperCategory,
+                           ClassPackageSubmission,
+                           PublicExercise,
+                           PublicExerciseProblem,
+                           PublicExerciseSection,
+                           BrainGameQuestion,
+                           BrainGameScore)
 from ..serializers import (ClassListSerializer, ClassDetailSerializer, ClassMemberSerializer,
                            ExerciseListSerializer, ExerciseDetailSerializer,
                            ProblemSelectorSerializer, ClassInvitationSerializer,
@@ -2279,3 +2294,60 @@ class ContestPaperExportAPI(APIView):
             line.extend([row["papers"].get(pid, 0) for pid in paper_ids])
             writer.writerow(line)
         return response
+
+
+class BrainGameQuestionsAPI(APIView):
+    """脑强王者题库（支持单选/多选）。"""
+
+    def get(self, request):
+        questions = BrainGameQuestion.objects.filter(visible=True)
+        limit = to_int(request.GET.get("limit"))
+        if limit and limit > 0:
+            questions = questions[:limit]
+        data = [{
+            "id": item.id,
+            "q": item.content,
+            "o": item.options or [],
+            "a": item.answer or [],
+            "type": item.question_type,
+            "cat": item.category,
+            "d": item.difficulty,
+            "tip": item.tip,
+        } for item in questions]
+        return self.success(data)
+
+
+class BrainGameRankAPI(APIView):
+    """脑强王者全站统一排行榜。"""
+
+    def get(self, request):
+        limit = to_int(request.GET.get("limit")) or 50
+        scores = BrainGameScore.objects.all()[:max(1, min(limit, 100))]
+        data = [{
+            "id": item.id,
+            "name": item.nickname,
+            "score": item.score,
+            "right": item.right_count,
+            "wrong": item.wrong_count,
+            "rank": item.rank_name,
+            "date": item.create_time.isoformat(),
+        } for item in scores]
+        return self.success({"results": data, "total": BrainGameScore.objects.count()})
+
+
+class BrainGameScoreAPI(APIView):
+    """提交脑强王者成绩（写入数据库，全站共享）。"""
+
+    def post(self, request):
+        data = request.data or {}
+        nickname = str(data.get("nickname") or "匿名王者")[:20]
+        score = to_int(data.get("score")) or 0
+        right_count = to_int(data.get("right")) or 0
+        wrong_count = to_int(data.get("wrong")) or 0
+        rank_name = str(data.get("rank") or "")[:20]
+        user = request.user if request.user.is_authenticated else None
+        item = BrainGameScore.objects.create(
+            user=user, nickname=nickname, score=score,
+            right_count=right_count, wrong_count=wrong_count,
+            rank_name=rank_name)
+        return self.success({"id": item.id, "score": item.score})

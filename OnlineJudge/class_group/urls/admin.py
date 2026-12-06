@@ -1,6 +1,6 @@
 from django.conf.urls import url
 
-from ..views.admin import (PaperCategoryAPI, AdminPaperAPI, AdminPaperQuestionAPI,
+from ..views.admin import (BrainGameClearAPI, BrainGameImportAPI, PaperCategoryAPI, AdminPaperAPI, AdminPaperQuestionAPI,
                            AdminPaperZipImportAPI)
 
 urlpatterns = [
@@ -8,4 +8,6 @@ urlpatterns = [
     url(r"^paper/?$", AdminPaperAPI.as_view(), name="admin_paper_api"),
     url(r"^paper/question/?$", AdminPaperQuestionAPI.as_view(), name="admin_paper_question_api"),
     url(r"^paper/zip/?$", AdminPaperZipImportAPI.as_view(), name="admin_paper_zip_import_api"),
+    url(r"^brain_game/import/?$", BrainGameImportAPI.as_view(), name="admin_brain_game_import_api"),
+    url(r"^brain_game/clear/?$", BrainGameClearAPI.as_view(), name="admin_brain_game_clear_api"),
 ]
