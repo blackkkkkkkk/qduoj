@@ -319,6 +319,8 @@ class BrainGameQuestion(models.Model):
 
 class BrainGameScore(models.Model):
     """脑强王者排行榜（全站统一）。"""
+    # 每局唯一 ID：防止同一局成绩重复提交
+    game_id = models.TextField(default="", db_index=True)
     user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
                              related_name="brain_game_scores")
     nickname = models.TextField()

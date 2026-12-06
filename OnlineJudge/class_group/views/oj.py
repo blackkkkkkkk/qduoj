@@ -2340,13 +2340,31 @@ class BrainGameScoreAPI(APIView):
 
     def post(self, request):
         data = request.data or {}
+        game_id = str(data.get("game_id") or "").strip()
         nickname = str(data.get("nickname") or "匿名王者")[:20]
         score = to_int(data.get("score")) or 0
         right_count = to_int(data.get("right")) or 0
         wrong_count = to_int(data.get("wrong")) or 0
         rank_name = str(data.get("rank") or "")[:20]
         user = request.user if request.user.is_authenticated else None
+        # 每次答题只能上传一次：同一局 game_id 只允许提交一次
+        if game_id:
+            if BrainGameScore.objects.filter(game_id=game_id).exists():
+                return self.error("该局成绩已提交，请勿重复提交")
+        else:
+            # 旧客户端/未带 game_id：同一用户（或昵称）5 秒内只能提交一次
+            from datetime import timedelta
+            from django.utils.timezone import now as _now
+            recent = BrainGameScore.objects.filter(
+                create_time__gte=_now() - timedelta(seconds=5))
+            if user is not None:
+                recent = recent.filter(user=user)
+            else:
+                recent = recent.filter(nickname=nickname)
+            if recent.exists():
+                return self.error("提交过于频繁，请稍后再试")
         item = BrainGameScore.objects.create(
+            game_id=game_id or "",
             user=user, nickname=nickname, score=score,
             right_count=right_count, wrong_count=wrong_count,
             rank_name=rank_name)

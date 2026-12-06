@@ -552,7 +552,7 @@
     </div>
 
     <div class="save-row">
-      <input class="input" id="player-name" maxlength="10" placeholder="输入昵称，登上排行榜">
+      <input class="input" id="player-name" maxlength="20" placeholder="输入昵称，登上排行榜" title="已登录用户自动使用登录用户名">
       <button class="btn" id="btn-save">上榜</button>
     </div>
     <div class="saved-tip" id="saved-tip"></div>
@@ -691,6 +691,7 @@ function buildQueue(){
 function startGame(){
   clearTimeout(autoTimer);
   state.queue = buildQueue();
+  state.gameId = Date.now() + "_" + Math.random().toString(36).slice(2, 10);
   state.index = 0;
   state.score = 0;
   state.right = 0;
@@ -915,7 +916,7 @@ function finishGame(clearAll){
   $("#saved-tip").style.color = "";
   const saveBtn = $("#btn-save");
   saveBtn.disabled = false;
-  $("#player-name").value = localStorage.getItem(NAME_KEY) || "";
+  $("#player-name").value = window.__ojUsername || localStorage.getItem(NAME_KEY) || "";
   $("#player-name").placeholder = "输入昵称，登上排行榜";
 
   if(isTop && state.score > 0){
@@ -997,15 +998,15 @@ function openBoard(highlightId){
 async function saveScore(){
   if(state.savedId) return;
   const input = $("#player-name");
-  const name = (input.value.trim() || (window.__ojUsername || "匿名王者")).slice(0, 10);
+  const name = (window.__ojUsername || input.value.trim() || "匿名王者").slice(0, 20);
   localStorage.setItem(NAME_KEY, name);
   try{
     const res = await fetch("/api/brain_game/score", {
       method: "POST",
       headers: {"Content-Type": "application/json", "X-CSRFToken": getCsrfToken()},
       credentials: "same-origin",
-      body: JSON.stringify({nickname: name, score: state.score, right: state.right,
-        wrong: state.wrong, rank: getRank(state.score).name})
+      body: JSON.stringify({game_id: state.gameId || "", nickname: name, score: state.score,
+        right: state.right, wrong: state.wrong, rank: getRank(state.score).name})
     });
     if(!res.ok) throw new Error("HTTP " + res.status);
     const payload = await res.json();
@@ -1201,8 +1202,15 @@ fetch('/api/profile', {credentials: 'same-origin'})
       });
     }
     const input = document.getElementById('player-name');
-    if (input && window.__ojUsername && !input.value) {
-      input.value = window.__ojUsername.slice(0, 10);
+    if (input) {
+      if (window.__ojUsername) {
+        input.value = window.__ojUsername.slice(0, 20);
+        input.readOnly = true;
+        input.placeholder = "登录用户名";
+      } else {
+        input.readOnly = false;
+        input.placeholder = "输入昵称，登上排行榜";
+      }
     }
   })
   .catch(() => {});
