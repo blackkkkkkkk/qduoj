@@ -83,6 +83,14 @@ const webpackConfig = merge(baseWebpackConfig, {
         ignore: ['.*']
       }
     ]),
+    // Service Worker 必须位于站点根目录，作用域才是 /
+    new CopyWebpackPlugin([
+      {
+        from: path.resolve(__dirname, '../static/sw.js'),
+        to: 'sw.js',
+        ignore: ['.*']
+      }
+    ]),
     // generate dist index.html with correct asset hash for caching.
     // you can customize output by editing /index.html
     // see https://github.com/ampedandwired/html-webpack-plugin

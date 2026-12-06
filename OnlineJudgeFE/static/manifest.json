@@ -1,0 +1,19 @@
+{
+  "name": "信息学oj",
+  "short_name": "信息学oj",
+  "description": "面向中学信息学教学的在线评测系统",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2d8cf0",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/static/img/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

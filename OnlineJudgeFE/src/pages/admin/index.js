@@ -53,4 +53,12 @@ Vue.prototype.$success = (msg) => {
   }
 }
 
+
+// PWA：注册 Service Worker（仅生产环境）
+if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
+
 new Vue(Vue.util.extend({router, store, i18n}, App)).$mount('#app')
