@@ -106,6 +106,7 @@ const iviewComponents = {
   InputNumber,
   Menu,
   MenuItem,
+  Modal,
   Option,
   Page,
   Poptip,

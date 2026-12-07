@@ -29,6 +29,8 @@
     trophy: '\uf356',
     people: '\uf47c',
     albums: '\uf3ca',
+    paper: '\uf472',
+    bookmarks: '\uf3ea',
     pulse: '\uf492',
     podium: '\uf344',
     film: '\uf42b',
@@ -41,8 +43,10 @@
     { key: 'home', label: '首页', href: '/', icon: 'home' },
     { key: 'problem', label: '问题', href: '/problem', icon: 'keypad' },
     { key: 'contest', label: '比赛', href: '/contest', icon: 'trophy' },
+    { key: 'exam', label: '试卷', href: '/exam', icon: 'paper' },
     { key: 'class', label: '班级', href: '/class', icon: 'people' },
-    { key: 'exercise', label: '题单中心', href: '/exercise-center', icon: 'albums' },
+    { key: 'exercise', label: '题单', href: '/exercise-center', icon: 'albums' },
+    { key: 'article', label: '文章', href: '/article', icon: 'bookmarks' },
     { key: 'status', label: '状态', href: '/status', icon: 'pulse' },
     {
       key: 'rank', label: '排名', icon: 'podium', children: [
