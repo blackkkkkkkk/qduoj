@@ -8,7 +8,49 @@ import VueClipboard from 'vue-clipboard2'
 import VueAnalytics from 'vue-analytics'
 import { GOOGLE_ANALYTICS_ID } from '@/utils/constants'
 
-import iView from 'iview'
+import Alert from 'iview/src/components/alert'
+import BackTop from 'iview/src/components/back-top'
+import Button from 'iview/src/components/button'
+import ButtonGroup from 'iview/src/components/button-group'
+import Card from 'iview/src/components/card'
+import Carousel from 'iview/src/components/carousel'
+import CarouselItem from 'iview/src/components/carousel-item'
+import Checkbox from 'iview/src/components/checkbox'
+import CheckboxGroup from 'iview/src/components/checkbox-group'
+import Col from 'iview/src/components/col'
+import DatePicker from 'iview/src/components/date-picker'
+import Dropdown from 'iview/src/components/dropdown'
+import DropdownItem from 'iview/src/components/dropdown-item'
+import DropdownMenu from 'iview/src/components/dropdown-menu'
+import Footer from 'iview/src/components/footer'
+import Form from 'iview/src/components/form'
+import FormItem from 'iview/src/components/form-item'
+import Header from 'iview/src/components/header'
+import Icon from 'iview/src/components/icon'
+import Input from 'iview/src/components/input'
+import InputNumber from 'iview/src/components/input-number'
+import LoadingBar from 'iview/src/components/loading-bar'
+import Menu from 'iview/src/components/menu'
+import MenuItem from 'iview/src/components/menu-item'
+import Message from 'iview/src/components/message'
+import Modal from 'iview/src/components/modal'
+import Notice from 'iview/src/components/notice'
+import Option from 'iview/src/components/option'
+import Page from 'iview/src/components/page'
+import Poptip from 'iview/src/components/poptip'
+import Radio from 'iview/src/components/radio'
+import RadioGroup from 'iview/src/components/radio-group'
+import Row from 'iview/src/components/row'
+import Select from 'iview/src/components/select'
+import Spin from 'iview/src/components/spin'
+import Submenu from 'iview/src/components/submenu'
+import TabPane from 'iview/src/components/tab-pane'
+import Table from 'iview/src/components/table'
+import Tabs from 'iview/src/components/tabs'
+import Tag from 'iview/src/components/tag'
+import Tooltip from 'iview/src/components/tooltip'
+import Upload from 'iview/src/components/upload'
+import iviewLocale from 'iview/src/locale'
 import 'iview/dist/styles/iview.css'
 
 import Panel from '@oj/components/Panel.vue'
@@ -38,9 +80,56 @@ Object.keys(filters).forEach(key => {
 })
 
 Vue.config.productionTip = false
-Vue.use(iView, {
-  i18n: (key, value) => i18n.t(key, value)
+iviewLocale.i18n((key, value) => i18n.t(key, value))
+
+const iviewComponents = {
+  Alert,
+  BackTop,
+  Button,
+  ButtonGroup,
+  Card,
+  Carousel,
+  CarouselItem,
+  Checkbox,
+  CheckboxGroup,
+  Col,
+  DatePicker,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  Footer,
+  Form,
+  FormItem,
+  Header,
+  Icon,
+  Input,
+  InputNumber,
+  Menu,
+  MenuItem,
+  Option,
+  Page,
+  Poptip,
+  Radio,
+  RadioGroup,
+  Row,
+  Select,
+  Spin,
+  Submenu,
+  TabPane,
+  Table,
+  Tabs,
+  Tag,
+  Tooltip,
+  Upload
+}
+Object.keys(iviewComponents).forEach((name) => {
+  Vue.component(name, iviewComponents[name])
 })
+
+Vue.prototype.$Loading = LoadingBar
+Vue.prototype.$Message = Message
+Vue.prototype.$Modal = Modal
+Vue.prototype.$Notice = Notice
 
 Vue.use(VueClipboard)
 Vue.use(highlight)

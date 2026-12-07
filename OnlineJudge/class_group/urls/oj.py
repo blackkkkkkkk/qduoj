@@ -1,6 +1,6 @@
 from django.conf.urls import url
 
-from ..views.oj import (ArticleListAPI, ArticleAPI, ArticleLikeAPI, ArticleFavoriteAPI, ArticleCommentsAPI, ArticleCategoryListAPI, ExamListAPI, ExamAPI, FreePapersAPI, PaperRecordsAPI, BrainGameQuestionsAPI, BrainGameRankAPI, BrainGameScoreAPI, ClassPaperUnlockAPI, ClassPaperSubmissionListAPI, ContestPaperExportAPI, PaperSubmissionListAPI, PaperSubmissionDetailAPI, ExercisePaperSubmissionListAPI, MyClassListAPI, PublicClassListAPI, ClassAPI, ClassJoinAPI,
+from ..views.oj import (ArticleListAPI, ArticleAPI, ArticleLikeAPI, ArticleFavoriteAPI, ArticleCommentsAPI, ArticleCategoryListAPI, ExamListAPI, ExamAPI, FreePapersAPI, PaperRecordsAPI, BrainGameQuestionsAPI, BrainGameQuestionAPI, BrainGameStatsAPI, BrainGameRankAPI, BrainGameScoreAPI, ClassPaperUnlockAPI, ClassPaperSubmissionListAPI, ContestPaperExportAPI, PaperSubmissionListAPI, PaperSubmissionDetailAPI, ExercisePaperSubmissionListAPI, MyClassListAPI, PublicClassListAPI, ClassAPI, ClassJoinAPI,
                         ClassLeaveAPI, ClassMemberListAPI, ClassMemberAddAPI,
                         ClassMemberEditAPI, ClassMemberRemoveAPI,
                         ClassExerciseListAPI, ClassExerciseAPI, ClassExerciseProblemAPI,
@@ -65,6 +65,8 @@ urlpatterns = [
     url(r"^class/paper/submit/?$", ClassPaperSubmitAPI.as_view(), name="class_paper_submit_api"),
     url(r"^class/paper/unlock/?$", ClassPaperUnlockAPI.as_view(), name="class_paper_unlock_api"),
     url(r"^brain_game/questions/?$", BrainGameQuestionsAPI.as_view(), name="brain_game_questions_api"),
+    url(r"^brain_game/question/?$", BrainGameQuestionAPI.as_view(), name="brain_game_question_api"),
+    url(r"^brain_game/stats/?$", BrainGameStatsAPI.as_view(), name="brain_game_stats_api"),
     url(r"^articles/?$", ArticleListAPI.as_view(), name="article_list_api"),
     url(r"^article/?$", ArticleAPI.as_view(), name="article_api"),
     url(r"^exams/?$", ExamListAPI.as_view(), name="exam_list_api"),

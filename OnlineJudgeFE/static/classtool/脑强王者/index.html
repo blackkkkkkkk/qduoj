@@ -618,7 +618,10 @@ const state = {
   answered: false,
   finished: false,
   savedId: null,
-  currentId: null
+  currentId: null,
+  answeredIds: [],
+  current: null,
+  remaining: 0
 };
 let autoTimer = null;
 
@@ -663,35 +666,14 @@ async function fetchRank(){
 }
 
 /* ================= 游戏流程 ================= */
-function buildQueue(){
-  const isCS = q => q.cat === "计算机常识" || q.cat === "C++常识";
-
-  // 普通题按难度交错，保持题型混合
-  const easy = shuffle(QUESTIONS.filter(q => !isCS(q) && q.d === "简单"));
-  const mid  = shuffle(QUESTIONS.filter(q => !isCS(q) && q.d === "中等"));
-  const hard = shuffle(QUESTIONS.filter(q => !isCS(q) && q.d === "困难"));
-  const normal = [];
-  for(let i = 0; i < Math.max(easy.length, mid.length, hard.length); i++){
-    if(easy[i]) normal.push(easy[i]);
-    if(mid[i]) normal.push(mid[i]);
-    if(hard[i]) normal.push(hard[i]);
-  }
-  const cs = shuffle(QUESTIONS.filter(isCS));
-
-  // 每 4 题一组：3 道普通题 + 1 道计算机/C++题
-  const mixed = [];
-  let ni = 0, ci = 0;
-  while(ni < normal.length || ci < cs.length){
-    for(let k = 0; k < 3 && ni < normal.length; k++) mixed.push(normal[ni++]);
-    if(ci < cs.length) mixed.push(cs[ci++]);
-  }
-  return mixed.map((q, i) => ({ ...q, no: i + 1 }));
-}
+/* 逐题加载：不再预构建队列，每次向后端请求一道未答过的题 */
 
 function startGame(){
   clearTimeout(autoTimer);
-  state.queue = buildQueue();
   state.gameId = Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+  state.answeredIds = [];
+  state.current = null;
+  state.remaining = 0;
   state.index = 0;
   state.score = 0;
   state.right = 0;
@@ -704,7 +686,28 @@ function startGame(){
 
   showScreen("game");
   renderLives();
-  renderQuestion();
+  loadNextQuestion();
+}
+
+async function loadNextQuestion(){
+  if(state.finished) return;
+  try{
+    const res = await fetch("/api/brain_game/question?exclude=" + state.answeredIds.join(","),
+      {cache: "no-store"});
+    const payload = await res.json();
+    const data = (payload && payload.data) || {};
+    if(!data.question){
+      finishGame(true);
+      return;
+    }
+    state.current = data.question;
+    state.currentId = data.question.id;
+    state.remaining = data.remaining || 0;
+    renderQuestion();
+  }catch(e){
+    toast("题目加载失败，请稍后重试");
+    finishGame(false);
+  }
 }
 
 function renderLives(){
@@ -720,18 +723,18 @@ function renderLives(){
 
 function updateHud(){
   $("#hud-score").textContent = state.score;
-  $("#progress-bar").style.width = (state.index / state.queue.length * 100) + "%";
+  $("#progress-bar").style.width = Math.min(100, (state.right + state.wrong) * 2) + "%";
 }
 
 let optionHandler = null;
 
 function renderQuestion(){
-  const q = state.queue[state.index];
+  const q = state.current;
   if(!q){ finishGame(); return; }
 
   state.answered = false;
   updateHud();
-  $("#progress-bar").style.width = (state.index / state.queue.length * 100) + "%";
+  $("#progress-bar").style.width = Math.min(100, (state.right + state.wrong) * 2) + "%";
 
   $("#q-category").textContent = q.cat;
 
@@ -788,11 +791,12 @@ function toggleMultiOption(btn){
 
 function submitMultiAnswers(){
   if(state.answered || state.finished) return;
-  const q = state.queue[state.index];
+  const q = state.current;
   const allOpts = Array.from(document.querySelectorAll("#options .option"));
   const selected = allOpts.filter(el => el.classList.contains("selected"));
   if(!selected.length){ toast("请至少选择一个选项"); return; }
   state.answered = true;
+  if(state.currentId && !state.answeredIds.includes(state.currentId)) state.answeredIds.push(state.currentId);
   allOpts.forEach(el => el.classList.add("locked"));
   const correctCount = allOpts.filter(el => el.dataset.correct === "1").length;
   const selectedCorrect = selected.filter(el => el.dataset.correct === "1").length;
@@ -836,8 +840,9 @@ function submitMultiAnswers(){
 function selectOption(btn, isCorrect){
   if(state.answered || state.finished) return;
   state.answered = true;
+  if(state.currentId && !state.answeredIds.includes(state.currentId)) state.answeredIds.push(state.currentId);
 
-  const q = state.queue[state.index];
+  const q = state.current;
   const fb = $("#feedback");
   const allOpts = document.querySelectorAll("#options .option");
 
@@ -887,11 +892,7 @@ function nextQuestion(){
   clearTimeout(autoTimer);
   if(state.finished) return;
   state.index++;
-  if(state.index >= state.queue.length){
-    finishGame(true);
-    return;
-  }
-  renderQuestion();
+  loadNextQuestion();
 }
 
 function finishGame(clearAll){
@@ -1026,7 +1027,13 @@ async function saveScore(){
 async function updateHomeStats(){
   const best = getBestScore();
   $("#stat-best").textContent = best;
-  $("#stat-count").textContent = QUESTIONS.length;
+  try{
+    const res = await fetch("/api/brain_game/stats", {cache: "no-store"});
+    const payload = await res.json();
+    $("#stat-count").textContent = (payload && payload.data && payload.data.total) || 0;
+  }catch(e){
+    $("#stat-count").textContent = "?";
+  }
   const data = await fetchRank();
   $("#stat-players").textContent = data.total || 0;
 }
@@ -1073,7 +1080,6 @@ async function loadQuestions(){
 
 /* ================= 事件绑定 ================= */
 $("#btn-start").addEventListener("click", () => {
-  if(!questionsReady){ toast("题库加载中，请稍候…"); return; }
   startGame();
 });
 $("#btn-again").addEventListener("click", startGame);
@@ -1128,7 +1134,7 @@ async function importBrainQuestions(fileInput){
     if(payload.error){ toast("导入失败：" + payload.data); return; }
     const data = payload.data || {};
     toast(`导入完成：新增 ${data.created || 0} 题，跳过 ${data.skipped || 0} 题`);
-    await loadQuestions();
+    updateHomeStats();
   }catch(err){
     toast("导入失败：文件不是有效 JSON");
   }finally{
@@ -1180,14 +1186,13 @@ document.getElementById("btn-clear-bank").addEventListener("click", async () => 
     if(payload.error){ toast("清空失败：" + payload.data); return; }
     const data = payload.data || {};
     toast(`题库已清空（删除 ${data.deleted || 0} 道题）`);
-    await loadQuestions();
+    updateHomeStats();
   }catch(e){
     toast("清空失败，请稍后重试");
   }
 });
 
 updateHomeStats();
-loadQuestions();
 
 // 使用当前登录用户作为默认昵称（同源读取 /api/profile）
 fetch('/api/profile', {credentials: 'same-origin'})

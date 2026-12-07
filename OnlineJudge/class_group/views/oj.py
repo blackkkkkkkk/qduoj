@@ -2731,3 +2731,36 @@ class ArticleCategoryListAPI(APIView):
         data = [{"id": item.id, "name": item.name} for item in categories]
         cache.set("article_categories:all", data, 60)
         return self.success(data)
+
+
+class BrainGameQuestionAPI(APIView):
+    """按需获取一道脑强王者题目（逐题加载，避免一次性下载全部题库）。"""
+
+    def get(self, request):
+        exclude = request.GET.get("exclude") or ""
+        exclude_ids = [int(x) for x in exclude.split(",") if x.strip().isdigit()]
+        qs = BrainGameQuestion.objects.filter(visible=True)
+        if exclude_ids:
+            qs = qs.exclude(id__in=exclude_ids)
+        total = qs.count()
+        if total == 0:
+            return self.success({"question": None, "remaining": 0})
+        item = qs.order_by("?").first()
+        question = {
+            "id": item.id,
+            "q": item.content,
+            "o": item.options or [],
+            "a": item.answer or [],
+            "type": item.question_type,
+            "cat": item.category,
+            "d": item.difficulty,
+            "tip": item.tip,
+        }
+        return self.success({"question": question, "remaining": total})
+
+
+class BrainGameStatsAPI(APIView):
+    """脑强王者题库统计（首页展示用，不下载题目）。"""
+
+    def get(self, request):
+        return self.success({"total": BrainGameQuestion.objects.filter(visible=True).count()})

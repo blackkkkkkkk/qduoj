@@ -80,8 +80,8 @@ module.exports = {
       {
         test: /\.js$/,
         loader: 'babel-loader?cacheDirectory=true',
-        exclude: /node_modules/,
-        include: [resolve('src'), resolve('test')]
+        exclude: /node_modules\/(?!(iview)\/)/,
+        include: [resolve('src'), resolve('test'), resolve('node_modules/iview/src')]
       },
       {
         test: /\.(png|jpe?g|gif|svg)(\?.*)?$/,
