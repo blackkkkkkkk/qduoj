@@ -12,7 +12,7 @@
           <span>{{ article.create_time }}</span>
         </div>
 
-        <div class="article-content markdown-body" v-html="article.content"></div>
+        <div class="article-content markdown-body" v-html="formattedContent"></div>
 
         <div class="article-actions">
           <Button :type="article.liked ? 'error' : 'default'" @click="toggleLike">
@@ -51,6 +51,7 @@
 
 <script>
   import api from '@oj/api'
+  import { renderMarkdown } from '@/utils/markdown'
 
   export default {
     name: 'ArticleDetail',
@@ -60,6 +61,15 @@
         comments: [],
         commentText: '',
         commentLoading: false
+      }
+    },
+    computed: {
+      formattedContent () {
+        const c = (this.article && this.article.content) || ''
+        // 统一交给 renderMarkdown：
+        // - 以 HTML 标签开头的内容原样渲染
+        // - Markdown / 纯文本内容会被渲染，且保留换行、转义防注入
+        return renderMarkdown(c)
       }
     },
     mounted () {
