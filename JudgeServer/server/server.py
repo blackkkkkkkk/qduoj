@@ -2,14 +2,13 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import uuid
 
 from flask import Flask, request, Response
 
 from compiler import Compiler
 from config import (JUDGER_WORKSPACE_BASE, SPJ_SRC_DIR, SPJ_EXE_DIR, COMPILER_USER_UID, SPJ_USER_UID,
-                    RUN_USER_UID, RUN_GROUP_GID, COMPILER_GROUP_GID, SPJ_GROUP_GID, TEST_CASE_DIR)
+                    RUN_USER_UID, RUN_GROUP_GID, TEST_CASE_DIR)
 from exception import TokenVerificationFailed, CompileError, SPJCompileError, JudgeClientError
 from judge_client import JudgeClient
 from utils import server_info, logger, token, ProblemIOMode
@@ -85,6 +84,31 @@ class JudgeServer:
             submission_dir, test_case_dir = dirs
             test_case_dir = test_case_dir or os.path.join(TEST_CASE_DIR, test_case_id)
 
+            if compile_config:
+                src_path = os.path.join(submission_dir, compile_config["src_name"])
+
+                # write source code into file
+                with open(src_path, "w", encoding="utf-8") as f:
+                    f.write(src)
+                os.chown(src_path, COMPILER_USER_UID, 0)
+                os.chmod(src_path, 0o400)
+
+                # compile source code, return exe file path
+                exe_path = Compiler().compile(compile_config=compile_config,
+                                              src_path=src_path,
+                                              output_dir=submission_dir)
+                try:
+                    # Java exe_path is SOME_PATH/Main, but the real path is SOME_PATH/Main.class
+                    # We ignore it temporarily
+                    os.chown(exe_path, RUN_USER_UID, 0)
+                    os.chmod(exe_path, 0o500)
+                except Exception:
+                    pass
+            else:
+                exe_path = os.path.join(submission_dir, run_config["exe_name"])
+                with open(exe_path, "w", encoding="utf-8") as f:
+                    f.write(src)
+
             if init_test_case_dir:
                 info = {"test_case_number": len(test_case), "spj": is_spj, "test_cases": {}}
                 # write test case
@@ -113,23 +137,19 @@ class JudgeServer:
                 with open(os.path.join(test_case_dir, "info"), "w") as f:
                     json.dump(info, f)
 
-            result = call_judge_core(
-                compile_config=compile_config,
-                run_config=run_config,
-                src=src,
-                submission_dir=submission_dir,
-                test_case_dir=test_case_dir,
-                max_cpu_time=max_cpu_time,
-                max_memory=max_memory,
-                spj_exe=spj_exe_path if is_spj else "",
-                spj_config=spj_config,
-                io_mode=io_mode,
-                output=output)
-            if result.get("err"):
-                if result["err"] == "CompileError":
-                    raise CompileError(str(result["data"]).replace("CompileError: ", "", 1))
-                raise JudgeClientError(str(result["data"]))
-            return result["data"]
+            judge_client = JudgeClient(run_config=language_config["run"],
+                                       exe_path=exe_path,
+                                       max_cpu_time=max_cpu_time,
+                                       max_memory=max_memory,
+                                       test_case_dir=test_case_dir,
+                                       submission_dir=submission_dir,
+                                       spj_version=spj_version,
+                                       spj_config=spj_config,
+                                       output=output,
+                                       io_mode=io_mode)
+            run_result = judge_client.run()
+
+            return run_result
 
     @classmethod
     def compile_spj(cls, spj_version, src, spj_compile_config):
@@ -155,50 +175,6 @@ class JudgeServer:
         except CompileError as e:
             raise SPJCompileError(e.message)
         return "success"
-
-
-
-
-
-
-
-
-
-JUDGE_CORE_BIN = os.environ.get("JUDGE_CORE_BIN") or os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "judge_core", "judge-core")
-
-
-def call_judge_core(compile_config, run_config, src, submission_dir, test_case_dir,
-                    max_cpu_time, max_memory, spj_exe, spj_config, io_mode, output):
-    payload = {
-        "compile": compile_config,
-        "run": run_config,
-        "src": src,
-        "submission_dir": submission_dir,
-        "test_case_dir": test_case_dir,
-        "max_cpu_time": max_cpu_time,
-        "max_memory": max_memory,
-        "spj_exe": spj_exe,
-        "spj_config": spj_config,
-        "io_mode": io_mode,
-        "output": output,
-        "compiler_uid": COMPILER_USER_UID,
-        "compiler_gid": COMPILER_GROUP_GID,
-        "run_uid": RUN_USER_UID,
-        "run_gid": RUN_GROUP_GID,
-        "spj_uid": SPJ_USER_UID,
-        "spj_gid": SPJ_GROUP_GID,
-    }
-    try:
-        proc = subprocess.run([JUDGE_CORE_BIN], input=json.dumps(payload),
-                              capture_output=True, text=True, timeout=300)
-    except Exception as e:
-        raise JudgeClientError("judge-core exec failed: %s" % e)
-    try:
-        return json.loads(proc.stdout)
-    except Exception:
-        raise JudgeClientError("judge-core bad output: %s" % (proc.stderr or "")[-500:])
-
 
 
 @app.route('/', defaults={'path': ''})
