@@ -10,6 +10,8 @@
       </div>
       <div slot="extra">
         <Button size="small" @click="goList">返回题解列表</Button>
+        <Button v-if="solution.can_manage" size="small" style="margin-left: 8px"
+                @click="openEdit">编辑</Button>
         <Button v-if="solution.can_manage" type="error" size="small" style="margin-left: 8px"
                 @click="removeSolution">删除</Button>
       </div>
@@ -41,6 +43,16 @@
         <p class="comment-content">{{ comment.content }}</p>
       </div>
     </Panel>
+
+    <Modal v-model="editVisible" title="编辑题解" :mask-closable="false" width="780">
+      <Input v-model="editForm.title" placeholder="题解标题" style="margin-bottom: 10px"/>
+      <Input v-model="editForm.content" type="textarea" :rows="12"
+             placeholder="支持 Markdown：标题、列表、代码块、链接、粗体等"/>
+      <div slot="footer">
+        <Button @click="editVisible = false">取消</Button>
+        <Button type="primary" :loading="saving" @click="saveEdit">保存</Button>
+      </div>
+    </Modal>
   </div>
 </template>
 
@@ -56,7 +68,10 @@
         comments: [],
         liking: false,
         commenting: false,
-        commentText: ''
+        commentText: '',
+        editVisible: false,
+        saving: false,
+        editForm: {title: '', content: ''}
       }
     },
     computed: {
@@ -118,6 +133,29 @@
           this.$info('已删除')
           this.load()
         }, () => {})
+      },
+      openEdit () {
+        this.editForm = {title: this.solution.title, content: this.solution.content}
+        this.editVisible = true
+      },
+      saveEdit () {
+        if (!this.editForm.title || !this.editForm.title.trim()) {
+          this.$warning('标题不能为空')
+          return
+        }
+        this.saving = true
+        api.updateSolution({
+          id: this.solution.id,
+          title: this.editForm.title,
+          content: this.editForm.content
+        }).then(res => {
+          this.saving = false
+          this.editVisible = false
+          this.solution = res.data.data
+          this.$info('题解已更新')
+        }, () => {
+          this.saving = false
+        })
       },
       removeSolution () {
         api.deleteSolution(this.solution.id).then(() => {

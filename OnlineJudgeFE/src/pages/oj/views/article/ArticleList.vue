@@ -5,7 +5,7 @@
         <div slot="title">文章中心</div>
         <div slot="extra">
           <Button v-if="canPublish" type="primary" size="small" icon="ios-create"
-                  style="margin-right: 8px" @click="goPublish">发布文章</Button>
+                  style="margin-right: 8px" @click="openPublish">发布文章</Button>
           <Select v-model="category" style="width: 150px" @on-change="loadArticles(1)">
             <Option value="">全部分类</Option>
             <Option v-for="item in categories" :key="item" :value="item">{{ item }}</Option>
@@ -34,6 +34,23 @@
         <Pagination :total="total" :page-size="limit" @on-change="loadArticles"
                     :current.sync="page"></Pagination>
       </Panel>
+
+      <Modal v-model="publishVisible" title="发布文章" :mask-closable="false" width="780">
+        <Input v-model="publishForm.title" placeholder="文章标题" style="margin-bottom: 10px"/>
+        <Select v-model="publishForm.category" placeholder="分类"
+                style="width: 200px; margin-bottom: 10px">
+          <Option v-for="item in categories" :key="item" :value="item">{{ item }}</Option>
+        </Select>
+        <div style="margin-bottom: 10px">
+          置顶 <i-switch v-model="publishForm.pinned"/>
+        </div>
+        <Input v-model="publishForm.content" type="textarea" :rows="12"
+               placeholder="文章内容（支持 HTML / Markdown，可包含图片）"/>
+        <div slot="footer">
+          <Button @click="publishVisible = false">取消</Button>
+          <Button type="primary" :loading="saving" @click="submitPublish">发布</Button>
+        </div>
+      </Modal>
     </div>
   </div>
 </template>
@@ -53,7 +70,10 @@
         limit: 20,
         category: '',
         filterType: '',
-        categories: []
+        categories: [],
+        publishVisible: false,
+        saving: false,
+        publishForm: {title: '', category: '', content: '', pinned: false}
       }
     },
     computed: {
@@ -67,8 +87,34 @@
       this.loadArticles(1)
     },
     methods: {
-      goPublish () {
-        window.open('/admin/article', '_blank')
+      openPublish () {
+        this.publishForm = {
+          title: '',
+          category: this.categories[0] || '公告',
+          content: '',
+          pinned: false
+        }
+        this.publishVisible = true
+      },
+      submitPublish () {
+        if (!this.publishForm.title || !this.publishForm.title.trim()) {
+          this.$warning('标题不能为空')
+          return
+        }
+        this.saving = true
+        api.createArticle({
+          title: this.publishForm.title,
+          category: this.publishForm.category,
+          content: this.publishForm.content,
+          pinned: this.publishForm.pinned
+        }).then(() => {
+          this.saving = false
+          this.publishVisible = false
+          this.$info('文章已发布')
+          this.loadArticles(1)
+        }, () => {
+          this.saving = false
+        })
       },
       loadCategories () {
         api.getArticleCategories().then(res => {

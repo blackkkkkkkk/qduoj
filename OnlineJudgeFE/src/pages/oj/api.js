@@ -496,6 +496,9 @@ export default {
   postArticleComment (articleId, content) {
     return ajax('article/comments', 'post', {data: {article_id: articleId, content}})
   },
+  createArticle (data) {
+    return ajax('admin/article', 'post', {data})
+  },
   getArticleCategories () {
     return ajax('article_categories', 'get')
   },

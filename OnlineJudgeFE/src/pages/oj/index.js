@@ -50,6 +50,7 @@ import Tabs from 'iview/src/components/tabs'
 import Tag from 'iview/src/components/tag'
 import Tooltip from 'iview/src/components/tooltip'
 import Upload from 'iview/src/components/upload'
+import Switch from 'iview/src/components/switch'
 import iviewLocale from 'iview/src/locale'
 import 'iview/dist/styles/iview.css'
 
@@ -116,6 +117,7 @@ const iviewComponents = {
   Select,
   Spin,
   Submenu,
+  Switch,
   TabPane,
   Table,
   Tabs,
