@@ -1263,6 +1263,7 @@ class ClassPaperAPI(APIView):
             return self.error("Paper does not exist")
         exercise = None
         contest = None
+        exam = None
         if paper.class_info_id is None:
             # 全局试卷：通过班级题单或比赛访问
             exercise = get_exercise(request.GET.get("exercise_id"))
