@@ -95,6 +95,7 @@ CC=gcc .venv/bin/pip3 install --compile --no-cache-dir flask gunicorn idna psuti
 EOS
 
 COPY server/ /app/
+RUN cd /app/judge_core && go build -o judge-core . && chmod +x judge-core
 RUN <<EOS
 set -ex
 chmod -R u=rwX,go=rX /app/

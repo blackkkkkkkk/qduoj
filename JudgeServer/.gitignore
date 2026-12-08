@@ -72,3 +72,5 @@ node_modules/
 
 token.txt
 run/
+# Go 判题内核编译产物
+server/judge_core/judge-core
