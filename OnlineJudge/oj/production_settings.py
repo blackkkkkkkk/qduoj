@@ -20,6 +20,6 @@ REDIS_CONF = {
 
 DEBUG = False
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [host.strip() for host in get_env("OJ_ALLOWED_HOSTS", "localhost").split(",") if host.strip()]
 
 DATA_DIR = "/data"

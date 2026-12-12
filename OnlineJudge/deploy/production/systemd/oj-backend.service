@@ -5,6 +5,9 @@ After=network.target postgresql.service redis-server.service
 [Service]
 Type=simple
 WorkingDirectory=/root/OnlineJudge
+# 生产环境：关闭 DEBUG、限制 Host（settings 会读取这两个变量）
+Environment=OJ_DEBUG=0
+Environment=OJ_ALLOWED_HOSTS=lookbook.xin,47.112.202.33,127.0.0.1,localhost
 ExecStart=/root/OnlineJudge/.venv/bin/python manage.py runserver 0.0.0.0:8000
 Restart=always
 RestartSec=5

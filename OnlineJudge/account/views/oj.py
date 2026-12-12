@@ -5,6 +5,7 @@ from importlib import import_module
 import qrcode
 from django.conf import settings
 from django.contrib import auth
+from django.core.cache import cache
 from django.db.models import Count, Q
 from django.template.loader import render_to_string
 from django.utils.decorators import method_decorator
@@ -162,13 +163,34 @@ class UserLoginAPI(APIView):
         User login api
         """
         data = request.data
-        user = auth.authenticate(username=data["username"], password=data["password"])
+        username = data["username"]
+        fail_key = "login_fail:%s" % username
+        client_ip = getattr(request, "ip", None) or request.META.get("REMOTE_ADDR", "")
+        ip_fail_key = "login_fail_ip:%s" % client_ip if client_ip else None
+        try:
+            fail_count = int(cache.get(fail_key) or 0)
+            ip_fail_count = int(cache.get(ip_fail_key) or 0) if ip_fail_key else 0
+        except Exception:
+            fail_count = 0
+            ip_fail_count = 0
+        if fail_count >= 5:
+            return self.error("登录失败次数过多，请 5 分钟后再试")
+        # 同一 IP 大量失败通常意味着撞库/喷洒，阈值放宽避免误伤共用出口的机房与学校
+        if ip_fail_count >= 50:
+            return self.error("登录失败次数过多，请 5 分钟后再试")
+        user = auth.authenticate(username=username, password=data["password"])
         # None is returned if username or password is wrong
         if user:
             if user.is_disabled:
                 return self.error("Your account has been disabled")
             if not user.two_factor_auth:
                 auth.login(request, user)
+                try:
+                    cache.delete(fail_key)
+                    if ip_fail_key:
+                        cache.delete(ip_fail_key)
+                except Exception:
+                    pass
                 return self.success("Succeeded")
 
             # `tfa_code` not in post data
@@ -181,6 +203,12 @@ class UserLoginAPI(APIView):
             else:
                 return self.error("Invalid two factor verification code")
         else:
+            try:
+                cache.set(fail_key, fail_count + 1, 300)
+                if ip_fail_key:
+                    cache.set(ip_fail_key, ip_fail_count + 1, 300)
+            except Exception:
+                pass
             return self.error("Invalid username or password")
 
 

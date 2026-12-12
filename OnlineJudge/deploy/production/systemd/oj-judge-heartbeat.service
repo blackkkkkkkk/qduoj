@@ -7,7 +7,7 @@ PartOf=oj-judge.service
 Type=simple
 WorkingDirectory=/root/JudgeServer/server
 Environment=PYTHONPATH=/usr/local/lib/python3.8/dist-packages
-Environment=TOKEN=my_qduoj_token_8888
+EnvironmentFile=/root/.oj-secrets/judge.env
 Environment=SERVICE_URL=http://127.0.0.1:5000
 Environment=BACKEND_URL=http://127.0.0.1:8000/api/judge_server_heartbeat
 ExecStart=/root/JudgeServer/.venv/bin/python heartbeat_loop.py

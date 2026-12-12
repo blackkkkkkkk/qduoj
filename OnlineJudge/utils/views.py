@@ -58,6 +58,13 @@ class SimditorFileUploadAPIView(CSRFExemptAPIView):
             })
 
         suffix = os.path.splitext(file.name)[-1].lower()
+        # 安全白名单：禁止上传可执行/可被浏览器执行的文件（html/js/svg 等），防止存储型 XSS
+        safe_suffixes = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".pdf", ".zip", ".rar",
+                         ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv"]
+        if suffix not in safe_suffixes:
+            return self.response({
+                "success": False,
+                "msg": "Unsupported file format"})
         file_name = rand_str(10) + suffix
         try:
             with open(os.path.join(settings.UPLOAD_DIR, file_name), "wb") as f:

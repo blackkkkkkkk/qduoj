@@ -1,3 +1,4 @@
+import hashlib
 import ipaddress
 import os
 
@@ -101,6 +102,21 @@ class SubmissionAPI(APIView):
         error = self.throttling(request)
         if error:
             return self.error(error)
+        # 防恶意频繁提交：同一用户 60 秒内最多 10 次提交
+        try:
+            rate_key = "submit_rate:%s" % request.user.id
+            submit_count = int(cache.get(rate_key) or 0)
+            if submit_count >= 10:
+                return self.error("提交过于频繁，请 1 分钟后再试")
+            cache.set(rate_key, submit_count + 1, 60)
+            # 系统保护：1 分钟内全局提交超过 200 次视为过载
+            global_key = "submit_global_rate"
+            global_count = int(cache.get(global_key) or 0)
+            if global_count >= 200:
+                return self.error("系统判题繁忙，请稍后再试")
+            cache.set(global_key, global_count + 1, 60)
+        except Exception:
+            pass
 
         try:
             problem = Problem.objects.get(id=data["problem_id"], contest_id=data.get("contest_id"), visible=True)
@@ -110,6 +126,16 @@ class SubmissionAPI(APIView):
             return self.error("该题暂无测试数据，暂不可提交")
         if data["language"] not in problem.languages:
             return self.error(f"{data['language']} is not allowed in the problem")
+        # 防重复提交：同一用户 + 同一题目 + 相同代码，30 秒内只允许一次
+        try:
+            code_hash = hashlib.md5((data.get("code") or "").encode("utf-8")).hexdigest()
+            dup_key = "submit_dup:%s:%s:%s" % (request.user.id, problem.id, code_hash)
+            if cache.get(dup_key):
+                return self.error("请勿重复提交相同代码")
+            cache.set(dup_key, 1, 30)
+        except Exception:
+            pass
+
         exercise_id = data.get("exercise_id")
         if exercise_id:
             exercise = ClassExercise.objects.filter(id=exercise_id).first()

@@ -50,6 +50,29 @@ systemctl daemon-reload
 systemctl restart oj-backend oj-dramatiq oj-judge oj-judge-heartbeat
 ```
 
+## 密钥文件（不入库）
+
+判题机 token 不写在单元文件里，由 `/root/.oj-secrets/judge.env` 提供（权限 600）：
+
+```bash
+mkdir -p /root/.oj-secrets && chmod 700 /root/.oj-secrets
+printf 'TOKEN=%s\n' "$(openssl rand -hex 32)" > /root/.oj-secrets/judge.env
+chmod 600 /root/.oj-secrets/judge.env
+```
+
+改完要同步后端数据库里的 `SysOptions.judge_server_token`（判题机与后端必须一致），并重启 `oj-judge`、`oj-judge-heartbeat`。
+
+## 生产环境变量
+
+`oj-backend.service` 通过环境变量关闭调试并限制 Host：
+
+```
+Environment=OJ_DEBUG=0
+Environment=OJ_ALLOWED_HOSTS=lookbook.xin,47.112.202.33,127.0.0.1,localhost
+```
+
+`oj/settings.py` 按 `OJ_ENV` 选择 dev/production 配置；这里不切 `OJ_ENV`，只覆盖 `DEBUG`/`ALLOWED_HOSTS`，避免 `DATA_DIR` 从 `/root/OnlineJudge/data` 变成 `/data`。
+
 ## 相关脚本（不在本仓库）
 
 - `/root/deploy_dist.sh`：发布前端 dist（清理 `__STATIC_CDN_HOST__` 占位符 + 自检）

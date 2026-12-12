@@ -21,8 +21,9 @@ REDIS_CONF = {
 }
 
 
-DEBUG = True
+# 生产环境通过环境变量关闭调试并限制 Host（见 deploy/production/systemd）
+DEBUG = get_env("OJ_DEBUG", "1").lower() not in ("0", "false", "no")
 
-ALLOWED_HOSTS = ["*"]
+ALLOWED_HOSTS = [host.strip() for host in get_env("OJ_ALLOWED_HOSTS", "*").split(",") if host.strip()]
 
 DATA_DIR = f"{BASE_DIR}/data"
