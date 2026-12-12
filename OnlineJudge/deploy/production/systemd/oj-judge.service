@@ -1,0 +1,17 @@
+[Unit]
+Description=QDUOJ JudgeServer
+After=network.target oj-backend.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/JudgeServer/server
+Environment=PYTHONPATH=/usr/local/lib/python3.8/dist-packages
+Environment=TOKEN=my_qduoj_token_8888
+Environment=SERVICE_URL=http://127.0.0.1:5000
+Environment=BACKEND_URL=http://127.0.0.1:8000/api/judge_server_heartbeat
+ExecStart=/root/JudgeServer/.venv/bin/python server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

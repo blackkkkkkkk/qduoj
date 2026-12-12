@@ -1,0 +1,13 @@
+[Unit]
+Description=QDUOJ dramatiq judge worker
+After=network.target postgresql.service redis-server.service oj-backend.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/OnlineJudge
+ExecStart=/root/OnlineJudge/.venv/bin/python manage.py rundramatiq --processes 1 --threads 2
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

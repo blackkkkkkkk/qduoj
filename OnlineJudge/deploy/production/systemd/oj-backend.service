@@ -1,0 +1,14 @@
+[Unit]
+Description=QDUOJ Django backend (runserver)
+After=network.target postgresql.service redis-server.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/OnlineJudge
+ExecStart=/root/OnlineJudge/.venv/bin/python manage.py runserver 0.0.0.0:8000
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
