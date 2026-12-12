@@ -87,7 +87,13 @@
       <div v-for="group in detailGroups" :key="group.key" class="group-card">
         <div class="group-head">
           <span class="group-name">{{ group.name }}</span>
-          <span class="group-count">共 {{ group.problems.length }} 题</span>
+          <span class="group-right">
+            <Button v-if="canManage && group.id" size="small" type="primary" ghost
+                    style="margin-right: 4px" @click.native="moveSection(group.id, 'up')">↑</Button>
+            <Button v-if="canManage && group.id" size="small" type="primary" ghost
+                    style="margin-right: 8px" @click.native="moveSection(group.id, 'down')">↓</Button>
+            <span class="group-count">共 {{ group.problems.length }} 题</span>
+          </span>
         </div>
         <Table :columns="detailColumns" :data="group.problems" size="small" border></Table>
       </div>
@@ -132,7 +138,16 @@
           {title: '题数', width: 80, render: (h, params) => h('span', params.row.problem_count)},
           {title: '创建时间', width: 130, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
           {title: '创建人', width: 120, render: (h, params) => h('span', params.row.created_by && params.row.created_by.username)},
-          {title: '操作', width: 220, render: (h, params) => h('div', [
+          {title: '操作', width: 300, render: (h, params) => h('div', [
+            this.canManage ? h('Button', {
+              props: {size: 'small', type: 'primary', ghost: true},
+              nativeOn: {click: () => this.moveExercise(params.row, 'up')}
+            }, '↑') : null,
+            this.canManage ? h('Button', {
+              props: {size: 'small', type: 'primary', ghost: true},
+              style: {marginLeft: '4px'},
+              nativeOn: {click: () => this.moveExercise(params.row, 'down')}
+            }, '↓') : null,
             params.row.can_edit ? h('Button', {
               props: {size: 'small'},
               on: {click: () => this.openEdit(params.row)}
@@ -177,6 +192,10 @@
       }
     },
     computed: {
+      canManage () {
+        const user = this.$store.getters.user || {}
+        return user.admin_type === 'Admin' || user.admin_type === 'Super Admin'
+      },
       detailGroups () {
         const problems = this.detail.problems || []
         const sections = this.detail.sections || []
@@ -184,7 +203,7 @@
         sections.forEach(section => {
           const items = problems.filter(item => item.section_id === section.id)
           if (items.length) {
-            groups.push({key: 's' + section.id, name: section.name, problems: items})
+            groups.push({key: 's' + section.id, id: section.id, name: section.name, problems: items})
           }
         })
         const ungrouped = problems.filter(item => !item.section_id)
@@ -265,6 +284,14 @@
             }, () => {})
           }
         })
+      },
+      moveExercise (row, direction) {
+        api.moveExercise(row.id, direction).then(() => this.load(), () => {})
+      },
+      moveSection (sectionId, direction) {
+        api.moveSection(sectionId, direction).then(() => {
+          this.openDetail(this.detail)
+        }, () => {})
       },
       openDetail (row) {
         api.getExerciseCenterDetail(row.id).then(res => {
@@ -381,19 +408,38 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: linear-gradient(90deg, #e8f4ff 0%, #f5faff 100%);
-        border-bottom: 1px solid #d9ecff;
+        background: #4db6c6;
         padding: 10px 14px;
         .group-name {
           font-size: 15px;
           font-weight: 600;
-          color: #2d8cf0;
+          color: #fff;
         }
         .group-count {
-          font-size: 12px;
-          color: #80848f;
+          font-size: 13px;
+          color: #fff;
         }
       }
+    }
+  }
+</style>
+
+<style lang="less">
+  /* 题单详情弹窗分组标题：Modal 内容会转移到 body，scoped 样式失效，这里用全局样式 */
+  .ivu-modal .group-card .group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #4db6c6;
+    padding: 10px 14px;
+    .group-name {
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .group-count {
+      color: #fff;
+      font-size: 13px;
     }
   }
 </style>

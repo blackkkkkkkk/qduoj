@@ -380,6 +380,12 @@ export default {
   getPaperSubmissionDetail (id) {
     return ajax('paper_submissions/detail', 'get', {params: {id}})
   },
+  moveExercise (id, direction) {
+    return ajax('class/exercise_center/order', 'post', {data: {id, direction}})
+  },
+  moveSection (sectionId, direction) {
+    return ajax('class/exercise_center/section/order', 'post', {data: {section_id: sectionId, direction}})
+  },
   getExerciseCenterList (tab, keyword) {
     return ajax('class/exercise_center/list', 'get', {params: {tab, keyword}})
   },

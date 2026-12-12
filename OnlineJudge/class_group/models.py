@@ -271,13 +271,14 @@ class PublicExercise(models.Model):
     description = RichTextField(default="")
     category = models.TextField(default=ExerciseCenterCategory.OFFICIAL)
     visible = models.BooleanField(default=True)
+    order_index = models.IntegerField(default=0)
     created_by = models.ForeignKey(User, on_delete=models.CASCADE)
     create_time = models.DateTimeField(auto_now_add=True)
     last_update_time = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "public_exercise"
-        ordering = ("-create_time",)
+        ordering = ("order_index", "-create_time")
 
 
 class PublicExerciseSection(models.Model):

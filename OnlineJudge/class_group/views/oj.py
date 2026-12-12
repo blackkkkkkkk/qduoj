@@ -1807,6 +1807,7 @@ def serialize_public_exercise(exercise, user):
         "description": exercise.description,
         "category": exercise.category,
         "visible": exercise.visible,
+        "order_index": exercise.order_index,
         "created_by": {
             "id": exercise.created_by_id,
             "username": exercise.created_by.username,
@@ -1834,6 +1835,7 @@ class ExerciseCenterListAPI(APIView):
             exercises = exercises.filter(visible=True)
         if keyword:
             exercises = exercises.filter(title__icontains=keyword)
+        exercises = exercises.order_by("order_index", "-create_time")
         data = [serialize_public_exercise(item, request.user) for item in exercises]
         return self.success({"results": data, "total": len(data)})
 
@@ -2765,3 +2767,59 @@ class BrainGameStatsAPI(APIView):
 
     def get(self, request):
         return self.success({"total": BrainGameQuestion.objects.filter(visible=True).count()})
+
+
+class ExerciseCenterOrderAPI(APIView):
+    """管理员调整题单顺序（上移/下移）。"""
+
+    @login_required
+    def post(self, request):
+        if not can_manage_exercise_center(request.user):
+            return self.error("No permission")
+        exercise = PublicExercise.objects.filter(id=request.data.get("id")).first()
+        if not exercise:
+            return self.error("Exercise does not exist")
+        direction = request.data.get("direction")
+        ids = list(PublicExercise.objects.order_by("order_index", "-create_time")
+                   .values_list("id", flat=True))
+        if exercise.id not in ids:
+            return self.error("Exercise does not exist")
+        idx = ids.index(exercise.id)
+        if direction == "up" and idx > 0:
+            ids[idx - 1], ids[idx] = ids[idx], ids[idx - 1]
+        elif direction == "down" and idx < len(ids) - 1:
+            ids[idx + 1], ids[idx] = ids[idx], ids[idx + 1]
+        else:
+            return self.success()
+        for i, eid in enumerate(ids):
+            PublicExercise.objects.filter(id=eid).update(order_index=i)
+        return self.success()
+
+
+class ExerciseCenterSectionOrderAPI(APIView):
+    """管理员调整题单内分组顺序（上移/下移）。"""
+
+    @login_required
+    def post(self, request):
+        section = PublicExerciseSection.objects.select_related("exercise").filter(
+            id=request.data.get("section_id")).first()
+        if not section:
+            return self.error("Section does not exist")
+        exercise = section.exercise
+        if not (can_manage_exercise_center(request.user) or exercise.created_by_id == request.user.id):
+            return self.error("No permission")
+        direction = request.data.get("direction")
+        ids = list(PublicExerciseSection.objects.filter(exercise=exercise)
+                   .order_by("order_index", "id").values_list("id", flat=True))
+        if section.id not in ids:
+            return self.error("Section does not exist")
+        idx = ids.index(section.id)
+        if direction == "up" and idx > 0:
+            ids[idx - 1], ids[idx] = ids[idx], ids[idx - 1]
+        elif direction == "down" and idx < len(ids) - 1:
+            ids[idx + 1], ids[idx] = ids[idx], ids[idx + 1]
+        else:
+            return self.success()
+        for i, sid in enumerate(ids):
+            PublicExerciseSection.objects.filter(id=sid).update(order_index=i)
+        return self.success()

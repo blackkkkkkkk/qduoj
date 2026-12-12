@@ -128,6 +128,8 @@ const iviewComponents = {
 Object.keys(iviewComponents).forEach((name) => {
   Vue.component(name, iviewComponents[name])
 })
+// iView 的 Switch 官方模板标签是 <i-switch>，补注册别名（否则 i-switch 不渲染）
+Vue.component('iSwitch', Switch)
 
 Vue.prototype.$Loading = LoadingBar
 Vue.prototype.$Message = Message

@@ -10,12 +10,38 @@ function escapeHtml (text) {
  * 简易 Markdown 渲染（标题、粗体、斜体、行内代码、代码块、链接、列表、段落）。
  * 先转义 HTML，保证题解内容不会注入脚本。
  */
+
+function renderTableBlock (block) {
+  const lines = block.trim().split('\n')
+  const parseRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+  const head = parseRow(lines[0])
+  const rows = lines.slice(2).map(parseRow)
+  let html = '<table class="md-table"><thead><tr>'
+  head.forEach(h => { html += '<th>' + h + '</th>' })
+  html += '</tr></thead><tbody>'
+  rows.forEach(row => {
+    html += '<tr>'
+    row.forEach(c => { html += '<td>' + c + '</td>' })
+    html += '</tr>'
+  })
+  html += '</tbody></table>'
+  return html
+}
+
 export function renderMarkdown (text) {
   if (!text) return ''
   // 已是 HTML 的内容直接渲染，避免被转义成源码
   if (/^\s*<(p|div|h[1-6]|ul|ol|li|pre|blockquote|table|strong|em|code|br|span)\b/i.test(text)) {
     return text
   }
+  // Markdown 内容可能来自富文本字段，先解码 HTML 实体（如 &#039;、&lt;），避免显示为乱码
+  text = text
+    .replace(/&#(\d+);/g, (m, code) => String.fromCharCode(parseInt(code, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
   const codeBlocks = []
   text = text.replace(/```[a-zA-Z0-9+#]*\n?([\s\S]*?)```/g, (match, code) => {
     codeBlocks.push(code.replace(/^\n+|\n+$/g, ''))
@@ -51,7 +77,14 @@ export function renderMarkdown (text) {
   html = html.split(/\n{2,}/).map((block) => {
     const trimmed = block.trim()
     if (!trimmed) return ''
-    if (/^<(h\d|ul|ol|pre|blockquote|li)/.test(trimmed)) return trimmed
+    if (/^<(h\d|ul|ol|pre|blockquote|li|table)/.test(trimmed)) return trimmed
+    // Markdown 表格：首行 | ... |，第二行是 |---|---| 分隔行
+    if (/^\|/.test(trimmed)) {
+      const tLines = trimmed.split('\n')
+      if (tLines.length >= 2 && /^\s*\|[\s\-:|]+\|\s*$/.test(tLines[1])) {
+        return renderTableBlock(trimmed)
+      }
+    }
     // 保留行首空格（代码缩进），HTML 默认会折叠普通空格
     const withSpaces = trimmed.replace(/^ +/gm, match => '&nbsp;'.repeat(match.length))
     return '<p>' + withSpaces.replace(/\n/g, '<br>') + '</p>'

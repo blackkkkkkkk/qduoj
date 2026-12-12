@@ -106,6 +106,8 @@ class SubmissionAPI(APIView):
             problem = Problem.objects.get(id=data["problem_id"], contest_id=data.get("contest_id"), visible=True)
         except Problem.DoesNotExist:
             return self.error("Problem not exist")
+        if not (problem.test_case_score or []):
+            return self.error("该题暂无测试数据，暂不可提交")
         if data["language"] not in problem.languages:
             return self.error(f"{data['language']} is not allowed in the problem")
         exercise_id = data.get("exercise_id")
