@@ -54,10 +54,26 @@ Vue.prototype.$success = (msg) => {
 }
 
 
+// 兜底：若入口页引用了已被删除的 chunk（旧 HTML + 新部署），自动强刷一次
+;(function chunkGuard () {
+  const KEY = 'oj_chunk_reload_at'
+  window.addEventListener('error', (e) => {
+    const target = e && e.target
+    const msg = (e && e.message) || ''
+    const isScript = target && target.tagName === 'SCRIPT' && /\/static\/js\//.test(target.src || '')
+    const isChunk = /Loading (CSS )?chunk|ChunkLoadError/i.test(msg)
+    if (!isScript && !isChunk) return
+    const last = Number(sessionStorage.getItem(KEY) || 0)
+    if (Date.now() - last < 15000) return
+    sessionStorage.setItem(KEY, String(Date.now()))
+    location.reload()
+  }, true)
+})()
+
 // PWA：注册 Service Worker（仅生产环境）
 if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+    navigator.serviceWorker.register('/sw.js', {updateViaCache: 'none'}).catch(() => undefined)
   })
 }
 

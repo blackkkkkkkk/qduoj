@@ -1,16 +1,13 @@
 /* Service Worker：静态资源缓存 + 导航请求网络优先
  * 目标是二次访问提速；不缓存 /api/，避免登录态数据串号。
  */
-const VERSION = 'oj-v1.1.0'
+const VERSION = 'oj-v1.2.0'
 const STATIC_CACHE = `${VERSION}-static`
 const RUNTIME_CACHE = `${VERSION}-runtime`
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE)
-      .then((cache) => cache.addAll(['/']))
-      .catch(() => undefined)
-      .then(() => self.skipWaiting())
+    self.skipWaiting()
   )
 })
 
@@ -39,7 +36,7 @@ self.addEventListener('fetch', (event) => {
   // 导航请求：网络优先，失败回落缓存首页
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, {cache: 'no-store'})
         .then((response) => {
           const copy = response.clone()
           caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined)
