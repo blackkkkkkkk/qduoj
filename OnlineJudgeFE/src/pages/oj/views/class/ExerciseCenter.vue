@@ -165,7 +165,7 @@
           ])}
         ],
         problemColumns: [
-          {title: '#', width: 60, render: (h, params) => h('span', params.index + 1)},
+          {title: '#', width: 80, render: (h, params) => h('span', params.index + 1)},
           {title: '题目', render: (h, params) => h('span', params.row._id + ' · ' + params.row.title)},
           {title: '难度', width: 90, render: (h, params) => h('span', params.row.difficulty)},
           {title: '分组', width: 160, render: (h, params) => h('Select', {
@@ -179,7 +179,7 @@
           }, '移除')}
         ],
         detailColumns: [
-          {title: '#', width: 60, render: (h, params) => h('span', params.index + 1)},
+          {title: '#', width: 80, render: (h, params) => h('span', params.index + 1)},
           {title: '题目', render: (h, params) => h('a', {
             style: {color: '#2d8cf0'},
             on: {click: () => this.goProblem(params.row)}

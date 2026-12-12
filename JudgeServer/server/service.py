@@ -16,7 +16,8 @@ class JudgeService(object):
         try:
             resp = requests.post(self.backend_url, json=data,
                                  headers={"X-JUDGE-SERVER-TOKEN": token,
-                                          "Content-Type": "application/json"}, timeout=5).text
+                                          "Content-Type": "application/json",
+                                          "User-Agent": "QDUOJ-Judge/1.0"}, timeout=5).text
         except Exception as e:
             logger.exception(e)
             raise JudgeServiceError("Heartbeat request failed")
