@@ -175,12 +175,12 @@
         if (b.name && b.version) {
           return b.name + ' ' + b.version
         } else {
-          return 'Unknown'
+          return '未知'
         }
       },
       platform (value) {
         let b = loadBrowser(value)
-        return b.os ? b.os : 'Unknown'
+        return b.os ? b.os : '未知'
       }
     }
   }

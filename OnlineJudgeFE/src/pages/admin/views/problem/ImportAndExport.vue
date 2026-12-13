@@ -2,12 +2,12 @@
   <div>
     <div style="padding-bottom: 10px;">
     </div>
-    <panel title="Export Problems (beta)">
+    <panel title="导出题目（测试版）">
       <div slot="header">
         <el-input
           v-model="keyword"
           prefix-icon="el-icon-search"
-          placeholder="Keywords">
+          placeholder="关键词">
         </el-input>
       </div>
       <el-table :data="problems"
@@ -22,21 +22,21 @@
           prop="id">
         </el-table-column>
         <el-table-column
-          label="DisplayID"
+          label="显示 ID"
           width="200"
           prop="_id">
         </el-table-column>
         <el-table-column
-          label="Title"
+          label="标题"
           prop="title">
         </el-table-column>
         <el-table-column
           prop="created_by.username"
-          label="Author">
+          label="作者">
         </el-table-column>
         <el-table-column
           prop="create_time"
-          label="Create Time">
+          label="创建时间">
           <template slot-scope="scope">
             {{scope.row.create_time | localtime }}
           </template>

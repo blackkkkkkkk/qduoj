@@ -2,7 +2,7 @@
   <div>
     <el-input
       v-model="keyword"
-      placeholder="Keywords"
+      placeholder="关键词"
       prefix-icon="el-icon-search">
     </el-input>
     <el-table :data="problems" v-loading="loading">
@@ -12,12 +12,12 @@
         prop="id">
       </el-table-column>
       <el-table-column
-        label="DisplayID"
+        label="显示 ID"
         width="200"
         prop="_id">
       </el-table-column>
       <el-table-column
-        label="Title"
+        label="标题"
         prop="title">
       </el-table-column>
       <el-table-column

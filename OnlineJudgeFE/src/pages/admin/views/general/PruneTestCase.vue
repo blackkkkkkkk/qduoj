@@ -9,7 +9,7 @@
       </span>
       <el-table :data="data">
         <el-table-column
-          label="Last Modified">
+          label="最后修改">
           <template slot-scope="{row}">
             {{row.create_time | timestampFormat }}
           </template>

@@ -156,7 +156,7 @@
           <li>
           <li>
             <p>{{$t('m.IOMode')}}</p>
-            <p>{{problem.io_mode.io_mode}}</p>
+            <p>{{ problem.io_mode.io_mode === 'File IO' ? '文件 IO' : '标准 IO' }}</p>
           </li>
           <li>
             <p>{{$t('m.Created')}}</p>
@@ -186,7 +186,7 @@
         <div slot="title">
           <Icon type="ios-analytics"></Icon>
           <span class="card-title">{{$t('m.Statistic')}}</span>
-          <Button type="ghost" size="small" id="detail" @click="graphVisible = !graphVisible">Details</Button>
+          <Button type="ghost" size="small" id="detail" @click="graphVisible = !graphVisible">详情</Button>
         </div>
         <div class="echarts">
           <ECharts :options="pie"></ECharts>

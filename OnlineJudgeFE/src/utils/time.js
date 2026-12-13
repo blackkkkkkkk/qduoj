@@ -1,4 +1,7 @@
 import moment from 'moment'
+import 'moment/locale/zh-cn'
+
+moment.locale('zh-cn')
 
 // convert utc time to localtime
 function utcToLocal (utcDt, format = 'YYYY-M-D  HH:mm:ss') {
@@ -13,7 +16,7 @@ function duration (startTime, endTime) {
   if (duration.days() !== 0) {
     return duration.humanize()
   }
-  return Math.abs(duration.asHours().toFixed(1)) + ' hours'
+  return Math.abs(duration.asHours().toFixed(1)) + ' 小时'
 }
 
 function secondFormat (seconds) {

@@ -1,11 +1,11 @@
 <template>
   <div class="view">
-    <Panel title="Contest List">
+    <Panel title="比赛列表">
       <div slot="header">
         <el-input
           v-model="keyword"
           prefix-icon="el-icon-search"
-          placeholder="Keywords">
+          placeholder="关键词">
         </el-input>
       </div>
       <el-table
@@ -29,26 +29,26 @@
         </el-table-column>
         <el-table-column
           prop="title"
-          label="Title">
+          label="标题">
         </el-table-column>
         <el-table-column
-          label="Rule Type"
+          label="规则类型"
           width="130">
           <template slot-scope="scope">
             <el-tag type="gray">{{scope.row.rule_type}}</el-tag>
           </template>
         </el-table-column>
         <el-table-column
-          label="Contest Type"
+          label="比赛类型"
           width="180">
           <template slot-scope="scope">
             <el-tag :type="scope.row.contest_type === 'Public' ? 'success' : 'primary'">
-              {{ scope.row.contest_type}}
+              {{ scope.row.contest_type === 'Public' ? '公开' : scope.row.contest_type === 'Private' ? '私有' : '密码保护' }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column
-          label="Status"
+          label="状态"
           width="130">
           <template slot-scope="scope">
             <el-tag
@@ -59,7 +59,7 @@
         </el-table-column>
         <el-table-column
           width="100"
-          label="Visible">
+          label="可见">
           <template slot-scope="scope">
             <el-switch v-model="scope.row.visible"
                        active-text=""
@@ -71,7 +71,7 @@
         <el-table-column
           fixed="right"
           width="250"
-          label="Operation">
+          label="操作">
           <div slot-scope="scope">
             <icon-btn name="Edit" icon="edit" @click.native="goEdit(scope.row.id)"></icon-btn>
             <icon-btn name="Problem" icon="list-ol" @click.native="goContestProblemList(scope.row.id)"></icon-btn>
@@ -92,7 +92,7 @@
         </el-pagination>
       </div>
     </Panel>
-    <el-dialog title="Download Contest Submissions"
+    <el-dialog title="下载比赛提交"
                width="30%"
                :visible.sync="downloadDialogVisible">
       <el-switch v-model="excludeAdmin" active-text="Exclude admin submissions"></el-switch>

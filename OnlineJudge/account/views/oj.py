@@ -244,7 +244,7 @@ class UserRegisterAPI(APIView):
         User register api
         """
         if not SysOptions.allow_register:
-            return self.error("Register function has been disabled by admin")
+            return self.error("注册功能暂时关闭，请联系管理员开通账号")
 
         data = request.data
         data["username"] = data["username"].lower()
