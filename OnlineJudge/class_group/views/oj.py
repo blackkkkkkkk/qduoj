@@ -1800,6 +1800,15 @@ def can_manage_exercise_center(user):
     return user.is_super_admin() or user.can_mgmt_all_problem()
 
 
+def allowed_exercise_categories(user):
+    """按角色返回可创建的题单类型：学生 mine；老师 teacher/mine；管理员 official/teacher/mine。"""
+    if user.is_super_admin():
+        return ["official", "teacher", "mine"]
+    if user.is_admin():
+        return ["teacher", "mine"]
+    return ["mine"]
+
+
 def serialize_public_exercise(exercise, user):
     return {
         "id": exercise.id,
@@ -1843,14 +1852,15 @@ class ExerciseCenterListAPI(APIView):
 class ExerciseCenterAPI(APIView):
     @login_required
     def post(self, request):
-        if not can_manage_exercise_center(request.user):
-            return self.error("No permission")
         title = (request.data.get("title") or "").strip()
         if not title:
             return self.error("Title is required")
+        allowed = allowed_exercise_categories(request.user)
         category = request.data.get("category")
-        if category not in ("official", "teacher"):
-            category = "official"
+        if category not in allowed:
+            return self.error("No permission for this exercise type")
+        if category not in ("official", "teacher", "mine"):
+            category = allowed[0]
         exercise = PublicExercise.objects.create(
             title=title[:200],
             description=request.data.get("description") or "",
@@ -1872,7 +1882,9 @@ class ExerciseCenterAPI(APIView):
         if "description" in request.data:
             exercise.description = request.data.get("description") or ""
         category = request.data.get("category")
-        if category in ("official", "teacher"):
+        if category in ("official", "teacher", "mine"):
+            if category not in allowed_exercise_categories(request.user):
+                return self.error("No permission for this exercise type")
             exercise.category = category
         if "visible" in request.data:
             exercise.visible = bool(request.data.get("visible"))

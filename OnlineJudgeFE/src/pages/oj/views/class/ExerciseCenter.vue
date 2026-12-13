@@ -30,8 +30,9 @@
         </FormItem>
         <FormItem label="题单类型">
           <RadioGroup v-model="form.category">
-            <Radio label="official">官方题单</Radio>
-            <Radio label="teacher">老师推荐</Radio>
+            <Radio v-if="canCreateCategories.includes('official')" label="official">官方题单</Radio>
+            <Radio v-if="canCreateCategories.includes('teacher')" label="teacher">老师推荐</Radio>
+            <Radio v-if="canCreateCategories.includes('mine')" label="mine">我的题单</Radio>
           </RadioGroup>
         </FormItem>
         <FormItem label="公开">
@@ -131,7 +132,7 @@
           }, params.row.title)},
           {title: '类型', width: 110, render: (h, params) => h('Tag', {
             props: {color: params.row.category === 'official' ? 'blue' : 'green'}
-          }, params.row.category === 'official' ? '官方' : '老师推荐')},
+          }, params.row.category === 'official' ? '官方' : params.row.category === 'teacher' ? '老师推荐' : '我的题单')},
           {title: '题单类型', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.visible ? 'cyan' : 'default'}
           }, params.row.visible ? '公开' : '私有')},
@@ -192,6 +193,12 @@
       }
     },
     computed: {
+      canCreateCategories () {
+        const user = this.$store.getters.user || {}
+        if (user.admin_type === 'Super Admin') return ['official', 'teacher', 'mine']
+        if (user.admin_type === 'Admin') return ['teacher', 'mine']
+        return ['mine']
+      },
       canManage () {
         const user = this.$store.getters.user || {}
         return user.admin_type === 'Admin' || user.admin_type === 'Super Admin'
@@ -228,7 +235,7 @@
         }, () => {})
       },
       openCreate () {
-        this.form = {id: null, title: '', description: '', category: 'official', visible: true, problems: [], sections: []}
+        this.form = {id: null, title: '', description: '', category: this.canCreateCategories[0], visible: true, problems: [], sections: []}
         this.problemIds = ''
         this.sectionName = ''
         this.addSectionId = 0
