@@ -97,7 +97,7 @@
         </Dropdown>
       </template>
     </Menu>
-    <Modal v-model="modalVisible" :width="400">
+    <Modal v-model="modalVisible" :width="480" :closable="true" :title="modalTitle">
       <component :is="modalStatus.mode" v-if="modalVisible"></component>
       <div slot="footer" style="display: none"></div>
     </Modal>
@@ -148,6 +148,10 @@
       // 跟随路由变化
       activeMenu () {
         return '/' + this.$route.path.split('/')[1]
+      },
+      modalTitle () {
+        if (this.modalStatus.mode === 'register') return '注册'
+        return '登录'
       },
       modalVisible: {
         get () {
