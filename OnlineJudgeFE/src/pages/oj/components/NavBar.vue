@@ -147,7 +147,16 @@
       ...mapGetters(['website', 'modalStatus', 'user', 'isAuthenticated', 'isAdminRole']),
       // 跟随路由变化
       activeMenu () {
-        return '/' + this.$route.path.split('/')[1]
+        const route = this.$route
+        // 试卷详情走的是 /class/paper/:paperId 路由，按来源高亮对应导航（试卷 / 比赛 / 班级）
+        if (route.name === 'class-paper') {
+          const query = route.query || {}
+          if (query.exam_id) return '/exam'
+          if (query.contest_id) return '/contest'
+          if (query.exercise_id) return '/class'
+          return '/exam'
+        }
+        return '/' + route.path.split('/')[1]
       },
       modalTitle () {
         if (this.modalStatus.mode === 'register') return '注册'

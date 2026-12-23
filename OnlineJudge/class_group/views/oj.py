@@ -60,7 +60,8 @@ from ..models import (ClassInfo,
                            ArticleLike,
                            ArticleFavorite,
                            ArticleComment,
-                           ArticleCategory)
+                           ArticleCategory,
+                           ClassExerciseMessage)
 from ..serializers import (ClassListSerializer,
                              ClassDetailSerializer,
                              ClassMemberSerializer,
@@ -672,9 +673,11 @@ class ProblemSelectorAPI(APIView):
     @login_required
     def get(self, request):
         problems = Problem.objects.filter(visible=True, contest_id__isnull=True)
-        keyword = request.GET.get("keyword")
+        keyword = (request.GET.get("keyword") or "").strip()
         if keyword:
-            problems = problems.filter(Q(title__icontains=keyword) | Q(_id__icontains=keyword))
+            # 模糊搜索：按空白分词，每个词都需匹配题号或标题（忽略首尾/多余空格）
+            for word in keyword.split():
+                problems = problems.filter(Q(title__icontains=word) | Q(_id__icontains=word))
         return self.success(self.paginate_data(request, problems, ProblemSelectorSerializer))
 
 
@@ -2597,7 +2600,7 @@ class FreePapersAPI(APIView):
         papers = papers.select_related("created_by").annotate(
             question_count=Count("questions", distinct=True),
             total_score=Sum("questions__score"),
-        ).order_by("-create_time")[:200]
+        ).order_by("-create_time")[:2000]
         data = []
         for paper in papers:
             data.append({
@@ -2834,4 +2837,88 @@ class ExerciseCenterSectionOrderAPI(APIView):
             return self.success()
         for i, sid in enumerate(ids):
             PublicExerciseSection.objects.filter(id=sid).update(order_index=i)
+        return self.success()
+
+
+class ClassExerciseMessageAPI(APIView):
+    """班级题单留言：列表 / 发布留言与回复 / 删除。留言不可修改；所有人可回复；教师可删除全部，学生仅能删除自己的。"""
+
+    def _can_view(self, user, exercise):
+        if is_teacher(user, exercise.class_info):
+            return True
+        if not exercise.visible:
+            return False
+        return get_member(user, exercise.class_info) is not None
+
+    def _serialize(self, message, user, teacher, with_replies=False):
+        data = {
+            "id": message.id,
+            "content": message.content,
+            "username": message.user.username,
+            "is_teacher": message.exercise.class_info.is_teacher(message.user),
+            "is_mine": message.user_id == user.id,
+            "can_manage": teacher or message.user_id == user.id,
+            "parent_id": message.parent_id,
+            "create_time": message.create_time.isoformat(),
+        }
+        if with_replies:
+            data["replies"] = [
+                self._serialize(reply, user, teacher)
+                for reply in message.replies.all().order_by("create_time", "id")
+            ]
+        return data
+
+    @login_required
+    def get(self, request):
+        exercise = get_exercise(request.GET.get("exercise_id"))
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not self._can_view(request.user, exercise):
+            return self.error("No permission")
+        teacher = is_teacher(request.user, exercise.class_info)
+        qs = ClassExerciseMessage.objects.filter(exercise=exercise, parent__isnull=True).select_related(
+            "user", "exercise__class_info").prefetch_related("replies__user").order_by("create_time", "id")
+        data = [self._serialize(item, request.user, teacher, with_replies=True) for item in qs]
+        return self.success({"results": data, "total": len(data), "can_manage_all": teacher})
+
+    @login_required
+    def post(self, request):
+        exercise = get_exercise(request.data.get("exercise_id"))
+        if not exercise:
+            return self.error("Exercise does not exist")
+        if not self._can_view(request.user, exercise):
+            return self.error("No permission")
+        content = str(request.data.get("content") or "").strip()
+        if not content:
+            return self.error("内容不能为空")
+        if len(content) > 5000:
+            return self.error("内容不能超过 5000 字")
+        parent = None
+        parent_id = request.data.get("parent_id")
+        if parent_id:
+            parent = ClassExerciseMessage.objects.filter(id=to_int(parent_id), exercise=exercise).first()
+            if not parent:
+                return self.error("被回复的留言不存在")
+            if parent.parent_id:
+                parent = parent.parent
+        created = ClassExerciseMessage.objects.create(exercise=exercise, user=request.user, content=content, parent=parent)
+        message = ClassExerciseMessage.objects.select_related("user", "exercise__class_info").get(id=created.id)
+        teacher = is_teacher(request.user, exercise.class_info)
+        return self.success(self._serialize(message, request.user, teacher))
+
+    @login_required
+    def put(self, request):
+        return self.error("留言不可修改，只能删除")
+
+    @login_required
+    def delete(self, request):
+        message = ClassExerciseMessage.objects.select_related(
+            "user", "exercise__class_info").filter(id=to_int(request.GET.get("id"))).first()
+        if not message:
+            return self.error("留言不存在")
+        exercise = message.exercise
+        teacher = is_teacher(request.user, exercise.class_info)
+        if not teacher and message.user_id != request.user.id:
+            return self.error("无权删除他人留言")
+        message.delete()
         return self.success()

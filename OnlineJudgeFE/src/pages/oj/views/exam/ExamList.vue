@@ -8,7 +8,12 @@
           <Button icon="ios-search" style="margin-left: 8px" @click="loadPapers">搜索</Button>
         </div>
         <p class="hint">试卷由教师上传，可自由选择作答（不限次数、不限时间）。</p>
-        <Table :columns="columns" :data="papers" border></Table>
+        <Table :columns="columns" :data="pagedPapers" border></Table>
+        <div class="exam-pager">
+          <Page :total="papers.length" :current="page" :page-size="pageSize"
+                :page-size-opts="[10, 20, 30, 50, 100]" show-total show-sizer
+                @on-change="onPageChange" @on-page-size-change="onPageSizeChange"/>
+        </div>
 
         <Modal v-model="recordsVisible" :title="'考试记录：' + (currentPaper.title || '')"
                width="560" :footer-hide="true">
@@ -55,6 +60,8 @@
       return {
         papers: [],
         keyword: '',
+        page: 1,
+        pageSize: 30,
         currentPaper: {},
         recordsVisible: false,
         recordsLoading: false,
@@ -119,14 +126,29 @@
         ]
       }
     },
+    computed: {
+      pagedPapers () {
+        const start = (this.page - 1) * this.pageSize
+        return this.papers.slice(start, start + this.pageSize)
+      }
+    },
     mounted () {
       this.loadPapers()
     },
     methods: {
       loadPapers () {
+        this.page = 1
         api.getFreePapers({keyword: this.keyword || undefined}).then(res => {
           this.papers = res.data.data || []
+          this.page = 1
         }, () => {})
+      },
+      onPageChange (page) {
+        this.page = page
+      },
+      onPageSizeChange (pageSize) {
+        this.pageSize = pageSize
+        this.page = 1
       },
       formatTime (value) {
         if (!value) return ''
@@ -196,6 +218,10 @@
     color: #80848f;
     font-size: 12px;
     margin-bottom: 12px;
+  }
+  .exam-pager {
+    margin-top: 16px;
+    text-align: right;
   }
   .empty {
     text-align: center;

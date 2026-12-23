@@ -374,6 +374,18 @@ export default {
   getExerciseRank (exerciseId) {
     return ajax('class/exercise_rank', 'get', {params: {exercise_id: exerciseId}})
   },
+  getExerciseMessages (exerciseId) {
+    return ajax('class/exercise_messages', 'get', {params: {exercise_id: exerciseId}})
+  },
+  createExerciseMessage (data) {
+    return ajax('class/exercise_messages', 'post', {data})
+  },
+  updateExerciseMessage (data) {
+    return ajax('class/exercise_messages', 'put', {data})
+  },
+  deleteExerciseMessage (id) {
+    return ajax('class/exercise_messages', 'delete', {params: {id}})
+  },
   getMyPaperSubmissions (params) {
     return ajax('paper_submissions', 'get', {params})
   },

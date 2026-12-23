@@ -442,3 +442,17 @@ class ArticleCategory(models.Model):
     class Meta:
         db_table = "article_category"
         ordering = ("order_index", "id")
+
+
+class ClassExerciseMessage(models.Model):
+    """班级题单留言/回复：留言不可修改；所有人可回复；教师可删除全部，学生只能删除自己的。"""
+    exercise = models.ForeignKey(ClassExercise, related_name="messages", on_delete=models.CASCADE)
+    user = models.ForeignKey(User, related_name="class_exercise_messages", on_delete=models.CASCADE)
+    parent = models.ForeignKey("self", null=True, blank=True, related_name="replies", on_delete=models.CASCADE)
+    content = models.TextField()
+    create_time = models.DateTimeField(auto_now_add=True)
+    update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "class_exercise_message"
+        ordering = ("create_time", "id")

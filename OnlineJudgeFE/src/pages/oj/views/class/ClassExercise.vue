@@ -31,6 +31,7 @@
           <span :class="{active: view === 'problems'}" @click="view = 'problems'">题目</span>
           <span :class="{active: view === 'status'}" @click="view = 'status'">状态</span>
           <span :class="{active: view === 'rank'}" @click="view = 'rank'">榜单</span>
+          <span :class="{active: view === 'messages'}" @click="view = 'messages'">留言</span>
         </div>
 
         <template v-if="view === 'problems'">
@@ -133,6 +134,61 @@
         <ExerciseStatus v-if="view === 'status' && exercise.id" :exercise-id="exercise.id"
                         :can-manage="exercise.can_manage"/>
         <ExerciseRank v-if="view === 'rank' && exercise.id" :exercise-id="exercise.id"/>
+
+        <div v-if="view === 'messages'" class="message-panel" ref="messagePanel">
+          <div class="message-form" :style="composerStyle">
+            <Input v-model="messageContent" type="textarea" :rows="3" maxlength="5000" show-word-limit
+                   placeholder="写下你的留言：解题思路、提问或讨论都可以…"/>
+            <div class="message-form-actions">
+              <Button type="primary" :loading="messageSubmitting" @click="submitMessage">发布留言</Button>
+            </div>
+          </div>
+          <div v-if="!messages.length" class="empty">还没有留言，来发布第一条吧。</div>
+          <div v-else class="message-list">
+            <div v-for="msg in messages" :key="msg.id" class="message-item">
+              <div class="message-main"
+                   @contextmenu="openContextMenu($event, msg, false)"
+                   @touchstart="onTouchStart($event, msg, false)"
+                   @touchend="onTouchEnd"
+                   @touchmove="cancelLongPress"
+                   @touchcancel="cancelLongPress">
+                <div class="message-head">
+                  <span class="message-author">{{ msg.username }}</span>
+                  <span v-if="msg.is_teacher" class="message-role">教师</span>
+                  <span class="message-time">{{ formatTime(msg.create_time) }}</span>
+                </div>
+                <div class="message-content">{{ msg.content }}</div>
+              </div>
+
+              <div class="message-replies">
+                <div v-for="reply in visibleReplies(msg)" :key="reply.id" class="reply-item"
+                     @contextmenu="openContextMenu($event, reply, true)"
+                     @touchstart="onTouchStart($event, reply, true)"
+                     @touchend="onTouchEnd"
+                     @touchmove="cancelLongPress"
+                     @touchcancel="cancelLongPress">
+                  <div class="reply-head">
+                    <span class="message-author">{{ reply.username }}</span>
+                    <span v-if="reply.is_teacher" class="message-role">教师</span>
+                    <span class="message-time">{{ formatTime(reply.create_time) }}</span>
+                  </div>
+                  <div class="reply-content">{{ reply.content }}</div>
+                </div>
+                <div v-if="msg.replies && msg.replies.length > 2" class="reply-toggle">
+                  <a @click="msg.showAllReplies = !msg.showAllReplies">
+                    {{ msg.showAllReplies ? '收起回复' : '展开剩余 ' + (msg.replies.length - 2) + ' 条回复' }}
+                  </a>
+                </div>
+                <div class="reply-box">
+                  <Input v-model="msg.replyContent" size="small" maxlength="5000"
+                         :placeholder="'回复 ' + msg.username + '...'" @on-enter="submitReply(msg)"/>
+                  <Button type="primary" size="small" style="margin-left: 8px"
+                          :loading="msg.replying" @click="submitReply(msg)">回复</Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </Panel>
 
       <Modal v-model="pickerVisible" title="添加题目" :mask-closable="false" width="760">
@@ -229,6 +285,12 @@
           <Button type="primary" :loading="saving" @click="saveEdit">保存</Button>
         </div>
       </Modal>
+
+      <div v-if="contextMenu.visible" class="msg-context-menu"
+           :style="{left: contextMenu.x + 'px', top: contextMenu.y + 'px'}"
+           @click.stop>
+        <div class="msg-context-item danger" @click="confirmDeleteContext">删除</div>
+      </div>
     </Col>
   </Row>
 </template>
@@ -264,6 +326,12 @@
     data () {
       return {
         view: 'problems',
+        messages: [],
+        messageContent: '',
+        messageSubmitting: false,
+        composerStyle: {},
+        contextMenu: {visible: false, x: 0, y: 0, target: null, isReply: false},
+        longPressTimer: null,
         exercise: {},
         problems: [],
         progress: [],
@@ -460,13 +528,34 @@
     },
     beforeDestroy () {
       this.stopPackagePolling()
+      this.cancelLongPress()
+      window.removeEventListener('click', this.closeContextMenu)
+      window.removeEventListener('contextmenu', this.closeContextMenu, true)
+      window.removeEventListener('keydown', this.onContextMenuKeydown)
+      window.removeEventListener('scroll', this.closeContextMenu, true)
+      window.removeEventListener('resize', this.updateComposerPosition)
     },
     mounted () {
       this.load()
+      window.addEventListener('click', this.closeContextMenu)
+      window.addEventListener('contextmenu', this.closeContextMenu, true)
+      window.addEventListener('keydown', this.onContextMenuKeydown)
+      window.addEventListener('scroll', this.closeContextMenu, true)
+      window.addEventListener('resize', this.updateComposerPosition)
+    },
+    updated () {
+      if (this.view === 'messages') {
+        this.updateComposerPosition()
+      }
     },
     watch: {
       '$route' () {
         this.load()
+      },
+      view (value) {
+        if (value === 'messages') {
+          this.$nextTick(() => this.updateComposerPosition())
+        }
       }
     },
     methods: {
@@ -481,8 +570,146 @@
           if (this.exercise.exercise_mode === 'contest') {
             this.loadPackageRecords()
           }
+          this.loadMessages()
         }, () => {
           this.$router.push({name: 'class-list'})
+        })
+      },
+      loadMessages () {
+        if (!this.exercise.id) return
+        return api.getExerciseMessages(this.exercise.id).then(res => {
+          const list = res.data.data.results || []
+          this.messages = list.map(msg => Object.assign({}, msg, {
+            replies: (msg.replies || []).map(reply => Object.assign({}, reply)),
+            replyContent: '',
+            replying: false,
+            showAllReplies: false
+          }))
+          this.$nextTick(() => this.updateComposerPosition())
+        }, () => {})
+      },
+      visibleReplies (msg) {
+        const list = msg.replies || []
+        return msg.showAllReplies ? list : list.slice(0, 2)
+      },
+      updateComposerPosition () {
+        this.$nextTick(() => {
+          const panel = this.$refs.messagePanel
+          if (!panel) {
+            if (this.composerStyle.left || this.composerStyle.width) {
+              this.composerStyle = {}
+            }
+            return
+          }
+          const rect = panel.getBoundingClientRect()
+          const left = rect.left + 'px'
+          const width = rect.width + 'px'
+          if (this.composerStyle.left === left && this.composerStyle.width === width) {
+            return
+          }
+          this.composerStyle = {left, width}
+        })
+      },
+      openContextMenu (event, item, isReply) {
+        if (!item || !item.can_manage) return
+        event.preventDefault()
+        const menuWidth = 110
+        const menuHeight = 44
+        const x = Math.max(0, Math.min(event.clientX, window.innerWidth - menuWidth))
+        const y = Math.max(0, Math.min(event.clientY, window.innerHeight - menuHeight))
+        this.contextMenu = {visible: true, x, y, target: item, isReply}
+      },
+      closeContextMenu () {
+        if (this.contextMenu.visible) {
+          this.contextMenu.visible = false
+        }
+      },
+      onContextMenuKeydown (event) {
+        if (event.key === 'Escape' || event.keyCode === 27) {
+          this.closeContextMenu()
+        }
+      },
+      confirmDeleteContext () {
+        const item = this.contextMenu.target
+        this.contextMenu.visible = false
+        if (item) this.removeMessage(item)
+      },
+      onTouchStart (event, item, isReply) {
+        this.cancelLongPress()
+        const touch = event.touches && event.touches[0]
+        if (!touch) return
+        this.longPressTimer = setTimeout(() => {
+          this.longPressTimer = null
+          if (!item || !item.can_manage) return
+          const menuWidth = 110
+          const menuHeight = 44
+          const x = Math.max(0, Math.min(touch.clientX, window.innerWidth - menuWidth))
+          const y = Math.max(0, Math.min(touch.clientY, window.innerHeight - menuHeight))
+          this.contextMenu = {visible: true, x, y, target: item, isReply}
+        }, 600)
+      },
+      cancelLongPress () {
+        if (this.longPressTimer) {
+          clearTimeout(this.longPressTimer)
+          this.longPressTimer = null
+        }
+      },
+      onTouchEnd (event) {
+        const menuVisible = this.contextMenu.visible
+        this.cancelLongPress()
+        if (menuVisible && event && event.cancelable) {
+          event.preventDefault()
+        }
+      },
+      submitMessage () {
+        const content = (this.messageContent || '').trim()
+        if (!content) {
+          this.$Message.warning('请输入留言内容')
+          return
+        }
+        this.messageSubmitting = true
+        api.createExerciseMessage({exercise_id: this.exercise.id, content}).then(() => {
+          this.messageSubmitting = false
+          this.messageContent = ''
+          this.$info('留言已发布')
+          this.loadMessages()
+        }, () => {
+          this.messageSubmitting = false
+        })
+      },
+      submitReply (msg) {
+        const content = (msg.replyContent || '').trim()
+        if (!content) {
+          this.$Message.warning('请输入回复内容')
+          return
+        }
+        msg.replying = true
+        api.createExerciseMessage({exercise_id: this.exercise.id, content, parent_id: msg.id}).then(() => {
+          msg.replying = false
+          msg.replyContent = ''
+          this.$info('回复已发布')
+          this.loadMessages().then(() => {
+            const target = this.messages.find(item => item.id === msg.id)
+            if (target) target.showAllReplies = true
+          })
+        }, () => {
+          msg.replying = false
+        })
+      },
+      removeMessage (msg) {
+        let content = '确定删除这条留言吗？'
+        if (!msg.parent_id && msg.replies && msg.replies.length) {
+          content = '确定删除这条留言吗？其下 ' + msg.replies.length + ' 条回复也会一并删除。'
+        }
+        this.$Modal.confirm({
+          title: '删除留言',
+          content,
+          onOk: () => {
+            api.deleteExerciseMessage(msg.id).then(() => {
+              this.$info('留言已删除')
+              this.loadMessages()
+            }, () => {})
+          }
         })
       },
       loadProgress () {
@@ -845,6 +1072,14 @@
 
 <style lang="less" scoped>
   #exercise-detail {
+    /deep/ .ivu-card-head {
+      padding-left: 24px;
+      padding-right: 24px;
+    }
+    /deep/ .panel-title {
+      padding-left: 0;
+      padding-right: 0;
+    }
     .back {
       cursor: pointer;
       color: #2d8cf0;
@@ -859,7 +1094,8 @@
       margin: 12px 0 16px;
       span {
         display: inline-block;
-        padding: 8px 16px;
+        padding: 8px 0;
+        margin-right: 24px;
         cursor: pointer;
         color: #515a6e;
         &.active {
@@ -959,6 +1195,153 @@
         margin: 0 8px 0 16px;
         color: #666;
       }
+    }
+  }
+
+  .message-panel {
+    margin-top: 12px;
+    padding-bottom: 170px;
+  }
+  .message-form {
+    position: fixed;
+    left: 0;
+    bottom: 16px;
+    width: calc(100% - 106px);
+    box-sizing: border-box;
+    background: #fff;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid #e8eaec;
+    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.18);
+    z-index: 900;
+  }
+  .message-form-actions {
+    display: flex;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .message-list {
+    border-top: 1px solid #eee;
+  }
+  .message-item {
+    padding: 12px 0;
+    border-bottom: 1px solid #eee;
+  }
+  .message-head {
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+  .message-author {
+    font-weight: 600;
+    color: #2d8cf0;
+    margin-right: 6px;
+  }
+  .message-role {
+    padding: 0 5px;
+    border-radius: 3px;
+    background: #e6f2ff;
+    color: #2d8cf0;
+    font-size: 12px;
+    margin-right: 8px;
+  }
+  .message-time {
+    color: #999;
+    font-size: 12px;
+  }
+  .message-content {
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #333;
+    line-height: 1.7;
+  }
+  .message-actions {
+    margin-top: 6px;
+    font-size: 13px;
+    a {
+      margin-right: 14px;
+      color: #2d8cf0;
+      cursor: pointer;
+      &.danger {
+        color: #ed4014;
+      }
+    }
+  }
+  .message-replies {
+    margin-top: 8px;
+    padding-left: 14px;
+    border-left: 2px solid #e8eaec;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .reply-item {
+    padding: 4px 0;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .reply-head {
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    line-height: 1.35;
+    margin-bottom: 2px;
+    .message-time,
+    .message-role {
+      font-size: 11px;
+    }
+  }
+  .reply-content {
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #555;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .reply-item .message-actions {
+    font-size: 12px;
+    line-height: 1.35;
+    margin-top: 2px;
+    a {
+      margin-right: 10px;
+    }
+  }
+  .reply-toggle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    line-height: 1.35;
+    a {
+      color: #2d8cf0;
+      cursor: pointer;
+    }
+  }
+  .reply-box {
+    display: flex;
+    align-items: center;
+    margin-top: 6px;
+    padding-bottom: 2px;
+  }
+  .msg-context-menu {
+    position: fixed;
+    z-index: 9999;
+    min-width: 96px;
+    padding: 4px 0;
+    background: #fff;
+    border-radius: 4px;
+    border: 1px solid #e8eaec;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+  }
+  .msg-context-item {
+    padding: 6px 16px;
+    font-size: 13px;
+    line-height: 1.4;
+    cursor: pointer;
+    text-align: left;
+    &:hover {
+      background: #f5f7fa;
+    }
+    &.danger {
+      color: #ed4014;
     }
   }
 </style>

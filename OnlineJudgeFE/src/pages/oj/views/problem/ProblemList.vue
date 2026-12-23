@@ -156,7 +156,7 @@
           }
         ],
         problemList: [],
-        limit: 20,
+        limit: 30,
         total: 0,
         loadings: {
           table: true,
@@ -168,7 +168,7 @@
           difficulty: '',
           tag: '',
           page: 1,
-          limit: 10
+          limit: 30
         }
       }
     },
@@ -186,7 +186,7 @@
         if (this.query.page < 1) {
           this.query.page = 1
         }
-        this.query.limit = parseInt(query.limit) || 10
+        this.query.limit = parseInt(query.limit) || 30
         if (!simulate) {
           this.getTagList()
         }
@@ -201,7 +201,7 @@
       getProblemList () {
         let offset = (this.query.page - 1) * this.query.limit
         this.loadings.table = true
-        api.getProblemList(offset, this.limit, this.query).then(res => {
+        api.getProblemList(offset, this.query.limit, this.query).then(res => {
           this.loadings.table = false
           this.total = res.data.data.total
           this.problemList = res.data.data.results
