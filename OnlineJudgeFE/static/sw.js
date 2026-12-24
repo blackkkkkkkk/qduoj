@@ -1,7 +1,7 @@
 /* Service Worker：静态资源缓存 + 导航请求网络优先
  * 目标是二次访问提速；不缓存 /api/，避免登录态数据串号。
  */
-const VERSION = 'oj-v1.2.0'
+const VERSION = 'oj-v1.3.0'
 const STATIC_CACHE = `${VERSION}-static`
 const RUNTIME_CACHE = `${VERSION}-runtime`
 
@@ -43,6 +43,22 @@ self.addEventListener('fetch', (event) => {
           return response
         })
         .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+    )
+    return
+  }
+
+  // 课堂工具箱 / 共享导航的静态页面：文件名不带 hash，必须网络优先，保证刷新立刻拿到新版
+  if (/^\/static\/(classtool|oj-nav)\//.test(url.pathname)) {
+    event.respondWith(
+      fetch(request, {cache: 'no-store'})
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone()
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined)
+          }
+          return response
+        })
+        .catch(() => caches.match(request))
     )
     return
   }

@@ -141,6 +141,14 @@
     font-style: var(--font-style);
     text-align: center;
   }
+  .cell.selected::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(37, 99, 235, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.85);
+    pointer-events: none;
+  }
   .status {
     padding: 8px 16px;
     font-size: 12px;
@@ -197,6 +205,9 @@
     <label>画笔 <input type="color" id="color" value="#4f8cff"></label>
     <button id="modePaint" type="button" class="active">涂色</button>
     <button id="modeText" type="button">文字</button>
+    <button id="btnCopy" type="button" title="复制选中格子 (Ctrl+C)">复制</button>
+    <button id="btnCut" type="button" title="剪切选中格子 (Ctrl+X)">剪切</button>
+    <button id="btnPaste" type="button" title="粘贴到选中位置 (Ctrl+V)">粘贴</button>
     <span class="sep"></span>
     <label>字体 <input type="text" id="fontFamily" list="fontOptions" value="Microsoft YaHei" placeholder="字体名称"></label>
     <datalist id="fontOptions">
@@ -253,6 +264,9 @@
   var statusEl = document.getElementById('status');
   var paintBtn = document.getElementById('modePaint');
   var textBtn = document.getElementById('modeText');
+  var btnCopy = document.getElementById('btnCopy');
+  var btnCut = document.getElementById('btnCut');
+  var btnPaste = document.getElementById('btnPaste');
   var fontFamilyInput = document.getElementById('fontFamily');
   var fontSizeInput = document.getElementById('fontSize');
   var boldBtn = document.getElementById('boldBtn');
@@ -281,6 +295,15 @@
   var erasing = false;
   var saveTimer = null;
   var cellData = makeBlank(rows, cols);
+
+  // 文字模式下的矩形框选与复制粘贴
+  var sel = null;              // { ar, ac, fr, fc } 锚点与焦点（行列索引）
+  var selRenderedKey = '';     // 已渲染的选区，避免重复刷新
+  var selecting = false;
+  var selDragged = false;
+  var skipNextClick = false;
+  var clipboard = null;        // { rows, cols, cells: [{ color, text }] }
+  var lastCopiedText = '';     // 写入系统剪贴板的文本，用于判断粘贴来源
 
   var lineRows = 6;
   var lineCols = 7;
@@ -403,7 +426,7 @@
   function updateStatus() {
     var tip = mode === 'paint'
       ? '涂色模式：按住左键拖动涂色，按住右键拖动擦除，双击格子可编辑文字'
-      : '文字模式：单击格子编辑文字，Enter 保存，Esc 取消';
+      : '文字模式：单击格子编辑文字，拖动框选多个格子后 Ctrl+C 复制、Ctrl+X 剪切、Ctrl+V 粘贴（可直接粘贴 Excel 格子），Enter 保存，Esc 取消';
     statusEl.textContent = tip + '　|　当前网格：' + rows + ' 行 × ' + cols + ' 列';
   }
 
@@ -421,10 +444,213 @@
       frag.appendChild(cell);
     }
     gridEl.appendChild(frag);
+    sel = null;
+    selRenderedKey = '';
     for (var j = 0; j < cellData.length; j++) {
       updateCell(gridEl.children[j], cellData[j]);
     }
     updateStatus();
+  }
+
+  function cellAt(r, c) {
+    return gridEl.children[r * cols + c];
+  }
+
+  function cellPos(cell) {
+    var i = parseInt(cell.dataset.i, 10);
+    return { r: Math.floor(i / cols), c: i % cols };
+  }
+
+  function selRect() {
+    if (!sel) return null;
+    return {
+      r1: Math.min(sel.ar, sel.fr), r2: Math.max(sel.ar, sel.fr),
+      c1: Math.min(sel.ac, sel.fc), c2: Math.max(sel.ac, sel.fc)
+    };
+  }
+
+  function renderSelection() {
+    var rect = selRect();
+    var key = rect ? [rect.r1, rect.c1, rect.r2, rect.c2].join(',') : '';
+    if (key === selRenderedKey) return;
+    selRenderedKey = key;
+    var marked = gridEl.querySelectorAll('.cell.selected');
+    for (var m = 0; m < marked.length; m++) marked[m].classList.remove('selected');
+    if (!rect) return;
+    for (var r = rect.r1; r <= rect.r2; r++) {
+      for (var c = rect.c1; c <= rect.c2; c++) {
+        cellAt(r, c).classList.add('selected');
+      }
+    }
+  }
+
+  function copySelection() {
+    var rect = selRect();
+    if (!rect) {
+      statusEl.textContent = '请先在文字模式下拖动框选要复制的格子';
+      return;
+    }
+    clipboard = captureRect(rect);
+    lastCopiedText = normalizeClipboardText(selectionToText(rect));
+    writeSystemClipboard(lastCopiedText);
+    statusEl.textContent = '已复制 ' + clipboard.rows + ' 行 × ' + clipboard.cols +
+      ' 列，选中目标格子后按 Ctrl+V 粘贴';
+  }
+
+  function cutSelection() {
+    var rect = selRect();
+    if (!rect) {
+      statusEl.textContent = '请先在文字模式下拖动框选要剪切的格子';
+      return;
+    }
+    clipboard = captureRect(rect);
+    lastCopiedText = normalizeClipboardText(selectionToText(rect));
+    writeSystemClipboard(lastCopiedText);
+    var changed = false;
+    for (var r = rect.r1; r <= rect.r2; r++) {
+      for (var c = rect.c1; c <= rect.c2; c++) {
+        var d = cellData[r * cols + c];
+        if (d.color || d.text) {
+          if (!changed) pushGridHistory();
+          changed = true;
+          d.color = '';
+          d.text = '';
+          updateCell(cellAt(r, c), d);
+        }
+      }
+    }
+    if (changed) saveState();
+    renderSelection();
+    statusEl.textContent = '已剪切 ' + clipboard.rows + ' 行 × ' + clipboard.cols +
+      ' 列，选中目标格子后按 Ctrl+V 粘贴';
+  }
+
+  function captureRect(rect) {
+    var cells = [];
+    for (var r = rect.r1; r <= rect.r2; r++) {
+      for (var c = rect.c1; c <= rect.c2; c++) {
+        var d = cellData[r * cols + c];
+        cells.push({ color: d.color, text: d.text });
+      }
+    }
+    return { rows: rect.r2 - rect.r1 + 1, cols: rect.c2 - rect.c1 + 1, cells: cells };
+  }
+
+  function pasteSelection() {
+    if (!clipboard) {
+      statusEl.textContent = '剪贴板为空：请先框选格子并按 Ctrl+C 复制';
+      return;
+    }
+    var rect = selRect() || { r1: 0, c1: 0, r2: 0, c2: 0 };
+    pushGridHistory();
+    var count = 0;
+    for (var dr = 0; dr < clipboard.rows; dr++) {
+      for (var dc = 0; dc < clipboard.cols; dc++) {
+        var r = rect.r1 + dr;
+        var c = rect.c1 + dc;
+        if (r >= rows || c >= cols) continue;
+        var src = clipboard.cells[dr * clipboard.cols + dc];
+        var d = cellData[r * cols + c];
+        d.color = src.color;
+        d.text = src.text;
+        updateCell(cellAt(r, c), d);
+        count++;
+      }
+    }
+    sel = {
+      ar: rect.r1, ac: rect.c1,
+      fr: Math.min(rows - 1, rect.r1 + clipboard.rows - 1),
+      fc: Math.min(cols - 1, rect.c1 + clipboard.cols - 1)
+    };
+    renderSelection();
+    saveState();
+    statusEl.textContent = '已粘贴 ' + count + ' 个格子';
+  }
+
+  function normalizeClipboardText(text) {
+    return String(text || '').replace(/\r\n?/g, '\n');
+  }
+
+  function writeSystemClipboard(text) {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+    try {
+      var p = navigator.clipboard.writeText(text);
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {
+      // 无剪贴板权限时忽略，仍使用页面内剪贴板
+    }
+  }
+
+  function selectionToText(rect) {
+    var lines = [];
+    for (var r = rect.r1; r <= rect.r2; r++) {
+      var cells = [];
+      for (var c = rect.c1; c <= rect.c2; c++) {
+        cells.push(cellData[r * cols + c].text || '');
+      }
+      lines.push(cells.join('\t'));
+    }
+    return lines.join('\n');
+  }
+
+  // 解析 Excel / 文本剪贴板：制表符分列、换行分行，末尾空行忽略
+  function parseClipboardGrid(text) {
+    var lines = normalizeClipboardText(text).split('\n');
+    while (lines.length && lines[lines.length - 1].replace(/[ \t]/g, '') === '') lines.pop();
+    var grid = [];
+    for (var i = 0; i < lines.length; i++) {
+      grid.push(lines[i].replace(/\t+$/, '').split('\t'));
+    }
+    return grid;
+  }
+
+  function pasteText(text) {
+    var grid = parseClipboardGrid(text);
+    if (!grid.length) return false;
+    var rect = selRect() || { r1: 0, c1: 0, r2: 0, c2: 0 };
+    var gridCols = 1;
+    for (var g = 0; g < grid.length; g++) gridCols = Math.max(gridCols, grid[g].length);
+    pushGridHistory();
+    var count = 0;
+    var lastR = rect.r1;
+    var lastC = rect.c1;
+    for (var r = 0; r < grid.length; r++) {
+      for (var c = 0; c < grid[r].length; c++) {
+        var tr = rect.r1 + r;
+        var tc = rect.c1 + c;
+        if (tr >= rows || tc >= cols) continue;
+        var d = cellData[tr * cols + tc];
+        d.text = grid[r][c];
+        updateCell(cellAt(tr, tc), d);
+        count++;
+        if (tr > lastR) lastR = tr;
+        if (tc > lastC) lastC = tc;
+      }
+    }
+    sel = { ar: rect.r1, ac: rect.c1, fr: lastR, fc: lastC };
+    renderSelection();
+    saveState();
+    statusEl.textContent = '已粘贴 ' + grid.length + ' 行 × ' + gridCols + ' 列文字（共 ' + count + ' 个格子）';
+    return true;
+  }
+
+  // 优先使用系统剪贴板；与页面内复制的内容一致时走内部剪贴板以保留底色
+  function pasteFromClipboardText(text) {
+    if (!text) return pasteSelection();
+    if (clipboard && normalizeClipboardText(text) === lastCopiedText) return pasteSelection();
+    return pasteText(text);
+  }
+
+  function pasteFromSystem() {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      pasteSelection();
+      return;
+    }
+    navigator.clipboard.readText().then(function (text) {
+      pasteFromClipboardText(text);
+    }, function () {
+      pasteSelection();
+    });
   }
 
   function paintCell(cell) {
@@ -438,6 +664,7 @@
 
   function startEdit(cell) {
     if (cell.querySelector('.cell-input')) return;
+    cell.classList.remove('selected');
     var i = parseInt(cell.dataset.i, 10);
     var textEl = cell.querySelector('.cell-text');
     var input = document.createElement('input');
@@ -462,6 +689,8 @@
       }
       if (input.parentNode) input.parentNode.removeChild(input);
       textEl.style.display = '';
+      selRenderedKey = '';
+      renderSelection();
     }
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); finish(true); }
@@ -559,6 +788,11 @@
     paintBtn.classList.toggle('active', mode === 'paint');
     textBtn.classList.toggle('active', mode === 'text');
     gridEl.style.cursor = mode === 'paint' ? 'crosshair' : 'text';
+    if (mode !== 'text') {
+      sel = null;
+      selecting = false;
+      renderSelection();
+    }
     updateStatus();
   }
 
@@ -878,12 +1112,53 @@
     if (cell && gridEl.contains(cell)) paintCell(cell);
   });
 
+  // 文字模式：拖动框选矩形区域
+  gridEl.addEventListener('pointerdown', function (e) {
+    if (mode !== 'text') return;
+    if (e.button !== 0) return;
+    if (e.target.closest('.cell-input')) return;
+    var cell = e.target.closest('.cell');
+    if (!cell) return;
+    skipNextClick = false;
+    var pos = cellPos(cell);
+    if (e.shiftKey && sel) {
+      sel.fr = pos.r;
+      sel.fc = pos.c;
+    } else {
+      sel = { ar: pos.r, ac: pos.c, fr: pos.r, fc: pos.c };
+      selecting = true;
+      selDragged = false;
+    }
+    renderSelection();
+  });
+
+  gridEl.addEventListener('pointermove', function (e) {
+    if (mode !== 'text' || !selecting) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    var cell = el && el.closest ? el.closest('.cell') : null;
+    if (!cell || !gridEl.contains(cell)) return;
+    var pos = cellPos(cell);
+    if (pos.r === sel.fr && pos.c === sel.fc) return;
+    sel.fr = pos.r;
+    sel.fc = pos.c;
+    selDragged = true;
+    renderSelection();
+  });
+
+  window.addEventListener('pointerup', function () {
+    if (!selecting) return;
+    selecting = false;
+    if (selDragged) skipNextClick = true;
+  });
+
   window.addEventListener('pointerup', function () { painting = false; });
   window.addEventListener('pointercancel', function () { painting = false; });
   gridEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   gridEl.addEventListener('click', function (e) {
     if (mode !== 'text') return;
+    if (e.shiftKey) return;
+    if (skipNextClick) { skipNextClick = false; return; }
     var cell = e.target.closest('.cell');
     if (cell && !e.target.closest('.cell-input')) startEdit(cell);
   });
@@ -923,6 +1198,27 @@
 
   paintBtn.addEventListener('click', function () { setMode('paint'); });
   textBtn.addEventListener('click', function () { setMode('text'); });
+  btnCopy.addEventListener('click', copySelection);
+  btnCut.addEventListener('click', cutSelection);
+  btnPaste.addEventListener('click', pasteFromSystem);
+
+  // 支持从 Excel / 文本直接粘贴：制表符分列，换行分行
+  document.addEventListener('paste', function (e) {
+    if (pageGrid.hidden || mode !== 'text') return;
+    var target = e.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    var text = '';
+    if (e.clipboardData) {
+      text = e.clipboardData.getData('text/plain') || e.clipboardData.getData('text') || '';
+    }
+    if (e.cancelable) e.preventDefault();
+    if (!text) {
+      if (clipboard) pasteSelection();
+      return;
+    }
+    if (clipboard && normalizeClipboardText(text) === lastCopiedText) pasteSelection();
+    else pasteText(text);
+  });
 
   document.getElementById('clear').addEventListener('click', function () {
     if (!window.confirm('确定清空所有格子的颜色和文字吗？')) return;
@@ -995,6 +1291,12 @@
     var tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     var key = (e.key || '').toLowerCase();
+    if (!pageGrid.hidden && mode === 'text' && (key === 'c' || key === 'x')) {
+      e.preventDefault();
+      if (key === 'c') copySelection();
+      else cutSelection();
+      return;
+    }
     if (key === 'z' && !e.shiftKey) {
       e.preventDefault();
       doUndo();
