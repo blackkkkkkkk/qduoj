@@ -160,7 +160,7 @@ def _call_remote(submission, model_name, thinking, feedback="", api_key=None):
             {"role": "user", "content": build_prompt(submission, feedback)},
         ],
         "temperature": 0.2,
-        "max_tokens": 8192,
+        "max_tokens": 32768 if thinking else 8192,
     }
     resp = requests.post(base + "/chat/completions", json=payload, timeout=150,
                          headers={"Authorization": "Bearer " + api_key,

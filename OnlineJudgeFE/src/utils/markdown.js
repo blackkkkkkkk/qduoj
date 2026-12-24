@@ -91,7 +91,8 @@ export function renderMarkdown (text) {
   }).join('')
 
   html = html.replace(/\u0000CODE(\d+)\u0000/g, (match, index) => {
-    return '<pre class="md-code"><code>' + codeBlocks[index] + '</code></pre>'
+    // 代码块内容来自原文，必须转义 HTML 特殊字符（如 C++ 的 < >），否则会被浏览器当作标签吞掉
+    return '<pre class="md-code"><code>' + escapeHtml(codeBlocks[index]) + '</code></pre>'
   })
   html = html.replace(/\u0000IMG(\d+)\u0000/g, (match, index) => {
     let tag = rawImages[Number(index)] || ''
