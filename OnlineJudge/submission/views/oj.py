@@ -3,6 +3,7 @@ import ipaddress
 import os
 
 from django.conf import settings
+from django.db import transaction
 from django.http import FileResponse
 
 from account.decorators import login_required, check_contest_permission
@@ -16,7 +17,8 @@ from utils.api import APIView, validate_serializer
 from utils.cache import cache
 from utils.captcha import Captcha
 from utils.throttling import TokenBucket
-from ..models import Submission
+from ..models import Submission, AIDiagnosis
+from ..ai_service import analyze_submission, get_cost, get_model_config, MODEL_MAP, FEEDBACK_CHOICES
 from ..serializers import (CreateSubmissionSerializer, SubmissionModelSerializer,
                            ShareSubmissionSerializer)
 from ..serializers import SubmissionSafeModelSerializer, SubmissionListSerializer
@@ -318,3 +320,98 @@ class SubmissionCaseAPI(APIView):
             "input": read_case_content(problem.test_case_id, config.get("input_name")),
             "output": read_case_content(problem.test_case_id, config.get("output_name")),
         })
+
+
+class SubmissionAIDiagnosisAPI(APIView):
+    """提交详情页：AI 提示错误原因（可选模型、思考模式、自评反馈）。"""
+
+    def _serialize_log(self, log):
+        return {
+            "id": log.id,
+            "submission_id": log.submission_id,
+            "content": log.content,
+            "model": log.model,
+            "thinking": log.thinking,
+            "feedback": log.feedback,
+            "cost": log.cost,
+            "source": log.source,
+            "create_time": log.create_time.isoformat(),
+        }
+
+    def _balance(self, user_id):
+        from account.models import UserProfile
+        profile, _ = UserProfile.objects.get_or_create(user_id=user_id, defaults={})
+        return float(profile.ai_points or 0)
+
+    @login_required
+    def get(self, request):
+        if not request.user.is_admin_role():
+            return self.error("只有教师可以使用 AI 错误诊断")
+        submission_id = request.GET.get("submission_id")
+        if not submission_id:
+            return self.error("submission_id is required")
+        submission = Submission.objects.filter(id=submission_id).first()
+        if not submission:
+            return self.error("Submission doesn't exist")
+        if not submission.check_user_permission(request.user):
+            return self.error("No permission for this submission")
+        log = AIDiagnosis.objects.filter(submission=submission, user=request.user).first()
+        return self.success({
+            "result": self._serialize_log(log) if log else None,
+            "ai_points": self._balance(request.user.id),
+            "ai_default_model": (request.user.userprofile.ai_default_model or "Pro"),
+        })
+
+    @login_required
+    def post(self, request):
+        if not request.user.is_admin_role():
+            return self.error("只有教师可以使用 AI 错误诊断")
+        submission_id = request.data.get("submission_id")
+        submission = Submission.objects.select_related("problem").filter(id=submission_id).first()
+        if not submission:
+            return self.error("Submission doesn't exist")
+        if not submission.check_user_permission(request.user):
+            return self.error("No permission for this submission")
+        model_name = request.data.get("model") or "Pro"
+        if model_name not in MODEL_MAP:
+            return self.error("不支持的 AI 模型")
+        thinking = request.data.get("thinking", False)
+        if isinstance(thinking, str):
+            thinking = thinking.lower() in ("1", "true", "yes", "on")
+        thinking = bool(thinking)
+        feedback = str(request.data.get("feedback") or "").strip()
+        if feedback not in FEEDBACK_CHOICES:
+            feedback = ""
+        if submission.result in (6, 7):
+            return self.error("判题尚未完成，请稍后再试")
+        from account.models import UserProfile
+        profile, _ = UserProfile.objects.get_or_create(user_id=request.user.id, defaults={})
+        cost = get_cost(model_name, thinking)
+        balance = float(profile.ai_points or 0)
+        # 优先使用配置者本人的 DeepSeek 密钥；仅系统配置了全局密钥时才检查余额
+        api_key = (profile.ai_api_key or "").strip()
+        effective_key = api_key or os.environ.get("AI_API_KEY", "").strip()
+        if effective_key and balance < cost:
+            return self.error("AI点不足：本次需要 %.1f AI点，当前剩余 %.1f AI点" % (cost, balance))
+        result = analyze_submission(submission, model_name, thinking, feedback, api_key=api_key or None)
+        charged = 0.0
+        if result["source"] == "ai":
+            charged = cost
+            with transaction.atomic():
+                profile = UserProfile.objects.select_for_update().get(pk=profile.pk)
+                balance = float(profile.ai_points or 0)
+                if balance < charged:
+                    return self.error("AI点不足：本次需要 %.1f AI点，当前剩余 %.1f AI点" % (charged, balance))
+                profile.ai_points = round(balance - charged, 4)
+                profile.save(update_fields=["ai_points"])
+        else:
+            profile.refresh_from_db(fields=["ai_points"])
+        log = AIDiagnosis.objects.create(
+            submission=submission, user=request.user, model=result["model"],
+            thinking=thinking, feedback=feedback, cost=charged,
+            source=result["source"], content=result["content"])
+        data = self._serialize_log(log)
+        data["ai_points"] = round(float(profile.ai_points or 0), 4)
+        data["cost_quoted"] = cost
+        data["note"] = "本地规则分析不消耗 AI点" if result["source"] != "ai" else ""
+        return self.success(data)

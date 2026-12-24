@@ -21,6 +21,7 @@
             <Menu-item name="/setting/profile">{{$t('m.Profile')}}</Menu-item>
             <Menu-item name="/setting/account">{{$t('m.Account')}}</Menu-item>
             <Menu-item name="/setting/security">{{$t('m.Security')}}</Menu-item>
+            <Menu-item v-if="isAdminRole" name="/setting/ai">AI 模型</Menu-item>
           </Menu>
         </div>
         <div class="panel">
@@ -43,7 +44,7 @@
       }
     },
     computed: {
-      ...mapGetters(['profile']),
+      ...mapGetters(['profile', 'isAdminRole']),
       activeName () {
         return this.$route.path
       }

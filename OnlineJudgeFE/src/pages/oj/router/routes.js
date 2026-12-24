@@ -223,6 +223,12 @@ export default [
         path: 'security',
         meta: {requiresAuth: true, title: 'Security Settings'},
         component: Setting.SecuritySetting
+      },
+      {
+        name: 'ai-setting',
+        path: 'ai',
+        meta: {requiresAuth: true, title: 'AI Settings'},
+        component: Setting.AISetting
       }
     ]
   },

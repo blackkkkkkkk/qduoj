@@ -82,6 +82,12 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def get_real_name(self, obj):
         return obj.real_name if self.show_real_name else None
 
+    def to_representation(self, instance):
+        data = super(UserProfileSerializer, self).to_representation(instance)
+        # 绝不在通用用户信息接口中泄露 API Key
+        data.pop("ai_api_key", None)
+        return data
+
 
 class EditUserSerializer(serializers.Serializer):
     id = serializers.IntegerField()
@@ -141,3 +147,8 @@ class RankInfoSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = "__all__"
+
+    def to_representation(self, instance):
+        data = super(RankInfoSerializer, self).to_representation(instance)
+        data.pop("ai_api_key", None)
+        return data

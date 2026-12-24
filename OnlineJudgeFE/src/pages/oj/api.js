@@ -59,6 +59,12 @@ export default {
       data: profile
     })
   },
+  getAISettings () {
+    return ajax('ai_settings', 'get')
+  },
+  updateAISettings (data) {
+    return ajax('ai_settings', 'put', {data})
+  },
   freshDisplayID (userID) {
     return ajax('profile/fresh_display_id', 'get', {
       params: {
@@ -232,6 +238,12 @@ export default {
         test_case: testCase
       }
     })
+  },
+  getAIDiagnosis (submissionId) {
+    return ajax('submission/ai_diagnosis', 'get', {params: {submission_id: submissionId}})
+  },
+  createAIDiagnosis (data) {
+    return ajax('submission/ai_diagnosis', 'post', {data})
   },
   submissionExists (problemID) {
     return ajax('submission_exists', 'get', {

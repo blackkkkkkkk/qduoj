@@ -520,3 +520,56 @@ class SSOAPI(CSRFExemptAPIView):
         except User.DoesNotExist:
             return self.error("User does not exist")
         return self.success({"username": user.username, "avatar": user.userprofile.avatar, "admin_type": user.admin_type})
+
+
+class AISettingsAPI(APIView):
+    """教师个人 AI 配置：仅能查看/修改自己的 DeepSeek API Key 与默认模型。"""
+
+    def _serialize(self, profile):
+        from submission.ai_service import AI_MODELS
+        key = profile.ai_api_key or ""
+        masked = ""
+        if key:
+            if len(key) > 12:
+                masked = key[:6] + "****" + key[-4:]
+            else:
+                masked = key[:2] + "****"
+        return {
+            "has_ai_api_key": bool(key),
+            "ai_api_key_masked": masked,
+            "ai_default_model": profile.ai_default_model or "Pro",
+            "ai_points": round(float(profile.ai_points or 0), 2),
+            "models": [{"name": m["name"], "cost": m["cost"]} for m in AI_MODELS],
+        }
+
+    @login_required
+    def get(self, request):
+        if not request.user.is_admin_role():
+            return self.error("只有教师可以配置 AI API 密钥")
+        return self.success(self._serialize(request.user.userprofile))
+
+    @login_required
+    def put(self, request):
+        if not request.user.is_admin_role():
+            return self.error("只有教师可以配置 AI API 密钥")
+        from submission.ai_service import MODEL_MAP
+        data = request.data
+        profile = request.user.userprofile
+        if "ai_default_model" in data:
+            name = str(data.get("ai_default_model") or "").strip()
+            if name not in MODEL_MAP:
+                return self.error("不支持的 AI 模型")
+            profile.ai_default_model = name
+        if data.get("clear_ai_api_key"):
+            profile.ai_api_key = ""
+        else:
+            key = data.get("ai_api_key")
+            if key is not None and str(key).strip():
+                key = str(key).strip()
+                if not key.startswith("sk-") or len(key) < 20:
+                    return self.error("仅支持 DeepSeek API 密钥（格式应以 sk- 开头，请到 DeepSeek 开放平台获取）")
+                if len(key) > 256:
+                    return self.error("API Key 过长")
+                profile.ai_api_key = key
+        profile.save(update_fields=["ai_api_key", "ai_default_model"])
+        return self.success(self._serialize(profile))

@@ -26,16 +26,63 @@
     <Col :span="20">
       <Highlight :code="submission.code" :language="submission.language" :border-color="status.color"></Highlight>
     </Col>
-    <Col v-if="submission.can_unshare" :span="20">
-      <div id="share-btn">
-        <Button v-if="submission.shared"
-                type="warning" size="large" @click="shareSubmission(false)">
-          {{$t('m.UnShare')}}
-        </Button>
-        <Button v-else
-                type="primary" size="large" @click="shareSubmission(true)">
-          {{$t('m.Share')}}
-        </Button>
+    <Col v-if="isAdminRole || submission.can_unshare" :span="20">
+      <div class="submission-action-bar">
+        <div class="ai-toolbar" v-if="isAdminRole">
+          <Button type="primary" class="ai-btn" :loading="aiLoading" @click="runAIDiagnosis">
+            <Icon type="ios-lightbulb-outline"></Icon> {{ aiLoading ? 'AI分析中...' : 'AI提示错误原因' }}
+          </Button>
+          <Dropdown trigger="click" @on-click="selectAIModel">
+            <Button type="primary" class="ai-model-btn">{{ aiModel }} <Icon type="arrow-down-b"></Icon></Button>
+            <Dropdown-menu slot="list">
+              <Dropdown-item v-for="m in aiModels" :key="m.name" :name="m.name">
+                {{ m.name }} [{{ m.cost }}AI点/次]
+              </Dropdown-item>
+            </Dropdown-menu>
+          </Dropdown>
+          <Dropdown trigger="click" @on-click="selectAIThinking">
+            <Button class="ai-thinking-btn">
+              <Icon type="ios-gear-outline"></Icon> {{ aiThinking ? '开启思考' : '关闭思考' }} <Icon type="arrow-down-b"></Icon>
+            </Button>
+            <Dropdown-menu slot="list">
+              <Dropdown-item name="off">关闭思考</Dropdown-item>
+              <Dropdown-item name="on">开启思考（×1.5 点）</Dropdown-item>
+            </Dropdown-menu>
+          </Dropdown>
+          <Select v-model="aiFeedback" placeholder="请选择" style="width: 130px">
+            <Option value="思路正确">思路正确</Option>
+            <Option value="思路错误">思路错误</Option>
+            <Option value="无法判断">无法判断</Option>
+          </Select>
+          <span class="ai-points">AI点：{{ aiPointsText }}</span>
+        </div>
+        <div class="share-area" v-if="submission.can_unshare">
+          <Button v-if="submission.shared"
+                  type="warning" size="large" @click="shareSubmission(false)">
+            {{$t('m.UnShare')}}
+          </Button>
+          <Button v-else
+                  type="primary" size="large" @click="shareSubmission(true)">
+            {{$t('m.Share')}}
+          </Button>
+        </div>
+      </div>
+    </Col>
+    <Col v-if="isAdminRole && aiResult" :span="20">
+      <div class="ai-result-card">
+        <div class="ai-result-head">
+          <span class="ai-result-title"><Icon type="ios-lightbulb-outline"></Icon> AI 错误原因分析</span>
+          <span class="ai-result-meta">
+            {{ aiResult.model }} · {{ aiResult.thinking ? '开启思考' : '关闭思考' }} ·
+            本次消耗 {{ formatCost(aiResult.cost) }} AI点<span v-if="aiResult.note">（{{ aiResult.note }}）</span>
+          </span>
+        </div>
+        <div class="ai-result-body markdown-body" v-html="aiResultHtml"></div>
+        <div class="ai-result-tips">
+          <p>提示说明：</p>
+          <p>1. 服务生成的所有内容均由 AI 模型生成，仅供参考，请注意甄别。</p>
+          <p>2. 提示内容仅供学习参考，请根据实际情况自行判断。</p>
+        </div>
       </div>
     </Col>
   </Row>
@@ -73,6 +120,7 @@
   import {JUDGE_STATUS} from '@/utils/constants'
   import utils from '@/utils/utils'
   import Highlight from '@/pages/oj/components/Highlight'
+  import {renderMarkdown} from '@/utils/markdown'
 
   export default {
     name: 'submissionDetails',
@@ -130,7 +178,20 @@
         caseVisible: false,
         caseIndex: '',
         caseLoading: false,
-        caseData: {input: null, output: null}
+        caseData: {input: null, output: null},
+        aiModels: [
+          {name: 'Max', cost: 5},
+          {name: 'Pro', cost: 1},
+          {name: 'Max_plus', cost: 6},
+          {name: 'Coder_plus', cost: 8},
+          {name: 'Deep_seek_v4pro', cost: 10}
+        ],
+        aiModel: 'Pro',
+        aiThinking: false,
+        aiFeedback: '',
+        aiLoading: false,
+        aiResult: null,
+        aiPoints: 0
       }
     },
     mounted () {
@@ -175,9 +236,50 @@
           }
           this.submission = data
           this.canViewCase = !!data.can_view_test_case
+          this.loadAIDiagnosis()
         }, () => {
           this.loading = false
         })
+      },
+      loadAIDiagnosis () {
+        if (!this.isAdminRole) return
+        const id = this.$route.params.id
+        if (!id) return
+        api.getAIDiagnosis(id).then(res => {
+          const data = res.data.data || {}
+          if (data.ai_default_model) this.aiModel = data.ai_default_model
+          if (data.ai_points !== undefined) this.aiPoints = data.ai_points
+          if (data.result) this.aiResult = data.result
+        }, () => {})
+      },
+      selectAIModel (name) {
+        this.aiModel = name
+      },
+      selectAIThinking (mode) {
+        this.aiThinking = mode === 'on'
+      },
+      runAIDiagnosis () {
+        if (!this.isAdminRole || this.aiLoading) return
+        this.aiLoading = true
+        api.createAIDiagnosis({
+          submission_id: this.$route.params.id,
+          model: this.aiModel,
+          thinking: this.aiThinking,
+          feedback: this.aiFeedback || ''
+        }).then(res => {
+          this.aiLoading = false
+          const data = res.data.data || {}
+          this.aiResult = data
+          if (data.ai_points !== undefined) this.aiPoints = data.ai_points
+          this.$success('AI 分析完成')
+        }, () => {
+          this.aiLoading = false
+        })
+      },
+      formatCost (cost) {
+        if (cost === undefined || cost === null) return '0'
+        const n = Number(cost)
+        return n % 1 === 0 ? String(n) : n.toFixed(1)
       },
       shareSubmission (shared) {
         let data = {id: this.submission.id, shared: shared}
@@ -264,6 +366,12 @@
       },
       isAdminRole () {
         return this.$store.getters.isAdminRole
+      },
+      aiResultHtml () {
+        return this.aiResult && this.aiResult.content ? renderMarkdown(this.aiResult.content) : ''
+      },
+      aiPointsText () {
+        return this.formatCost(this.aiPoints)
       }
     }
   }
@@ -300,6 +408,100 @@
     float: right;
     margin-top: 5px;
     margin-right: 10px;
+  }
+
+  .submission-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 10px 0;
+  }
+  .ai-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+  }
+  .ai-btn {
+    background-color: #5bc0de;
+    border-color: #5bc0de;
+    color: #fff;
+  }
+  .ai-btn:hover {
+    background-color: #46b8da;
+    border-color: #46b8da;
+  }
+  .ai-model-btn {
+    min-width: 74px;
+  }
+  .ai-thinking-btn {
+    background: #fff;
+  }
+  .ai-points {
+    color: #80848f;
+    font-size: 12px;
+    margin-left: 4px;
+  }
+  .share-area {
+    flex: none;
+    margin-left: auto;
+  }
+  .ai-result-card {
+    margin: 14px 10px 0;
+    background: #fff;
+    border: 1px solid #e8eaec;
+    border-radius: 6px;
+    padding: 14px 18px;
+  }
+  .ai-result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .ai-result-title {
+    font-weight: 600;
+    color: #2d8cf0;
+    font-size: 15px;
+  }
+  .ai-result-meta {
+    color: #80848f;
+    font-size: 12px;
+  }
+  .ai-result-body {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #333;
+    word-break: break-word;
+  }
+  .ai-result-body /deep/ pre {
+    background: #f8f8f9;
+    padding: 10px;
+    border-radius: 4px;
+    overflow: auto;
+    white-space: pre-wrap;
+    border: 1px solid #eee;
+  }
+  .ai-result-body /deep/ code {
+    background: #f3f3f3;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-family: Consolas, Monaco, monospace;
+  }
+  .ai-result-body /deep/ pre code {
+    background: transparent;
+    padding: 0;
+  }
+  .ai-result-tips {
+    margin-top: 12px;
+    color: #80848f;
+    font-size: 12px;
+    line-height: 1.7;
+    border-top: 1px dashed #eee;
+    padding-top: 8px;
   }
 
   pre {

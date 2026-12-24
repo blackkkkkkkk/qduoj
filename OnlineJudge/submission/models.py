@@ -63,3 +63,20 @@ class Submission(models.Model):
 
     def __str__(self):
         return self.id
+
+
+class AIDiagnosis(models.Model):
+    """提交详情页的 AI 错误诊断记录。"""
+    submission = models.ForeignKey(Submission, related_name="ai_diagnoses", on_delete=models.CASCADE)
+    user = models.ForeignKey("account.User", related_name="ai_diagnoses", on_delete=models.CASCADE)
+    model = models.CharField(max_length=64, default="Pro")
+    thinking = models.BooleanField(default=False)
+    feedback = models.CharField(max_length=32, default="", blank=True)
+    cost = models.FloatField(default=0)
+    source = models.CharField(max_length=16, default="local")
+    content = models.TextField(default="")
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "submission_ai_diagnosis"
+        ordering = ("-create_time", "-id")
