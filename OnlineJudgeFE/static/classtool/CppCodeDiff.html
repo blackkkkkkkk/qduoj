@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C++ Code Diff — 先格式化，再比较</title>
+<style>
+:root {
+  --bg: #0e131b;
+  --panel: #151c27;
+  --panel-2: #1b2432;
+  --border: #2a3547;
+  --border-strong: #3a4a63;
+  --text: #dce6f2;
+  --text-dim: #8fa0b8;
+  --muted: #65768f;
+  --accent: #4d9dff;
+  --accent-hover: #3388f5;
+  --accent-soft: rgba(77, 157, 255, .14);
+  --del-bg: rgba(244, 81, 94, .13);
+  --del-strong: rgba(244, 81, 94, .34);
+  --del-text: #ff9aa3;
+  --ins-bg: rgba(52, 199, 123, .13);
+  --ins-strong: rgba(52, 199, 123, .34);
+  --ins-text: #7ce5b0;
+  --empty-bg: rgba(120, 140, 170, .05);
+  --active-bg: rgba(255, 196, 61, .12);
+  --active-border: rgba(255, 196, 61, .55);
+  --gutter-bg: #111822;
+  --code-font: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+  --ui-font: "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+  --radius: 8px;
+  --editor-h: 320px;
+  --split-ratio: 50%;
+}
+body.light {
+  --bg: #f3f6fa;
+  --panel: #ffffff;
+  --panel-2: #f7f9fc;
+  --border: #d8e0eb;
+  --border-strong: #b9c6d8;
+  --text: #1e293b;
+  --text-dim: #52627a;
+  --muted: #8896aa;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, .10);
+  --del-bg: rgba(220, 38, 38, .09);
+  --del-strong: rgba(220, 38, 38, .25);
+  --del-text: #b91c1c;
+  --ins-bg: rgba(22, 163, 74, .10);
+  --ins-strong: rgba(22, 163, 74, .25);
+  --ins-text: #15803d;
+  --empty-bg: rgba(100, 116, 139, .05);
+  --active-bg: rgba(245, 158, 11, .13);
+  --active-border: rgba(217, 119, 6, .55);
+  --gutter-bg: #f0f4f9;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui-font);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+button, select, input { font-family: inherit; font-size: inherit; color: inherit; }
+button { cursor: pointer; }
+
+/* 顶栏 */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+  flex: none; gap: 12px;
+}
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.brand h1 span { color: var(--accent); }
+.brand .sub { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+/* 工具栏 */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 9px 16px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 11px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  white-space: nowrap; transition: background .15s, border-color .15s;
+}
+.btn:hover { border-color: var(--border-strong); background: var(--accent-soft); }
+.btn.primary {
+  background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+}
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.sm { height: 25px; padding: 0 8px; font-size: 12px; }
+.divider { width: 1px; height: 20px; background: var(--border); margin: 0 3px; }
+.group { display: inline-flex; align-items: center; gap: 6px; }
+.group label { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+select {
+  height: 30px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--panel); padding: 0 6px; outline: none;
+}
+.toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--text-dim); cursor: pointer; user-select: none; white-space: nowrap; }
+.toggle input { accent-color: var(--accent); cursor: pointer; margin: 0; }
+.spacer { flex: 1; }
+
+/* 主区域 */
+.main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.panes {
+  height: var(--editor-h); min-height: 110px; flex: none;
+  display: grid; grid-template-columns: var(--split-ratio) 6px 1fr;
+  border-bottom: 1px solid var(--border);
+}
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+.pane-head {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  border-bottom: 1px solid var(--border); background: var(--panel-2); flex: none;
+}
+.pane-tag {
+  font: 700 11px/1 var(--code-font); padding: 4px 7px; border-radius: 4px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.pane-tag.b { background: rgba(168, 85, 247, .14); color: #b888ff; }
+body.light .pane-tag.b { color: #7c3aed; }
+.pane-title { font-weight: 600; font-size: 12px; }
+.pane-meta { color: var(--muted); font-size: 11px; margin-left: auto; }
+.editor-wrap { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+.gutter {
+  width: 48px; flex: none; padding: 10px 8px 10px 4px; text-align: right;
+  background: var(--gutter-bg); color: var(--muted); border-right: 1px solid var(--border);
+  font: 12px/20px var(--code-font); overflow: hidden; user-select: none; white-space: pre;
+}
+textarea.code {
+  flex: 1; min-width: 0; height: 100%; resize: none; border: 0; outline: none;
+  padding: 10px 12px; background: transparent; color: var(--text);
+  font: 12.5px/20px var(--code-font); white-space: pre; overflow: auto;
+  tab-size: 4;
+}
+textarea.code::placeholder { color: var(--muted); }
+.split-v {
+  background: var(--border); cursor: col-resize; position: relative;
+}
+.split-v:hover, .split-v.dragging { background: var(--accent); }
+.split-h {
+  height: 6px; background: var(--border); cursor: row-resize; flex: none;
+}
+.split-h:hover, .split-h.dragging { background: var(--accent); }
+
+/* 结果区 */
+.result { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.result-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 7px 16px; border-bottom: 1px solid var(--border); background: var(--panel); flex: none;
+}
+.result-title { font-weight: 600; font-size: 12px; }
+.stats { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-dim); }
+.stat b { font: 700 12px/1 var(--code-font); margin-left: 3px; }
+.stat.add b { color: var(--ins-text); }
+.stat.del b { color: var(--del-text); }
+.stat.mod b { color: #f2b84b; }
+.stat.same b { color: var(--text); }
+.nav { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.nav span { color: var(--muted); font-size: 12px; min-width: 74px; text-align: center; }
+.diff-scroll { flex: 1; min-height: 0; overflow: auto; background: var(--panel); }
+.diff-grid { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px minmax(0, 1fr); min-width: 100%; width: 100%; }
+.dl-num, .d-code {
+  font: 12.5px/20px var(--code-font); height: 20px;
+  white-space: pre; overflow: hidden; text-overflow: ellipsis;
+}
+.dl-num {
+  text-align: right; padding: 0 7px 0 2px; background: var(--gutter-bg);
+  color: var(--muted); border-right: 1px solid var(--border); user-select: none;
+}
+.d-code { padding: 0 10px; border-right: 1px solid var(--border); tab-size: 4; }
+.cell-empty { background: var(--empty-bg) !important; }
+.diff-row { display: contents; }
+.diff-row:hover .d-code-l, .diff-row:hover .d-code-r { filter: brightness(1.08); }
+.d-num-r { border-left: 1px solid var(--border); }
+.d-code-r { border-right: 0; }
+.row-del .d-code-l, .row-del .dl-num-l { background: var(--del-bg); }
+.row-ins .d-code-r, .row-ins .dl-num-r { background: var(--ins-bg); }
+.row-mod .d-code-l, .row-mod .dl-num-l { background: var(--del-bg); }
+.row-mod .d-code-r, .row-mod .dl-num-r { background: var(--ins-bg); }
+.row-empty .d-code-l, .row-empty .dl-num-l,
+.row-empty .d-code-r, .row-empty .dl-num-r { background: var(--empty-bg); }
+.row-active .d-code-l, .row-active .d-code-r,
+.row-active .dl-num-l, .row-active .dl-num-r {
+  box-shadow: inset 0 0 0 1px var(--active-border); background-color: var(--active-bg);
+}
+.hl-del { background: var(--del-strong); color: var(--del-text); border-radius: 2px; }
+.hl-ins { background: var(--ins-strong); color: var(--ins-text); border-radius: 2px; }
+.row-del .d-code-l::before, .row-ins .d-code-r::before,
+.row-mod .d-code-l::before, .row-mod .d-code-r::before {
+  display: inline-block; width: 12px; color: var(--muted); font-size: 11px; user-select: none;
+}
+.row-del .d-code-l::before, .row-mod .d-code-l::before { content: "−"; color: var(--del-text); }
+.row-ins .d-code-r::before, .row-mod .d-code-r::before { content: "+"; color: var(--ins-text); }
+.empty-tip {
+  padding: 36px 16px; text-align: center; color: var(--muted); font-size: 13px;
+}
+.statusbar {
+  display: flex; align-items: center; gap: 12px; padding: 5px 16px; flex: none;
+  border-top: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-size: 11px;
+}
+.toast {
+  position: fixed; right: 18px; bottom: 34px; padding: 9px 14px; border-radius: 6px;
+  background: var(--panel-2); border: 1px solid var(--border-strong); color: var(--text);
+  box-shadow: 0 8px 26px rgba(0,0,0,.35); opacity: 0; pointer-events: none;
+  transform: translateY(8px); transition: opacity .2s, transform .2s; z-index: 99;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+@media (max-width: 900px) {
+  .brand .sub { display: none; }
+  .panes { grid-template-columns: 1fr; height: auto; }
+  .split-v { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1><span>C++</span> Code Diff</h1>
+    <span class="sub">左右输入 · 先统一格式化 · 再逐行逐字比较</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn sm" id="btnTheme" title="切换深色 / 浅色主题">☀ 浅色</button>
+  </div>
+</div>
+
+<div class="toolbar">
+  <button class="btn primary" id="btnCompare" title="Ctrl + Enter">⚡ 格式化并比较</button>
+  <button class="btn" id="btnFormat">仅格式化</button>
+  <div class="divider"></div>
+  <div class="group">
+    <label for="optStyle">大括号</label>
+    <select id="optStyle">
+      <option value="kr">K&amp;R（同行）</option>
+      <option value="allman">Allman（换行）</option>
+    </select>
+    <label for="optIndent">缩进</label>
+    <select id="optIndent">
+      <option value="4" selected>4 空格</option>
+      <option value="2">2 空格</option>
+      <option value="tab">Tab</option>
+    </select>
+  </div>
+  <div class="divider"></div>
+  <label class="toggle"><input type="checkbox" id="optIgnoreWs" checked> 忽略空白差异</label>
+  <label class="toggle"><input type="checkbox" id="optIgnoreBlank"> 忽略空行</label>
+  <label class="toggle"><input type="checkbox" id="optKeepBlank"> 保留空行</label>
+  <label class="toggle"><input type="checkbox" id="optSync" checked> 同步滚动</label>
+  <div class="spacer"></div>
+  <button class="btn sm" id="btnSample">载入示例</button>
+  <button class="btn sm" id="btnSwap" title="交换左右代码">⇄ 交换</button>
+  <button class="btn sm" id="btnExport">导出报告</button>
+  <button class="btn sm" id="btnClear">清空</button>
+</div>
+
+<div class="main">
+  <div class="panes" id="panes">
+    <div class="pane" id="paneA">
+      <div class="pane-head">
+        <span class="pane-tag">A</span>
+        <span class="pane-title">左侧代码</span>
+        <span class="pane-meta" id="metaA">0 行</span>
+        <button class="btn sm" data-import="A" title="导入 .cpp / .h 文件">导入</button>
+        <button class="btn sm" data-copy="A" title="复制左侧内容">复制</button>
+      </div>
+      <div class="editor-wrap">
+        <div class="gutter" id="gutterA"></div>
+        <textarea class="code" id="editorA" spellcheck="false" placeholder="在此粘贴左侧 C++ 代码…"></textarea>
+      </div>
+    </div>
+    <div class="split-v" id="splitV" title="拖动调整左右宽度"></div>
+    <div class="pane" id="paneB">
+      <div class="pane-head">
+        <span class="pane-tag b">B</span>
+        <span class="pane-title">右侧代码</span>
+        <span class="pane-meta" id="metaB">0 行</span>
+        <button class="btn sm" data-import="B" title="导入 .cpp / .h 文件">导入</button>
+        <button class="btn sm" data-copy="B" title="复制右侧内容">复制</button>
+      </div>
+      <div class="editor-wrap">
+        <div class="gutter" id="gutterB"></div>
+        <textarea class="code" id="editorB" spellcheck="false" placeholder="在此粘贴右侧 C++ 代码…"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="split-h" id="splitH" title="拖动调整编辑区高度"></div>
+
+  <div class="result">
+    <div class="result-head">
+      <span class="result-title">对比结果</span>
+      <div class="stats" id="stats"></div>
+      <div class="nav">
+        <button class="btn sm" id="btnPrev" title="上一处差异">↑ 上一处</button>
+        <span id="navInfo">0 / 0</span>
+        <button class="btn sm" id="btnNext" title="下一处差异">↓ 下一处</button>
+      </div>
+    </div>
+    <div class="diff-scroll" id="diffScroll">
+      <div class="empty-tip" id="emptyTip">在上方输入或导入两份 C++ 代码，点击「格式化并比较」开始</div>
+      <div class="diff-grid" id="diffGrid" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<div class="statusbar">
+  <span>快捷键：Ctrl+Enter 格式化并比较 · Tab 缩进 · Ctrl+/ 行注释</span>
+  <span class="spacer" style="flex:1"></span>
+  <span id="statusMsg">就绪</span>
+</div>
+<input type="file" id="fileInput" accept=".cpp,.cc,.cxx,.h,.hpp,.hh,.c,.txt" style="display:none">
+<div class="toast" id="toast"></div>
+
+<script id="core">
+/* =========================================================================
+ * C++ Code Diff 核心引擎：格式化器 + Myers 差异算法（零依赖）
+ * 导出到 window.CppDiffCore，便于独立单元测试
+ * ========================================================================= */
+(function (root) {
+  'use strict';
+
+  var TYPE_KEYWORDS = ('alignas alignof auto bool char char8_t char16_t char32_t const consteval ' +
+    'constexpr constinit const_cast double dynamic_cast extern float int long mutable ' +
+    'namespace register reinterpret_cast short signed sizeof static static_assert ' +
+    'static_cast struct thread_local typedef typename unsigned void volatile wchar_t ' +
+    'class enum union virtual explicit friend inline operator template using').split(' ');
+  var TYPE_KW_SET = {};
+  TYPE_KEYWORDS.forEach(function (k) { TYPE_KW_SET[k] = true; });
+  ['string', 'vector', 'map', 'set', 'pair', 'size_t', 'std'].forEach(function (k) { TYPE_KW_SET[k] = true; });
+
+  var BIN_OPS = {
+    '=': 1, '+=': 1, '-=': 1, '*=': 1, '/=': 1, '%=': 1, '&=': 1, '|=': 1, '^=': 1,
+    '<<=': 1, '>>=': 1, '==': 1, '!=': 1, '<=': 1, '>=': 1, '<': 1, '>': 1,
+    '+': 1, '-': 1, '*': 1, '/': 1, '%': 1, '&&': 1, '||': 1, '&': 1, '|': 1,
+    '^': 1, '<<': 1, '>>': 1, '?': 1, ':': 1
+  };
+  var CONTROL_KW = { 'if': 1, 'for': 1, 'while': 1, 'switch': 1, 'catch': 1, 'sizeof': 1,
+    'decltype': 1, 'noexcept': 1, 'return': 1, 'throw': 1, 'case': 1, 'alignas': 1, 'static_assert': 1 };
+  var NO_SPACE_BEFORE = { ',': 1, ';': 1, ')': 1, ']': 1, '::': 1, '->': 1, '.*': 1, '->*': 1, '.': 1 };
+  var NO_SPACE_AFTER = { '(': 1, '[': 1, '::': 1, '->': 1, '.*': 1, '->*': 1, '.': 1, '!': 1, '~': 1 };
+  var PREFIX_UNARY = { '(': 1, '[': 1, ',': 1, ';': 1, '{': 1, '}': 1, ':': 1, '?': 1,
+    'return': 1, 'case': 1, 'throw': 1, 'co_return': 1, 'co_yield': 1 };
+  Object.keys(BIN_OPS).forEach(function (op) { PREFIX_UNARY[op] = 1; });
+
+  var OP_LIST = [
+    '<<=', '>>=', '->*', '...', '<=>',
+    '++', '--', '<<', '>>', '<=', '>=', '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=',
+    '&=', '|=', '^=', '->', '::', '.*',
+    '+', '-', '*', '/', '%', '=', '<', '>', '&', '|', '^', '!', '~', '?', ':', '.', ',', ';',
+    '(', ')', '[', ']', '{', '}', '#'
+  ];
+
+  function isIdStart(c) { return /[A-Za-z_$]/.test(c); }
+  function isIdPart(c) { return /[A-Za-z0-9_$]/.test(c); }
+  function isDigit(c) { return c >= '0' && c <= '9'; }
+  function isSpace(c) { return c === ' ' || c === '\t' || c === '\r'; }
+
+  /* 全局词法扫描，返回 token 数组；字符串 / 字符 / 注释作为不可分割单元 */
+  function lex(src) {
+    var tokens = [];
+    var i = 0, n = src.length;
+    while (i < n) {
+      var c = src[i];
+      if (c === '\n') { tokens.push({ t: 'NL', v: '\n' }); i++; continue; }
+      if (isSpace(c)) {
+        var s = i;
+        while (i < n && isSpace(src[i])) i++;
+        tokens.push({ t: 'WS', v: src.slice(s, i) });
+        continue;
+      }
+      // 行注释
+      if (c === '/' && src[i + 1] === '/') {
+        var e = src.indexOf('\n', i);
+        if (e < 0) e = n;
+        tokens.push({ t: 'COMM', v: src.slice(i, e), lineComment: true });
+        i = e; continue;
+      }
+      // 块注释（可能跨行，按行拆分为多个 COMM token）
+      if (c === '/' && src[i + 1] === '*') {
+        var end = src.indexOf('*/', i + 2);
+        var endPos = end < 0 ? n : end + 2;
+        var body = src.slice(i, endPos);
+        var parts = body.split('\n');
+        for (var p = 0; p < parts.length; p++) {
+          if (p > 0) tokens.push({ t: 'NL', v: '\n' });
+          if (parts[p].length) tokens.push({ t: 'COMM', v: parts[p], block: true, blockEnd: p === parts.length - 1 && end >= 0 });
+        }
+        i = endPos; continue;
+      }
+      // 字符串前缀 u8" u" U" L" 或裸字符串 R"delim(...)delim"
+      var m = src.slice(i).match(/^(?:u8|u|U|L)?R"/);
+      if (m && (m[0].length === 1 || i === 0 || !isIdPart(src[i - 1]))) {
+        var start = i;
+        var q = i + m[0].length;
+        var dStart = q;
+        while (q < n && src[q] !== '(' && src[q] !== '\n') q++;
+        var delim = src.slice(dStart, q);
+        var close = ')' + delim + '"';
+        var cPos = src.indexOf(close, q + 1);
+        var rEnd = cPos < 0 ? n : cPos + close.length;
+        var raw = src.slice(start, rEnd);
+        var rParts = raw.split('\n');
+        for (var rp = 0; rp < rParts.length; rp++) {
+          if (rp > 0) tokens.push({ t: 'NL', v: '\n' });
+          if (rParts[rp].length) tokens.push({ t: 'STR', v: rParts[rp], rawPart: true });
+        }
+        i = rEnd; continue;
+      }
+      m = src.slice(i).match(/^(?:u8|u|U|L)?"/);
+      if (m && (m[0].length === 1 || i === 0 || !isIdPart(src[i - 1]))) {
+        var s0 = i, j = i + m[0].length;
+        while (j < n) {
+          if (src[j] === '\\') { j += 2; continue; }
+          if (src[j] === '"') { j++; break; }
+          if (src[j] === '\n') break;
+          j++;
+        }
+        tokens.push({ t: 'STR', v: src.slice(s0, Math.min(j, n)) });
+        i = Math.min(j, n); continue;
+      }
+      if (c === "'") {
+        var c0 = i, k = i + 1;
+        while (k < n) {
+          if (src[k] === '\\') { k += 2; continue; }
+          if (src[k] === "'") { k++; break; }
+          if (src[k] === '\n') break;
+          k++;
+        }
+        tokens.push({ t: 'CHAR', v: src.slice(c0, Math.min(k, n)) });
+        i = Math.min(k, n); continue;
+      }
+      // 数字（C++14 含 ' 分隔符）
+      if (isDigit(c) || (c === '.' && isDigit(src[i + 1]))) {
+        var n0 = i;
+        while (i < n) {
+          var ch = src[i];
+          if (isIdPart(ch) || ch === '.' || (ch === "'" && isIdPart(src[i + 1]))) { i++; continue; }
+          if ((ch === '+' || ch === '-') && (src[i - 1] === 'e' || src[i - 1] === 'E' || src[i - 1] === 'p' || src[i - 1] === 'P')) { i++; continue; }
+          break;
+        }
+        tokens.push({ t: 'NUM', v: src.slice(n0, i) });
+        continue;
+      }
+      if (isIdStart(c)) {
+        var w0 = i;
+        while (i < n && isIdPart(src[i])) i++;
+        var word = src.slice(w0, i);
+        tokens.push({ t: (word === 'true' || word === 'false' || word === 'nullptr') ? 'NUM' : 'ID', v: word });
+        continue;
+      }
+      var matched = null;
+      for (var oi = 0; oi < OP_LIST.length; oi++) {
+        var op = OP_LIST[oi];
+        if (src.startsWith(op, i)) { matched = op; break; }
+      }
+      if (matched) { tokens.push({ t: 'OP', v: matched }); i += matched.length; continue; }
+      tokens.push({ t: 'OP', v: c }); i++;
+    }
+    return tokens;
+  }
+
+  /* 把 token 流按行分组，并合并预处理续行 */
+  function toLogicalLines(tokens) {
+    var lines = [];
+    var cur = [];
+    var prepCont = false;
+    function pushLine() {
+      // 去掉行首行尾 WS（保留中间 WS 以判断预处理）
+      while (cur.length && cur[0].t === 'WS') cur.shift();
+      while (cur.length && cur[cur.length - 1].t === 'WS') cur.pop();
+      lines.push({ tokens: cur, blank: cur.length === 0, prep: false });
+      cur = [];
+    }
+    for (var i = 0; i < tokens.length; i++) {
+      var tk = tokens[i];
+      if (tk.t === 'NL') {
+        // 预处理续行：最后一个非 WS token 是行尾 '\'
+        var last = null;
+        for (var q = cur.length - 1; q >= 0; q--) if (cur[q].t !== 'WS') { last = cur[q]; break; }
+        if (cur.length && cur[0].t === 'OP' && cur[0].v === '#' &&
+            last && last.t === 'OP' && last.v === '\\') {
+          cur.push(tk);
+          prepCont = true;
+          continue;
+        }
+        if (prepCont) {
+          // 续行合并：把 NL 与行首 WS 压成一个空格占位
+          if (cur.length && cur[cur.length - 1].t === 'NL') cur[cur.length - 1] = { t: 'WS', v: ' ' };
+          var k = i + 1;
+          while (k < tokens.length && tokens[k].t === 'WS') k++;
+          i = k - 1;
+          prepCont = false;
+          continue;
+        }
+        pushLine();
+        continue;
+      }
+      cur.push(tk);
+    }
+    if (cur.length || lines.length === 0) pushLine();
+    // 标记预处理行
+    lines.forEach(function (ln) {
+      var first = ln.tokens.find(function (t) { return t.t !== 'WS'; });
+      if (first && first.t === 'OP' && first.v === '#') ln.prep = true;
+    });
+    return lines;
+  }
+
+  /* 判断 < 与 > 是否为模板尖括号 */
+  function isTemplateAngle(tokens, idx, open) {
+    var depth = 0;
+    var step = open ? 1 : -1;
+    var start = idx;
+    var prev = tokens[start - step];
+    if (!prev || prev.t !== 'ID' || /^(return|throw|case|sizeof|co_return|co_yield|new|delete|static_assert)$/.test(prev.v)) return false;
+    for (var i = start; i >= 0 && i < tokens.length; i += step) {
+      var tk = tokens[i];
+      if (tk.t !== 'OP') continue;
+      if (tk.v === '<' && open) depth++;
+      else if (tk.v === '>' && !open) depth++;
+      else if (tk.v === '>' && open) { depth--; if (depth === 0) return true; }
+      else if (tk.v === '<' && !open) { depth--; if (depth === 0) return true; }
+      else if (tk.v === ';' || tk.v === '{' || tk.v === '}' || tk.v === '(' || tk.v === ')' ||
+               tk.v === '&&' || tk.v === '||' || tk.v === '==' || tk.v === '!=' ||
+               tk.v === '+' || tk.v === '-' || tk.v === '/' || tk.v === '%') return false;
+      if (depth > 30) return false;
+    }
+    return false;
+  }
+
+  /* 单行 token 重排，返回规范化文本 */
+  function spacify(tokens) {
+    if (!tokens.length) return '';
+    var out = [];
+    var prev = null, prevIdx = -1;
+    for (var i = 0; i < tokens.length; i++) {
+      var cur = tokens[i];
+      if (cur.t === 'WS') continue;
+      var v = cur.v;
+      var pv = prev ? prev.v : '';
+      var needSpace = false;
+
+      if (prev) {
+        if ((v === '>' && isTemplateAngle(tokens, i, false)) ||
+            (pv === '<' && isTemplateAngle(tokens, prevIdx, true))) needSpace = false;
+        else if (cur.t === 'COMM' || prev.t === 'COMM') needSpace = true;
+        else if (NO_SPACE_BEFORE[v]) needSpace = false;
+        else if (v === ':' && isLabelColon(tokens, i, prev)) needSpace = false;
+        else if (v === '++' || v === '--') needSpace = !isPostfix(tokens, i);
+        else if (pv === '++' || pv === '--') needSpace = false;
+        else if ((v === '*' || v === '&') && isUnaryPointer(tokens, i)) {
+          var tightLeft = (prev.t === 'OP' && (PREFIX_UNARY[pv] || BIN_OPS[pv])) || pv === '{' || pv === '}';
+          needSpace = !tightLeft;
+        }
+        else if ((pv === '*' || pv === '&') && isUnaryPointer(tokens, prevIdx)) needSpace = false;
+        else if (NO_SPACE_AFTER[pv] && !(pv === '(' && v === '{')) needSpace = false;
+        else if (v === '(' && prev.t === 'ID' && !CONTROL_KW[pv]) needSpace = false;
+        else if (v === '{') needSpace = true;
+        else if (pv === '{' && v !== '}') needSpace = false;
+        else needSpace = true;
+      }
+      if (needSpace && out.length && out[out.length - 1] !== ' ') out.push(' ');
+      out.push(v);
+      prev = cur; prevIdx = i;
+    }
+    return out.join('').replace(/ +/g, ' ').trim();
+  }
+
+  function isLabelColon(tokens, i, prev) {
+    if (prev.t === 'ID' && /^(public|private|protected|default)$/.test(prev.v)) return true;
+    if (prev.t === 'NUM' && lookBackKeyword(tokens, i - 1) === 'case') return true;
+    return false;
+  }
+  function isPostfix(tokens, i) {
+    var p = tokens[i - 1];
+    return !!p && (p.t === 'ID' || p.t === 'NUM' || (p.t === 'OP' && (p.v === ')' || p.v === ']')));
+  }
+  function lookBackKeyword(tokens, i) {
+    while (i >= 0 && tokens[i].t === 'WS') i--;
+    return i >= 0 && tokens[i].t === 'ID' ? tokens[i].v : '';
+  }
+  function isUnaryPointer(tokens, i) {
+    var p = tokens[i - 1];
+    if (!p || p.t === 'WS') return true;
+    if (p.t === 'OP') {
+      if (PREFIX_UNARY[p.v] || BIN_OPS[p.v]) return true;
+      if (p.v === '{' || p.v === '}') return true;
+      return false;
+    }
+    if (p.t === 'ID' && TYPE_KW_SET[p.v]) return true; // 类型后的 * / & 视为指针/引用声明
+    return false;
+  }
+
+  /* 规范化预处理行：仅收缩内部空白，保持内容不变 */
+  function formatPrep(tokens) {
+    var out = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var tk = tokens[i];
+      if (tk.t === 'WS') { if (out.length) out.push(' '); continue; }
+      if (tk.t === 'OP' && tk.v === '#' && !out.length) { out.push('#'); continue; }
+      out.push(tk.v);
+    }
+    return out.join('').replace(/^#\s+/, '#').replace(/ +$/, '');
+  }
+
+  /* 判断同行花括号是否可内联（初始化列表、单行小函数等） */
+  function inlineBraceMap(tokens) {
+    var map = {};
+    var stack = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var v = tokens[i].v;
+      if (tokens[i].t !== 'OP') continue;
+      if (v === '{') stack.push(i);
+      else if (v === '}' && stack.length) {
+        var open = stack.pop();
+        var innerHasSemi = false;
+        for (var k = open + 1; k < i; k++) if (tokens[k].t === 'OP' && tokens[k].v === ';') innerHasSemi = true;
+        var prev = tokens[open - 1];
+        var isBlockHead = prev && prev.t === 'OP' && (prev.v === ')' || prev.v === ']' || prev.v === 'else' || prev.v === 'do' || prev.v === 'try');
+        var isControlOneLine = innerHasSemi && hasControlWord(tokens);
+        map[open] = !isBlockHead && !isControlOneLine;
+        map[i] = map[open];
+      }
+    }
+    return map;
+  }
+  function hasControlWord(tokens) {
+    for (var i = 0; i < tokens.length; i++) {
+      if (tokens[i].t === 'ID' && /^(if|for|while|switch|else|do)$/.test(tokens[i].v)) return true;
+    }
+    return false;
+  }
+
+  function makeIndent(depth, opts) {
+    if (opts.indent === 'tab') return '\t'.repeat(Math.max(0, depth));
+    return ' '.repeat(Math.max(0, depth) * Number(opts.indent));
+  }
+
+  /* 主格式化入口 */
+  function formatCpp(src, opts) {
+    opts = opts || {};
+    opts.style = opts.style || 'kr';
+    opts.indent = opts.indent == null ? 4 : String(opts.indent);
+    opts.collapseBlank = opts.collapseBlank !== false;
+    opts.keepBlank = !!opts.keepBlank;
+
+    var lines = toLogicalLines(lex(String(src).replace(/\r\n?/g, '\n')));
+    var out = [];
+    var depth = 0;
+    var blankRun = 0;
+    var attachNext = false; // } else { 附着到前一行
+    var prevWasBlockComment = false;
+
+    function addLine(text, forceIndent) {
+      var ind = forceIndent == null ? makeIndent(depth, opts) : makeIndent(forceIndent, opts);
+      var full = ind + text;
+      if (attachNext && out.length) {
+        out[out.length - 1] = out[out.length - 1].replace(/\s+$/, '') + ' ' + text;
+        attachNext = false;
+        return;
+      }
+      out.push(full);
+    }
+
+    for (var li = 0; li < lines.length; li++) {
+      var ln = lines[li];
+      if (ln.blank) {
+        if (opts.keepBlank && (!opts.collapseBlank || blankRun < 1)) { out.push(''); blankRun++; }
+        continue;
+      }
+      blankRun = 0;
+      var toks = ln.tokens;
+
+      // 预处理指令顶格
+      if (ln.prep) { out.push(formatPrep(toks)); prevWasBlockComment = false; continue; }
+
+      // 纯块注释行：保持相对缩进，不改写注释内容
+      if (toks.length === 1 && toks[0].t === 'COMM' && toks[0].block) {
+        var txt = toks[0].v;
+        if (prevWasBlockComment) txt = txt.replace(/^\s+/, '');
+        addLine(txt);
+        prevWasBlockComment = true;
+        continue;
+      }
+      prevWasBlockComment = false;
+
+      var inlineMap = inlineBraceMap(toks);
+      var pieces = [];      // 每个元素 { tokens: [], indentDelta: number, attach?: bool }
+      var cur = [];
+      var paren = 0;
+      var attachLast = false;
+
+      function flush() {
+        if (!cur.length) return;
+        var s = spacify(cur);
+        if (s.length) pieces.push({ text: s, depth: depth, attach: opts.style === 'kr' && attachLast });
+        cur = [];
+        attachLast = false;
+      }
+
+      for (var i = 0; i < toks.length; i++) {
+        var tk = toks[i];
+        if (tk.t === 'WS') continue;
+        var v = tk.v;
+        if (tk.t === 'OP') {
+          if (v === '(' || v === '[') paren++;
+          else if (v === ')' || v === ']') paren = Math.max(0, paren - 1);
+        }
+        if (tk.t === 'OP' && v === '{' && paren === 0 && !inlineMap[i]) {
+          if (opts.style === 'allman') {
+            flush();
+            pieces.push({ text: '{', depth: depth, attach: false });
+          } else {
+            cur.push(tk);
+            flush();
+          }
+          depth++;
+          continue;
+        }
+        if (tk.t === 'OP' && v === '}' && paren === 0 && !inlineMap[i]) {
+          flush();
+          depth = Math.max(0, depth - 1);
+          // 紧跟 else / catch / while(do-while) 附着到 } 行
+          var j = i + 1;
+          while (j < toks.length && toks[j].t === 'WS') j++;
+          var follow = j < toks.length && toks[j].t === 'ID' && /^(else|catch|while)$/.test(toks[j].v);
+          pieces.push({ text: '}', depth: depth, braceClose: true, attach: false });
+          attachLast = opts.style === 'kr' && follow; // 让随后的 else/catch 附着到 } 行
+          continue;
+        }
+        if (tk.t === 'OP' && v === ';' && paren === 0) {
+          cur.push(tk);
+          flush();
+          continue;
+        }
+        cur.push(tk);
+      }
+      flush();
+
+      for (var pi = 0; pi < pieces.length; pi++) {
+        var pc = pieces[pi];
+        var ind = pc.depth;
+        if (!pc.braceClose && /^(case\b|default\s*:|public\s*:|private\s*:|protected\s*:)/.test(pc.text)) {
+          ind = Math.max(0, ind - 1);
+        }
+        attachNext = !!pc.attach;
+        addLine(pc.text, ind);
+      }
+    }
+    if (!opts.keepBlank) {
+      while (out.length && out[0] === '') out.shift();
+    }
+    while (out.length && out[out.length - 1] === '') out.pop();
+    return out.join('\n') + (out.length ? '\n' : '');
+  }
+
+  /* -----------------------------------------------------------------------
+   * Myers 行级差异算法
+   * 返回 [{ type:'equal'|'delete'|'insert', a: 原索引|null, b: 原索引|null }]
+   * ----------------------------------------------------------------------- */
+  function myersDiff(a, b) {
+    var N = a.length, M = b.length;
+    var MAX = N + M;
+    var trace = [];
+    var v = Object.create(null);
+    v[1] = 0;
+    for (var d = 0; d <= MAX; d++) {
+      var snapshot = Object.create(null);
+      for (var key in v) snapshot[key] = v[key];
+      trace.push(snapshot);
+      for (var k = -d; k <= d; k += 2) {
+        var x;
+        if (k === -d || (k !== d && (v[k - 1] || 0) < (v[k + 1] || 0))) x = v[k + 1] || 0;
+        else x = (v[k - 1] || 0) + 1;
+        var y = x - k;
+        while (x < N && y < M && a[x] === b[y]) { x++; y++; }
+        v[k] = x;
+        if (x >= N && y >= M) {
+          // 回溯
+          var path = [];
+          var px = N, py = M;
+          for (var dd = d; dd >= 0; dd--) {
+            var vv = trace[dd];
+            var kk = px - py;
+            var prevK;
+            if (kk === -dd || (kk !== dd && (vv[kk - 1] || 0) < (vv[kk + 1] || 0))) prevK = kk + 1;
+            else prevK = kk - 1;
+            var prevX = vv[prevK] || 0;
+            var prevY = prevX - prevK;
+            while (px > prevX && py > prevY) { path.push('equal'); px--; py--; }
+            if (dd > 0) {
+              if (px === prevX) { path.push('insert'); py--; }
+              else { path.push('delete'); px--; }
+            }
+          }
+          path.reverse();
+          var ops = [], ai = 0, bi = 0;
+          path.forEach(function (kind) {
+            if (kind === 'equal') ops.push({ type: 'equal', a: ai++, b: bi++ });
+            else if (kind === 'delete') ops.push({ type: 'delete', a: ai++, b: null });
+            else ops.push({ type: 'insert', a: null, b: bi++ });
+          });
+          return ops;
+        }
+      }
+    }
+    return [];
+  }
+
+  function normalizeLine(line, opts) {
+    var s = String(line).replace(/\s+$/, '');
+    if (opts.ignoreWhitespace) {
+      // 按词法去掉所有空白差异，但保留字符串 / 字符字面量内部内容
+      var toks = lex(s);
+      var parts = [];
+      for (var i = 0; i < toks.length; i++) {
+        var tk = toks[i];
+        if (tk.t === 'WS' || tk.t === 'NL') continue;
+        if (tk.t === 'COMM') parts.push(tk.v.replace(/\s+/g, ''));
+        else parts.push(tk.v);
+      }
+      s = parts.join('');
+    }
+    return s;
+  }
+
+  function diffLines(leftLines, rightLines, opts) {
+    opts = opts || {};
+    var aSrc = String(leftLines).replace(/\r\n?/g, '\n').split('\n');
+    var bSrc = String(rightLines).replace(/\r\n?/g, '\n').split('\n');
+    if (aSrc.length && aSrc[aSrc.length - 1] === '') aSrc.pop();
+    if (bSrc.length && bSrc[bSrc.length - 1] === '') bSrc.pop();
+
+    var aItems = [], bItems = [];
+    for (var i = 0; i < aSrc.length; i++) {
+      if (opts.ignoreBlank && aSrc[i].trim() === '') continue;
+      aItems.push({ key: normalizeLine(aSrc[i], opts), idx: i });
+    }
+    for (var j = 0; j < bSrc.length; j++) {
+      if (opts.ignoreBlank && bSrc[j].trim() === '') continue;
+      bItems.push({ key: normalizeLine(bSrc[j], opts), idx: j });
+    }
+    var aKeys = aItems.map(function (x) { return x.key; });
+    var bKeys = bItems.map(function (x) { return x.key; });
+
+    // 裁剪公共前后缀，缩小 Myers 搜索规模
+    var head = 0, tail = 0;
+    while (head < aKeys.length && head < bKeys.length && aKeys[head] === bKeys[head]) head++;
+    while (tail < aKeys.length - head && tail < bKeys.length - head &&
+           aKeys[aKeys.length - 1 - tail] === bKeys[bKeys.length - 1 - tail]) tail++;
+    var aMid = aKeys.slice(head, aKeys.length - tail);
+    var bMid = bKeys.slice(head, bKeys.length - tail);
+    var midOps = myersDiff(aMid, bMid);
+
+    var ops = [];
+    for (var h = 0; h < head; h++) ops.push({ type: 'equal', a: aItems[h].idx, b: bItems[h].idx });
+    midOps.forEach(function (op) {
+      ops.push({
+        type: op.type,
+        a: op.a != null ? aItems[head + op.a].idx : null,
+        b: op.b != null ? bItems[head + op.b].idx : null
+      });
+    });
+    for (var t = 0; t < tail; t++) {
+      ops.push({ type: 'equal', a: aItems[aItems.length - tail + t].idx, b: bItems[bItems.length - tail + t].idx });
+    }
+
+    // 把相邻的 delete / insert 块配对为 modify 行，并排对齐
+    var rows = [];
+    var k = 0;
+    while (k < ops.length) {
+      if (ops[k].type === 'equal') {
+        rows.push({ type: 'equal', a: ops[k].a, b: ops[k].b });
+        k++; continue;
+      }
+      var dels = [], ins = [];
+      while (k < ops.length && ops[k].type !== 'equal') {
+        if (ops[k].type === 'delete') dels.push(ops[k].a);
+        else ins.push(ops[k].b);
+        k++;
+      }
+      var cnt = Math.max(dels.length, ins.length);
+      for (var r = 0; r < cnt; r++) {
+        var da = r < dels.length ? dels[r] : null;
+        var ib = r < ins.length ? ins[r] : null;
+        var type;
+        if (da != null && ib != null) type = 'modify';
+        else if (da != null) type = 'delete';
+        else type = 'insert';
+        rows.push({ type: type, a: da, b: ib });
+      }
+    }
+
+    var stat = { same: 0, add: 0, del: 0, mod: 0, similarity: 100 };
+    rows.forEach(function (row) {
+      if (row.type === 'equal') stat.same++;
+      else if (row.type === 'insert') stat.add++;
+      else if (row.type === 'delete') stat.del++;
+      else stat.mod++;
+    });
+    var denom = aItems.length + bItems.length;
+    stat.similarity = denom === 0 ? 100 : Math.round(2 * stat.same / denom * 1000) / 10;
+    return { rows: rows, stat: stat, aSrc: aSrc, bSrc: bSrc };
+  }
+
+  /* 字符级差异高亮（针对一对修改行） */
+  function diffInline(a, b) {
+    if (a.length > 600 || b.length > 600) {
+      return {
+        left: [{ text: a, kind: 'del' }],
+        right: [{ text: b, kind: 'ins' }]
+      };
+    }
+    var n = a.length, m = b.length;
+    // 公共前后缀
+    var head = 0;
+    while (head < n && head < m && a[head] === b[head]) head++;
+    var tail = 0;
+    while (tail < n - head && tail < m - head && a[n - 1 - tail] === b[m - 1 - tail]) tail++;
+    var A = a.slice(head, n - tail), B = b.slice(head, m - tail);
+    var N = A.length, M = B.length;
+    // char-level LCS DP
+    var dp = [];
+    for (var i = 0; i <= N; i++) { dp.push(new Uint16Array(M + 1)); }
+    for (var x = N - 1; x >= 0; x--) {
+      for (var y = M - 1; y >= 0; y--) {
+        dp[x][y] = A[x] === B[y] ? dp[x + 1][y + 1] + 1 : Math.max(dp[x + 1][y], dp[x][y + 1]);
+      }
+    }
+    var lFrag = [], rFrag = [];
+    function pushL(kind, ch) {
+      if (!lFrag.length || lFrag[lFrag.length - 1].kind !== kind) lFrag.push({ text: ch, kind: kind });
+      else lFrag[lFrag.length - 1].text += ch;
+    }
+    function pushR(kind, ch) {
+      if (!rFrag.length || rFrag[rFrag.length - 1].kind !== kind) rFrag.push({ text: ch, kind: kind });
+      else rFrag[rFrag.length - 1].text += ch;
+    }
+    for (var q = 0; q < head; q++) { pushL('eq', a[q]); pushR('eq', b[q]); }
+    var ix = 0, iy = 0;
+    while (ix < N || iy < M) {
+      if (ix < N && iy < M && A[ix] === B[iy]) { pushL('eq', A[ix]); pushR('eq', B[iy]); ix++; iy++; }
+      else if (iy < M && (ix >= N || dp[ix][iy + 1] >= dp[ix + 1][iy])) { pushR('ins', B[iy]); iy++; }
+      else { pushL('del', A[ix]); ix++; }
+    }
+    for (var t = 0; t < tail; t++) {
+      var ca = a[n - tail + t], cb = b[m - tail + t];
+      pushL('eq', ca); pushR('eq', cb);
+    }
+    return { left: lFrag, right: rFrag };
+  }
+
+  root.CppDiffCore = {
+    lex: lex,
+    formatCpp: formatCpp,
+    diffLines: diffLines,
+    diffInline: diffInline,
+    myersDiff: myersDiff
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script id="app">
+(function () {
+  'use strict';
+  var core = window.CppDiffCore;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var edA = $('editorA'), edB = $('editorB');
+  var gA = $('gutterA'), gB = $('gutterB');
+  var grid = $('diffGrid'), scrollBox = $('diffScroll'), emptyTip = $('emptyTip');
+  var toastEl = $('toast'), fileInput = $('fileInput');
+  var STORE_KEY = 'cpp-code-diff-v1';
+
+  var SAMPLE_A = `#include <iostream>
+#include <vector>
+using namespace std;
+int main(){
+int n;cin>>n;
+vector<int> a(n);
+for(int i=0;i<n;i++){cin>>a[i];}
+int sum=0;
+for(int i=0;i<n;i++){
+if(a[i]%2==0){sum+=a[i];} else {sum-=a[i];}
+}
+cout<<"result="<<sum<<endl;
+return 0;
+}`;
+
+  var SAMPLE_B = `#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<int> a(n);
+    for (int i = 0; i < n; i++) {
+        cin >> a[i];
+    }
+    int sum = 0;
+    int cnt = 0;
+    for (int i = 0; i < n; i++) {
+        if (a[i] > 0) {
+            sum += a[i];
+            cnt++;
+        }
+    }
+    cout << "sum=" << sum << ", cnt=" << cnt << endl;
+    return 0;
+}`;
+
+  var currentRows = [];
+  var changeIndices = [];
+  var navPos = -1;
+  var activeRowEl = null;
+  var importSide = 'A';
+  var saveTimer = null;
+
+  function opts() {
+    return {
+      style: $('optStyle').value,
+      indent: $('optIndent').value,
+      keepBlank: $('optKeepBlank').checked,
+      collapseBlank: true
+    };
+  }
+  function diffOpts() {
+    return {
+      ignoreWhitespace: $('optIgnoreWs').checked,
+      ignoreBlank: $('optIgnoreBlank').checked
+    };
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function vis(s) { return esc(String(s).replace(/\t/g, '    ')); }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+  function status(msg) { $('statusMsg').textContent = msg; }
+
+  function updateGutter(ta, gutter, meta) {
+    var lines = ta.value.split('\n').length;
+    var buf = [];
+    for (var i = 1; i <= lines; i++) buf.push(i);
+    gutter.textContent = buf.join('\n');
+    gutter.scrollTop = ta.scrollTop;
+    meta.textContent = lines + ' 行 · ' + ta.value.length + ' 字符';
+  }
+  function updateMetas() {
+    updateGutter(edA, gA, $('metaA'));
+    updateGutter(edB, gB, $('metaB'));
+  }
+
+  function formatBoth(silent) {
+    var o = opts();
+    edA.value = core.formatCpp(edA.value, o);
+    edB.value = core.formatCpp(edB.value, o);
+    updateMetas();
+    saveSoon();
+    if (!silent) toast('两侧代码已按统一规则格式化');
+  }
+
+  function renderInline(left, right) {
+    var r = core.diffInline(left, right);
+    var lh = '', rh = '';
+    r.left.forEach(function (f) {
+      var t = vis(f.text);
+      lh += f.kind === 'del' ? '<span class="hl-del">' + t + '</span>' : t;
+    });
+    r.right.forEach(function (f) {
+      var t = vis(f.text);
+      rh += f.kind === 'ins' ? '<span class="hl-ins">' + t + '</span>' : t;
+    });
+    return { left: lh, right: rh };
+  }
+
+  function renderDiff(result) {
+    currentRows = result.rows;
+    changeIndices = [];
+    navPos = -1;
+    activeRowEl = null;
+    grid.innerHTML = '';
+
+    var frag = document.createDocumentFragment();
+    var aSrc = result.aSrc, bSrc = result.bSrc;
+    for (var i = 0; i < result.rows.length; i++) {
+      var row = result.rows[i];
+      var rowEl = document.createElement('div');
+      rowEl.className = 'diff-row row-' + row.type;
+      rowEl.dataset.idx = i;
+      if (row.type !== 'equal') changeIndices.push(i);
+
+      var nL = document.createElement('div');
+      nL.className = 'dl-num dl-num-l' + (row.a == null ? ' cell-empty' : '');
+      nL.textContent = row.a == null ? '' : (row.a + 1);
+
+      var cL = document.createElement('div');
+      cL.className = 'd-code d-code-l' + (row.a == null ? ' cell-empty' : '');
+
+      var nR = document.createElement('div');
+      nR.className = 'dl-num dl-num-r' + (row.b == null ? ' cell-empty' : '');
+      nR.textContent = row.b == null ? '' : (row.b + 1);
+
+      var cR = document.createElement('div');
+      cR.className = 'd-code d-code-r' + (row.b == null ? ' cell-empty' : '');
+
+      if (row.type === 'modify') {
+        var hl = renderInline(aSrc[row.a], bSrc[row.b]);
+        cL.innerHTML = hl.left || '&nbsp;';
+        cR.innerHTML = hl.right || '&nbsp;';
+      } else {
+        cL.innerHTML = row.a == null ? '&nbsp;' : (vis(aSrc[row.a]) || '&nbsp;');
+        cR.innerHTML = row.b == null ? '&nbsp;' : (vis(bSrc[row.b]) || '&nbsp;');
+      }
+      rowEl.appendChild(nL);
+      rowEl.appendChild(cL);
+      rowEl.appendChild(nR);
+      rowEl.appendChild(cR);
+      frag.appendChild(rowEl);
+    }
+    grid.appendChild(frag);
+    grid.style.display = result.rows.length ? 'grid' : 'none';
+    emptyTip.style.display = result.rows.length ? 'none' : 'block';
+    if (!result.rows.length) emptyTip.textContent = '两份代码均为空';
+
+    var st = result.stat;
+    $('stats').innerHTML =
+      '<span class="stat same">相同 <b>' + st.same + '</b></span>' +
+      '<span class="stat add">新增 <b>' + st.add + '</b></span>' +
+      '<span class="stat del">删除 <b>' + st.del + '</b></span>' +
+      '<span class="stat mod">修改 <b>' + st.mod + '</b></span>' +
+      '<span class="stat">相似度 <b>' + st.similarity + '%</b></span>';
+    updateNavInfo();
+    status('对比完成：' + changeIndices.length + ' 处差异，相似度 ' + st.similarity + '%');
+  }
+
+  function updateNavInfo() {
+    $('navInfo').textContent = changeIndices.length
+      ? (navPos + 1) + ' / ' + changeIndices.length : '0 / 0';
+    $('btnPrev').disabled = !changeIndices.length;
+    $('btnNext').disabled = !changeIndices.length;
+  }
+
+  function setActive(rowIdx, scroll) {
+    if (activeRowEl) activeRowEl.classList.remove('row-active');
+    navPos = changeIndices.indexOf(rowIdx);
+    var el = grid.querySelector('.diff-row[data-idx="' + rowIdx + '"]');
+    if (el) {
+      el.classList.add('row-active');
+      activeRowEl = el;
+      if (scroll) {
+        var top = el.getBoundingClientRect().top - scrollBox.getBoundingClientRect().top + scrollBox.scrollTop;
+        if (top < scrollBox.scrollTop + 40 || top > scrollBox.scrollTop + scrollBox.clientHeight - 60) {
+          scrollBox.scrollTop = Math.max(0, top - scrollBox.clientHeight / 2);
+        }
+      }
+    }
+    updateNavInfo();
+  }
+
+  function jump(delta) {
+    if (!changeIndices.length) return;
+    if (navPos < 0) navPos = delta > 0 ? -1 : 0;
+    var next = navPos + delta;
+    if (next < 0) next = changeIndices.length - 1;
+    if (next >= changeIndices.length) next = 0;
+    setActive(changeIndices[next], true);
+  }
+
+  function runCompare(silent) {
+    formatBoth(true);
+    var res = core.diffLines(edA.value, edB.value, diffOpts());
+    renderDiff(res);
+    if (!silent && !res.rows.length) toast('两侧代码一致');
+  }
+
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          a: edA.value, b: edB.value,
+          style: $('optStyle').value, indent: $('optIndent').value,
+          ignoreWs: $('optIgnoreWs').checked, ignoreBlank: $('optIgnoreBlank').checked,
+          keepBlank: $('optKeepBlank').checked, sync: $('optSync').checked,
+          theme: document.body.classList.contains('light') ? 'light' : 'dark'
+        }));
+      } catch (e) { /* 忽略无痕模式限制 */ }
+    }, 400);
+  }
+
+  function restore() {
+    try {
+      var d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (!d) return false;
+      edA.value = d.a || ''; edB.value = d.b || '';
+      if (d.style) $('optStyle').value = d.style;
+      if (d.indent) $('optIndent').value = d.indent;
+      $('optIgnoreWs').checked = d.ignoreWs !== false;
+      $('optIgnoreBlank').checked = !!d.ignoreBlank;
+      $('optKeepBlank').checked = !!d.keepBlank;
+      $('optSync').checked = d.sync !== false;
+      if (d.theme === 'light') applyTheme(true);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function applyTheme(light) {
+    document.body.classList.toggle('light', light);
+    $('btnTheme').textContent = light ? '☾ 深色' : '☀ 浅色';
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('已复制到剪贴板'); },
+        function () { legacyCopy(text); });
+    } else legacyCopy(text);
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('已复制到剪贴板'); }
+    catch (e) { toast('复制失败，请手动选择'); }
+    document.body.removeChild(ta);
+  }
+
+  function buildReport() {
+    var stHtml = $('stats').innerHTML;
+    var rowsHtml = '';
+    currentRows.forEach(function (row) {
+      var cls = 'row-' + row.type;
+      var nL = row.a == null ? '' : (row.a + 1);
+      var nR = row.b == null ? '' : (row.b + 1);
+      var leftHtml = '', rightHtml = '';
+      if (row.type === 'modify') {
+        var r = core.diffInline(currentA[row.a], currentB[row.b]);
+        r.left.forEach(function (f) {
+          leftHtml += f.kind === 'del' ? '<span class="hl-del">' + vis(f.text) + '</span>' : vis(f.text);
+        });
+        r.right.forEach(function (f) {
+          rightHtml += f.kind === 'ins' ? '<span class="hl-ins">' + vis(f.text) + '</span>' : vis(f.text);
+        });
+      } else {
+        leftHtml = row.a == null ? '' : vis(currentA[row.a]);
+        rightHtml = row.b == null ? '' : vis(currentB[row.b]);
+      }
+      rowsHtml += '<tr class="' + cls + '">' +
+        '<td class="num">' + nL + '</td><td class="code">' + leftHtml + '</td>' +
+        '<td class="num">' + nR + '</td><td class="code">' + rightHtml + '</td></tr>';
+    });
+    return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">' +
+      '<title>C++ 代码对比报告</title><style>' +
+      'body{font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;margin:24px;color:#1e293b}' +
+      'h1{font-size:18px;margin:0 0 10px}.stats{display:flex;gap:18px;margin-bottom:14px;color:#475569;font-size:12px}' +
+      '.stat b{font:700 12px Consolas,monospace;color:#1e293b}' +
+      '.stat.add b{color:#15803d}.stat.del b{color:#b91c1c}.stat.mod b{color:#b45309}' +
+      'table{border-collapse:collapse;width:100%;table-layout:fixed;font:12px/20px Consolas,monospace}' +
+      'td{border:1px solid #d8e0eb;padding:0 8px;white-space:pre;vertical-align:top;height:20px;overflow:hidden}' +
+      'td.num{width:44px;text-align:right;background:#f1f5f9;color:#64748b;user-select:none}' +
+      '.row-mod td:nth-child(2),.row-del td:nth-child(2){background:#fee2e2}' +
+      '.row-mod td:nth-child(4),.row-ins td:nth-child(4){background:#dcfce7}' +
+      '.hl-del{background:#fca5a5}.hl-ins{background:#86efac}' +
+      '</style></head><body><h1>C++ 代码对比报告</h1><div class="stats">' + stHtml +
+      '</div><table><tbody>' + rowsHtml + '</tbody></table></body></html>';
+  }
+
+  var currentA = [], currentB = [];
+  function exportReport() {
+    if (!currentRows.length && edA.value.trim() === '' && edB.value.trim() === '') {
+      toast('暂无可导出的对比结果'); return;
+    }
+    if (!currentRows.length) runCompare(true);
+    var d = core.diffLines(edA.value, edB.value, diffOpts());
+    currentA = d.aSrc; currentB = d.bSrc;
+    var html = buildReport();
+    var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'cpp-diff-report.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('对比报告已导出');
+  }
+
+  /* 事件绑定 */
+  $('btnCompare').addEventListener('click', function () { runCompare(false); });
+  $('btnFormat').addEventListener('click', function () { formatBoth(false); });
+  $('btnSample').addEventListener('click', function () {
+    edA.value = SAMPLE_A; edB.value = SAMPLE_B;
+    runCompare(false);
+    toast('已载入示例，观察先格式化后的真实差异');
+  });
+  $('btnSwap').addEventListener('click', function () {
+    var t = edA.value; edA.value = edB.value; edB.value = t;
+    runCompare(false);
+    toast('已交换左右代码');
+  });
+  $('btnClear').addEventListener('click', function () {
+    edA.value = ''; edB.value = '';
+    updateMetas();
+    renderDiff({ rows: [], stat: { same: 0, add: 0, del: 0, mod: 0, similarity: 100 }, aSrc: [], bSrc: [] });
+    emptyTip.textContent = '在上方输入或导入两份 C++ 代码，点击「格式化并比较」开始';
+    saveSoon();
+    toast('已清空');
+  });
+  $('btnExport').addEventListener('click', exportReport);
+  $('btnPrev').addEventListener('click', function () { jump(-1); });
+  $('btnNext').addEventListener('click', function () { jump(1); });
+  $('btnTheme').addEventListener('click', function () {
+    applyTheme(!document.body.classList.contains('light'));
+    saveSoon();
+  });
+
+  ['optStyle', 'optIndent', 'optIgnoreWs', 'optIgnoreBlank', 'optKeepBlank', 'optSync'].forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      saveSoon();
+      if (currentRows.length) runCompare(true);
+    });
+  });
+
+  document.querySelectorAll('[data-import]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      importSide = btn.getAttribute('data-import');
+      fileInput.value = '';
+      fileInput.click();
+    });
+  });
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      if (importSide === 'A') edA.value = String(reader.result);
+      else edB.value = String(reader.result);
+      runCompare(false);
+      toast('已导入 ' + f.name + ' 到' + (importSide === 'A' ? '左侧' : '右侧'));
+    };
+    reader.readAsText(f, 'utf-8');
+  });
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var side = btn.getAttribute('data-copy');
+      copyText(side === 'A' ? edA.value : edB.value);
+    });
+  });
+
+  grid.addEventListener('click', function (e) {
+    var row = e.target.closest('.diff-row');
+    if (row) setActive(Number(row.dataset.idx), false);
+  });
+
+  function bindEditor(ta, gutter, other) {
+    ta.addEventListener('input', function () { updateMetas(); saveSoon(); });
+    ta.addEventListener('scroll', function () {
+      gutter.scrollTop = ta.scrollTop;
+      if ($('optSync').checked && other.scrollTop !== ta.scrollTop) other.scrollTop = ta.scrollTop;
+    });
+    ta.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault(); runCompare(false); return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        var unit = opts().indent === 'tab' ? '\t' : ' '.repeat(Number(opts().indent));
+        var s = ta.selectionStart, en = ta.selectionEnd, val = ta.value;
+        if (e.shiftKey) {
+          var lineStart = val.lastIndexOf('\n', s - 1) + 1;
+          var chunk = val.slice(lineStart, en);
+          var removed = 0;
+          var replaced = chunk.replace(/^(?:\t| {1,4})/gm, function (x) { removed += x.length; return ''; });
+          ta.value = val.slice(0, lineStart) + replaced + val.slice(en);
+          ta.selectionStart = Math.max(lineStart, s - removed);
+          ta.selectionEnd = Math.max(lineStart, en - removed);
+        } else if (s === en) {
+          ta.value = val.slice(0, s) + unit + val.slice(en);
+          ta.selectionStart = ta.selectionEnd = s + unit.length;
+        } else {
+          var ls = val.lastIndexOf('\n', s - 1) + 1;
+          var sel = val.slice(ls, en).replace(/^/gm, unit);
+          ta.value = val.slice(0, ls) + sel + val.slice(en);
+          ta.selectionStart = s + unit.length;
+          ta.selectionEnd = en + unit.length * sel.split('\n').length;
+        }
+        updateMetas(); saveSoon();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+        e.preventDefault();
+        var st = ta.selectionStart, ed = ta.selectionEnd, v = ta.value;
+        var ls2 = v.lastIndexOf('\n', st - 1) + 1;
+        var le2 = v.indexOf('\n', ed);
+        if (le2 < 0) le2 = v.length;
+        var block = v.slice(ls2, le2);
+        var lines = block.split('\n');
+        var allCommented = lines.every(function (l) { return /^\s*\/\//.test(l) || !l.trim(); });
+        var out = lines.map(function (l) {
+          if (allCommented) return l.replace(/^(\s*)\/\/ ?/, '$1');
+          return l.trim() ? '// ' + l : l;
+        }).join('\n');
+        ta.value = v.slice(0, ls2) + out + v.slice(le2);
+        ta.selectionStart = ls2; ta.selectionEnd = ls2 + out.length;
+        updateMetas(); saveSoon();
+      }
+    });
+  }
+  bindEditor(edA, gA, edB);
+  bindEditor(edB, gB, edA);
+
+  /* 可拖拽分隔条 */
+  (function () {
+    var panes = $('panes'), splitV = $('splitV'), splitH = $('splitH');
+    var dragging = null;
+    splitV.addEventListener('mousedown', function (e) {
+      dragging = 'v'; splitV.classList.add('dragging'); e.preventDefault();
+    });
+    splitH.addEventListener('mousedown', function (e) {
+      dragging = 'h'; splitH.classList.add('dragging'); e.preventDefault();
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (dragging === 'v') {
+        var r = panes.getBoundingClientRect();
+        var ratio = Math.max(18, Math.min(82, (e.clientX - r.left) / r.width * 100));
+        panes.style.setProperty('--split-ratio', ratio.toFixed(1) + '%');
+      } else if (dragging === 'h') {
+        var max = Math.max(110, window.innerHeight - 260);
+        var h = Math.max(110, Math.min(max, e.clientY));
+        document.documentElement.style.setProperty('--editor-h', h + 'px');
+      }
+    });
+    window.addEventListener('mouseup', function () {
+      splitV.classList.remove('dragging');
+      splitH.classList.remove('dragging');
+      dragging = null;
+    });
+  })();
+
+  /* 初始化 */
+  if (!restore()) {
+    edA.value = SAMPLE_A;
+    edB.value = SAMPLE_B;
+  }
+  updateMetas();
+  runCompare(true);
+})();
+</script>
+</body>
+</html>

@@ -73,19 +73,11 @@
   }
 
 
-  @media screen and (max-width: 1200px) {
+  // 导航栏已改为 sticky 并处于文档流中，换行增高时内容自动下移
   .content-app {
-    margin-top: 160px;
+    margin-top: 24px;
     padding: 0 2%;
   }
-}
-
-@media screen and (min-width: 1200px) {
-  .content-app {
-    margin-top: 80px;
-    padding: 0 2%;
-  }
-}
 
   .footer {
     margin-top: 20px;

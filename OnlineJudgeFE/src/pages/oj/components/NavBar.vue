@@ -2,71 +2,54 @@
   <div id="header">
     <Menu theme="light" mode="horizontal" @on-select="handleRoute" :active-name="activeMenu" class="oj-menu">
       <div class="logo"><span>{{website.website_name}}</span></div>
-      <Menu-item name="/">
-        <Icon type="home"></Icon>
-        {{$t('m.Home')}}
-      </Menu-item>
-      <Menu-item name="/problem">
-        <Icon type="ios-keypad"></Icon>
-        {{$t('m.NavProblems')}}
-      </Menu-item>
-      <Menu-item name="/contest">
-        <Icon type="trophy"></Icon>
-        {{$t('m.Contests')}}
-      </Menu-item>
-      <Menu-item name="/exam">
-        <Icon type="ios-paper"></Icon>
-        试卷
-      </Menu-item>
-      <Menu-item name="/class">
-        <Icon type="ios-people"></Icon>
-        {{$t('m.Classes')}}
-      </Menu-item>
-      <Menu-item name="/exercise-center">
-        <!-- 当前 iView 版本的 ios-list-box 没有字形（渲染为空白），改用 ios-albums -->
-        <Icon type="ios-albums"></Icon>
-        题单
-      </Menu-item>
-      <Menu-item name="/article">
-        <Icon type="ios-bookmarks"></Icon>
-        文章
-      </Menu-item>
-      <Menu-item name="/status">
-        <Icon type="ios-pulse-strong"></Icon>
-        {{$t('m.NavStatus')}}
-      </Menu-item>
-      <Submenu name="rank">
-        <template slot="title">
-          <Icon type="podium"></Icon>
-          {{$t('m.Rank')}}
-        </template>
-        <Menu-item name="/acm-rank">
-          {{$t('m.ACM_Rank')}}
+      <template v-for="item in navItems">
+        <Menu-item v-if="!item.children" :key="item.name" :name="item.name"
+                   :data-nav-key="item.name" :class="{'nav-item-hidden': isNavHidden(item.name)}">
+          <Icon :type="item.icon"></Icon>
+          {{ item.label }}
         </Menu-item>
-        <Menu-item name="/oi-rank">
-          {{$t('m.OI_Rank')}}
-        </Menu-item>
-      </Submenu>
-      <Menu-item name="/anim/animations/?v=20261203b">
-        <Icon type="ios-film"></Icon>
-        算法动画
-      </Menu-item>
-      <Menu-item name="/static/classtool/">
-        <Icon type="ios-briefcase"></Icon>
-        教师工具
-      </Menu-item>
-      <Submenu name="about">
-        <template slot="title">
-          <Icon type="information-circled"></Icon>
-          {{$t('m.About')}}
-        </template>
-        <Menu-item name="/about">
-          {{$t('m.Judger')}}
-        </Menu-item>
-        <Menu-item name="/FAQ">
-          {{$t('m.FAQ')}}
-        </Menu-item>
-      </Submenu>
+        <Submenu v-else :key="item.name" :name="item.name"
+                 :data-nav-key="item.name" :class="{'nav-item-hidden': isNavHidden(item.name)}">
+          <template slot="title">
+            <Icon :type="item.icon"></Icon>
+            {{ item.label }}
+          </template>
+          <Menu-item v-for="child in item.children" :key="child.name" :name="child.name">
+            {{ child.label }}
+          </Menu-item>
+        </Submenu>
+      </template>
+      <div v-show="overflowNavItems.length" class="nav-overflow-drop"
+           :class="{'active': hiddenNavActive || overflowOpen}" ref="overflowDrop">
+        <button type="button" class="nav-overflow-btn" title="更多" @click.stop="toggleOverflow">...</button>
+        <div v-if="overflowOpen" class="nav-overflow-panel" @click.stop>
+          <ul class="nav-overflow-list">
+            <li v-for="item in overflowNavItems" :key="item.name" class="nav-overflow-item"
+                :class="{'active': isNavActive(item)}"
+                @mouseenter="item.children ? openOverflowSub(item.name) : closeOverflowSub()">
+              <template v-if="item.children">
+                <div class="nav-overflow-label" @click="openOverflowSub(item.name)"
+                     @mouseenter="openOverflowSub(item.name)">
+                  <Icon :type="item.icon"></Icon>
+                  <span>{{ item.label }}</span>
+                  <span class="nav-overflow-arrow">›</span>
+                </div>
+                <ul v-show="overflowSubOpen === item.name" class="nav-overflow-sublist">
+                  <li v-for="child in item.children" :key="child.name" class="nav-overflow-subitem"
+                      :class="{'active': child.name === activeMenu}"
+                      @click="selectOverflowItem(child.name)">
+                    {{ child.label }}
+                  </li>
+                </ul>
+              </template>
+              <div v-else class="nav-overflow-label" @click="selectOverflowItem(item.name)">
+                <Icon :type="item.icon"></Icon>
+                <span>{{ item.label }}</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
       <template v-if="!isAuthenticated">
         <div class="btn-menu">
           <Button type="ghost"
@@ -111,18 +94,120 @@
 
   // 课堂工具箱静态资源的缓存版本号。改过 static/classtool 下的页面后递增此值，
   // 浏览器就会重新拉取，而不是继续用本地缓存。
-  const CLASSTOOL_VERSION = '20261203'
+  const CLASSTOOL_VERSION = '20261226'
 
   export default {
     components: {
       login,
       register
     },
+    data () {
+      return {
+        hiddenNames: [],
+        navResizeTimer: null,
+        overflowOpen: false,
+        overflowSubOpen: ''
+      }
+    },
     mounted () {
       this.getProfile()
+      this.$nextTick(() => this.layoutNav())
+      window.addEventListener('resize', this.onNavResize)
+      document.addEventListener('click', this.closeOverflow)
+    },
+    beforeDestroy () {
+      window.removeEventListener('resize', this.onNavResize)
+      document.removeEventListener('click', this.closeOverflow)
+      if (this.navResizeTimer) {
+        clearTimeout(this.navResizeTimer)
+        this.navResizeTimer = null
+      }
+    },
+    watch: {
+      'user.username' () {
+        this.$nextTick(() => this.layoutNav())
+      },
+      isAuthenticated () {
+        this.$nextTick(() => this.layoutNav())
+      },
+      'website.website_name' () {
+        this.$nextTick(() => this.layoutNav())
+      }
     },
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),
+      onNavResize () {
+        if (this.navResizeTimer) clearTimeout(this.navResizeTimer)
+        this.navResizeTimer = setTimeout(() => {
+          this.navResizeTimer = null
+          this.layoutNav()
+        }, 60)
+      },
+      // 单行导航：宽度足够时显示全部菜单；放不下的菜单项收进右侧“...”下拉
+      layoutNav () {
+        // 先全部显示再测量自然宽度，随后把放不下的项隐藏
+        this.hiddenNames = []
+        this.$nextTick(() => {
+          const menu = this.$el.querySelector('.oj-menu')
+          if (!menu) return
+          const itemEls = Array.prototype.slice.call(menu.querySelectorAll('[data-nav-key]'))
+          if (!itemEls.length) return
+          const logoEl = menu.querySelector('.logo')
+          const rightEl = menu.querySelector('.drop-menu') || menu.querySelector('.btn-menu')
+          const menuWidth = menu.clientWidth
+          const logoWidth = logoEl ? logoEl.getBoundingClientRect().width : 0
+          const rightWidth = rightEl ? rightEl.getBoundingClientRect().width : 0
+          const items = itemEls.map(el => ({
+            name: el.getAttribute('data-nav-key'),
+            width: el.getBoundingClientRect().width
+          }))
+          const totalItemsWidth = items.reduce((sum, item) => sum + item.width, 0)
+          if (logoWidth + totalItemsWidth + rightWidth <= menuWidth) {
+            return
+          }
+          // 预留“...”按钮宽度（按钮自身带 margin）
+          const OVERFLOW_WIDTH = 48
+          const available = menuWidth - logoWidth - rightWidth - OVERFLOW_WIDTH
+          let used = 0
+          let overflowStarted = false
+          const hidden = []
+          items.forEach(item => {
+            if (!overflowStarted && used + item.width <= available) {
+              used += item.width
+            } else {
+              overflowStarted = true
+              hidden.push(item.name)
+            }
+          })
+          this.hiddenNames = hidden
+          if (!hidden.length) this.closeOverflow()
+        })
+      },
+      isNavHidden (name) {
+        return this.hiddenNames.indexOf(name) !== -1
+      },
+      isNavActive (item) {
+        return item.name === this.activeMenu ||
+          (item.children || []).some(child => child.name === this.activeMenu)
+      },
+      toggleOverflow () {
+        this.overflowOpen = !this.overflowOpen
+        this.overflowSubOpen = ''
+      },
+      closeOverflow () {
+        this.overflowOpen = false
+        this.overflowSubOpen = ''
+      },
+      openOverflowSub (name) {
+        this.overflowSubOpen = name
+      },
+      closeOverflowSub () {
+        this.overflowSubOpen = ''
+      },
+      selectOverflowItem (name) {
+        this.closeOverflow()
+        this.handleRoute(name)
+      },
       handleRoute (route) {
         // 算法动画与教师工具是 SPA 之外的原生页面，直接在当前页打开；
         // 工具箱入口带版本号，避免浏览器沿用旧缓存（旧缓存曾导致工具页跳外站的问题修不好）。
@@ -145,6 +230,38 @@
     },
     computed: {
       ...mapGetters(['website', 'modalStatus', 'user', 'isAuthenticated', 'isAdminRole']),
+      navItems () {
+        const t = this.$t
+        return [
+          {name: '/', label: t('m.Home'), icon: 'home'},
+          {name: '/problem', label: t('m.NavProblems'), icon: 'ios-keypad'},
+          {name: '/contest', label: t('m.Contests'), icon: 'trophy'},
+          {name: '/exam', label: '试卷', icon: 'ios-paper'},
+          {name: '/class', label: t('m.Classes'), icon: 'ios-people'},
+          // 当前 iView 版本的 ios-list-box 没有字形（渲染为空白），改用 ios-albums
+          {name: '/exercise-center', label: '题单', icon: 'ios-albums'},
+          {name: '/article', label: '文章', icon: 'ios-bookmarks'},
+          {name: '/status', label: t('m.NavStatus'), icon: 'ios-pulse-strong'},
+          {name: 'rank', label: t('m.Rank'), icon: 'podium', children: [
+            {name: '/acm-rank', label: t('m.ACM_Rank')},
+            {name: '/oi-rank', label: t('m.OI_Rank')}
+          ]},
+          {name: '/anim/animations/?v=20261203b', label: '算法动画', icon: 'ios-film'},
+          {name: '/static/classtool/', label: '教师工具', icon: 'ios-briefcase'},
+          {name: 'about', label: t('m.About'), icon: 'information-circled', children: [
+            {name: '/about', label: t('m.Judger')},
+            {name: '/FAQ', label: t('m.FAQ')}
+          ]}
+        ]
+      },
+      overflowNavItems () {
+        return this.navItems.filter(item => this.isNavHidden(item.name))
+      },
+      hiddenNavActive () {
+        return this.overflowNavItems.some(item =>
+          item.name === this.activeMenu ||
+          (item.children || []).some(child => child.name === this.activeMenu))
+      },
       // 跟随路由变化
       activeMenu () {
         const route = this.$route
@@ -177,7 +294,8 @@
 <style lang="less" scoped>
   #header {
     min-width: 300px;
-    position: fixed;
+    // 占据文档流高度并吸顶
+    position: sticky;
     top: 0;
     left: 0;
     height: auto;
@@ -187,29 +305,166 @@
     box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.1);
     .oj-menu {
       background: #fdfdfd;
+      // 导航始终保持单行，放不下的菜单项由 JS 收进“...”下拉
+      display: flex !important;
+      flex-wrap: nowrap;
+      align-items: center;
+      height: 56px !important;
+      line-height: 56px !important;
+      white-space: nowrap !important;
+      padding: 0 !important;
+      &:after {
+        display: none !important;
+      }
+      /deep/ .ivu-menu-item,
+      /deep/ .ivu-menu-submenu {
+        float: none !important;
+        flex: none;
+        height: 56px !important;
+        line-height: 56px !important;
+        padding: 0 16px !important;
+      }
+      /deep/ .ivu-menu-submenu-title {
+        height: 56px !important;
+        line-height: 56px !important;
+        padding: 0 16px !important;
+      }
+      /deep/ .nav-item-hidden {
+        display: none !important;
+      }
+    }
+
+    .nav-overflow-drop {
+      flex: none;
+      margin-right: 4px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      position: relative;
+      .nav-overflow-btn {
+        padding: 0 8px;
+        height: 56px;
+        line-height: 52px;
+        font-size: 22px;
+        font-weight: 700;
+        font-family: inherit;
+        letter-spacing: 1px;
+        cursor: pointer;
+        color: #515a6e;
+        background: transparent;
+        border: none;
+      }
+      &.active .nav-overflow-btn,
+      &:hover .nav-overflow-btn {
+        color: #2d8cf0;
+      }
+      .nav-overflow-panel {
+        position: absolute;
+        top: 56px;
+        right: 0;
+        min-width: 150px;
+        padding: 6px 0;
+        background: #fff;
+        border-radius: 4px;
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+        z-index: 1001;
+      }
+      .nav-overflow-list,
+      .nav-overflow-sublist {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .nav-overflow-item {
+        position: relative;
+      }
+      .nav-overflow-label {
+        display: flex;
+        align-items: center;
+        height: 36px;
+        line-height: 36px;
+        padding: 0 16px;
+        font-size: 14px;
+        color: #515a6e;
+        cursor: pointer;
+        white-space: nowrap;
+        /deep/ .ivu-icon {
+          margin-right: 6px;
+          font-size: 16px;
+        }
+      }
+      .nav-overflow-label:hover,
+      .nav-overflow-subitem:hover {
+        background: #f3f3f3;
+        color: #2d8cf0;
+      }
+      .nav-overflow-item.active > .nav-overflow-label,
+      .nav-overflow-subitem.active {
+        color: #2d8cf0;
+      }
+      .nav-overflow-arrow {
+        margin-left: 18px;
+        margin-right: 0 !important;
+        font-size: 18px !important;
+        line-height: 1;
+        color: #80848f;
+      }
+      .nav-overflow-sublist {
+        position: absolute;
+        top: -6px;
+        right: 100%;
+        min-width: 130px;
+        padding: 6px 0;
+        background: #fff;
+        border-radius: 4px;
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+        // 子菜单浮层与父项之间留一点缝隙，但鼠标滑过时不能断开
+        margin-right: 2px;
+        z-index: 1002;
+      }
+      .nav-overflow-subitem {
+        height: 36px;
+        line-height: 36px;
+        padding: 0 16px;
+        font-size: 14px;
+        color: #515a6e;
+        cursor: pointer;
+        white-space: nowrap;
+      }
     }
 
     .logo {
-      margin-left: 2%;
-      margin-right: 2%;
+      margin-left: 20px;
+      margin-right: 16px;
       font-size: 20px;
-      float: left;
-      line-height: 60px;
+      float: none !important;
+      line-height: 56px;
+      flex: none;
     }
 
     .drop-menu {
-      float: right;
-      margin-right: 30px;
-      position: absolute;
-      right: 10px;
+      float: none !important;
+      margin-left: auto;
+      margin-right: 20px;
+      position: static !important;
+      right: auto;
+      flex: none;
+      height: 56px;
+      display: flex;
+      align-items: center;
       &-title {
         font-size: 18px;
       }
     }
     .btn-menu {
       font-size: 16px;
-      float: right;
-      margin-right: 10px;
+      float: none !important;
+      margin-left: auto;
+      margin-right: 16px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      height: 56px;
     }
   }
 

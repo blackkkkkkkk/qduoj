@@ -17,7 +17,7 @@
   window.__ojNavReady = true
 
   // 与 NavBar.vue 中的 CLASSTOOL_VERSION 保持一致
-  var CLASSTOOL_URL = '/static/classtool/index.html?v=20261203'
+  var CLASSTOOL_URL = '/static/classtool/index.html?v=20261226'
   // 算法动画的 HTML 早期被浏览器按 7 天缓存存过，改版后不换 URL 就看不到新页面
   var ANIM_URL = '/anim/animations/?v=20261203b'
 
