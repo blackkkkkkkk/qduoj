@@ -55,6 +55,7 @@ import iviewLocale from 'iview/src/locale'
 import 'iview/dist/styles/iview.css'
 
 import Panel from '@oj/components/Panel.vue'
+import UserTitle from '@oj/components/UserTitle.vue'
 import VerticalMenu from '@oj/components/verticalMenu/verticalMenu.vue'
 import VerticalMenuItem from '@oj/components/verticalMenu/verticalMenu-item.vue'
 import '@/styles/index.less'
@@ -148,6 +149,7 @@ Vue.component('ECharts', ECharts)
 Vue.component(VerticalMenu.name, VerticalMenu)
 Vue.component(VerticalMenuItem.name, VerticalMenuItem)
 Vue.component(Panel.name, Panel)
+Vue.component(UserTitle.name, UserTitle)
 
 // 注册全局消息提示
 Vue.prototype.$Message.config({
@@ -156,6 +158,12 @@ Vue.prototype.$Message.config({
 Vue.prototype.$error = (s) => Vue.prototype.$Message.error(s)
 Vue.prototype.$info = (s) => Vue.prototype.$Message.info(s)
 Vue.prototype.$success = (s) => Vue.prototype.$Message.success(s)
+// 纯文本场景（确认弹窗、输入框占位符等）展示“用户名 + 称号名称”
+Vue.prototype.$usernameWithTitle = (username) => {
+  const titleMap = store.state.userTitleMap || {}
+  const title = titleMap[username]
+  return title ? username + ' [' + title.name + ']' : username
+}
 
 
 // 兜底：若入口页引用了已被删除的 chunk（旧 HTML + 新部署），自动强刷一次

@@ -80,7 +80,7 @@
     <Modal v-model="detailVisible" :title="detail.title" width="820">
       <p class="detail-desc">{{ detail.description }}</p>
       <p class="detail-meta">
-        创建人：{{ detail.created_by && detail.created_by.username }}
+        创建人：{{ detail.created_by && detail.created_by.username }}<user-title v-if="detail.created_by" :username="detail.created_by.username"></user-title>
         · 题数：{{ (detail.problems || []).length }}
         · 类型：{{ detail.category === 'official' ? '官方题单' : '老师推荐' }}
       </p>
@@ -138,7 +138,10 @@
           }, params.row.visible ? '公开' : '私有')},
           {title: '题数', width: 80, render: (h, params) => h('span', params.row.problem_count)},
           {title: '创建时间', width: 130, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
-          {title: '创建人', width: 120, render: (h, params) => h('span', params.row.created_by && params.row.created_by.username)},
+          {title: '创建人', width: 170, render: (h, params) => params.row.created_by ? h('span', [
+            params.row.created_by.username,
+            h('UserTitle', {props: {username: params.row.created_by.username}})
+          ]) : h('span', '')},
           {title: '操作', width: 300, render: (h, params) => h('div', [
             this.canManage ? h('Button', {
               props: {size: 'small', type: 'primary', ghost: true},

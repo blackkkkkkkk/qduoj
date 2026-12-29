@@ -4,7 +4,7 @@
       <div slot="title" class="header">
         <span class="title">{{ solution.title }}</span>
         <span class="meta">
-          {{ solution.author.username }}<span v-if="solution.author.real_name">（{{ solution.author.real_name }}）</span>
+          {{ solution.author.username }}<user-title :username="solution.author.username"></user-title><span v-if="solution.author.real_name">（{{ solution.author.real_name }}）</span>
           · {{ formatTime(solution.create_time) }}
         </span>
       </div>
@@ -35,7 +35,7 @@
       <div v-for="comment in comments" :key="comment.id" class="comment-item">
         <div class="comment-head">
           <span class="comment-user">
-            {{ comment.username }}<span v-if="comment.real_name">（{{ comment.real_name }}）</span>
+            {{ comment.username }}<user-title :username="comment.username"></user-title><span v-if="comment.real_name">（{{ comment.real_name }}）</span>
           </span>
           <span class="comment-time">{{ formatTime(comment.create_time) }}</span>
           <a v-if="comment.can_delete" class="comment-delete" @click="removeComment(comment)">删除</a>

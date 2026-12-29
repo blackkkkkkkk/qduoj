@@ -38,9 +38,10 @@
     },
     mounted () {
       this.getWebsiteConfig()
+      this.getUserTitleMap()
     },
     methods: {
-      ...mapActions(['getWebsiteConfig', 'changeDomTitle'])
+      ...mapActions(['getWebsiteConfig', 'getUserTitleMap', 'changeDomTitle'])
     },
     computed: {
       ...mapState(['website'])

@@ -49,7 +49,10 @@
         unlockVisible: false,
         unlockStudents: [],
         unlockColumns: [
-          {title: '学生', key: 'username'},
+          {title: '学生', render: (h, params) => h('span', [
+            params.row.username,
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '提交次数', width: 100, key: 'count'},
           {title: '状态', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.unlocked ? 'green' : 'orange'}
@@ -63,7 +66,10 @@
         submissions: [],
         submissionPaper: {},
         submissionColumns: [
-          {title: '学生', key: 'username'},
+          {title: '学生', render: (h, params) => h('span', [
+            params.row.username,
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '得分', width: 90, key: 'score'},
           {title: '提交次数', width: 90, key: 'count'},
           {title: '提交时间', width: 170, render: (h, params) => h('span', new Date(params.row.create_time).toLocaleString())},

@@ -67,7 +67,7 @@
             title: this.$i18n.t('m.Username'),
             align: 'center',
             render: (h, {row}) => {
-              return h('a', {
+              return h('span', [h('a', {
                 style: {
                   display: 'inline-block',
                   'max-width': '150px'
@@ -80,7 +80,7 @@
                     })
                   }
                 }
-              }, row.username)
+              }, row.username), h('UserTitle', {props: {username: row.username}})])
             }
           },
           {

@@ -8,8 +8,20 @@
         </div>
         <div class="article-meta">
           <Tag color="blue">{{ article.category }}</Tag>
-          <span>{{ article.created_by }}</span>
+          <span>{{ article.created_by }}<user-title :username="article.created_by"></user-title></span>
           <span>{{ article.create_time }}</span>
+        </div>
+
+        <div v-if="isOwnArticle && article.visible === false" class="private-notice">
+          <Icon type="ios-lock-outline"></Icon>
+          <span v-if="isAdminRole">该笔记仅自己可见，可在后台「文章管理」中修改公开状态。</span>
+          <span v-else-if="article.public_request_status === 'pending'">该笔记仅自己可见，公开申请正在审核中，请耐心等待管理员审核。</span>
+          <span v-else-if="article.public_request_status === 'rejected'">该笔记仅自己可见，上次公开申请未通过，可重新申请。</span>
+          <span v-else>该笔记仅自己可见，尚未公开。</span>
+          <Button v-if="!isAdminRole && article.public_request_status !== 'pending'" size="small" type="primary"
+                  :loading="requesting" @click="requestPublic">
+            {{ article.public_request_status === 'rejected' ? '重新申请公开' : '申请公开' }}
+          </Button>
         </div>
 
         <div class="article-content markdown-body" v-html="formattedContent"></div>
@@ -21,6 +33,9 @@
           <Button :type="article.favorited ? 'warning' : 'default'" style="margin-left: 8px"
                   @click="toggleFavorite">
             ⭐ 收藏 {{ article.favorite_count || 0 }}
+          </Button>
+          <Button v-if="isOwnArticle" type="primary" style="margin-left: 8px" @click="editArticle">
+            编辑
           </Button>
         </div>
 
@@ -35,7 +50,7 @@
           <div class="comment-list">
             <div v-for="item in comments" :key="item.id" class="comment-item">
               <div class="comment-head">
-                <b>{{ item.username }}</b>
+                <b>{{ item.username }}</b><user-title :username="item.username"></user-title>
                 <span>{{ item.create_time }}</span>
                 <a v-if="canDelete(item)" class="comment-delete" @click="deleteComment(item)">删除</a>
               </div>
@@ -60,7 +75,8 @@
         article: {},
         comments: [],
         commentText: '',
-        commentLoading: false
+        commentLoading: false,
+        requesting: false
       }
     },
     computed: {
@@ -70,6 +86,13 @@
         // - 以 HTML 标签开头的内容原样渲染
         // - Markdown / 纯文本内容会被渲染，且保留换行、转义防注入
         return renderMarkdown(c)
+      },
+      isOwnArticle () {
+        const user = this.$store.getters.user || {}
+        return !!user.username && this.article.created_by === user.username
+      },
+      isAdminRole () {
+        return !!this.$store.getters.isAdminRole
       }
     },
     mounted () {
@@ -109,6 +132,21 @@
           this.article.favorited = data.favorited
           this.article.favorite_count = data.favorite_count
         }, () => {})
+      },
+      requestPublic () {
+        this.requesting = true
+        api.requestArticlePublic(this.article.id).then(res => {
+          this.requesting = false
+          const data = res.data.data || {}
+          this.article.public_request_status = data.public_request_status || 'pending'
+          this.$success('公开申请已提交，请等待管理员审核')
+          this.loadArticle()
+        }, () => {
+          this.requesting = false
+        })
+      },
+      editArticle () {
+        this.$router.push({name: 'article-edit', params: {articleID: this.article.id}})
       },
       canDelete (item) {
         const user = this.$store.getters.user || {}
@@ -173,6 +211,25 @@
     line-height: 1.8;
     /deep/ img {
       max-width: 100%;
+    }
+  }
+  .private-notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border: 1px solid #ffe0b2;
+    border-radius: 6px;
+    background: #fff8e6;
+    color: #b26a00;
+    font-size: 13px;
+    .ivu-icon {
+      font-size: 17px;
+    }
+    button {
+      margin-left: auto;
     }
   }
   .article-actions {

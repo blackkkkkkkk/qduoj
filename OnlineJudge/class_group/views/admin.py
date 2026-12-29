@@ -13,6 +13,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.timezone import now
 
 from account.decorators import admin_role_required
+from account.notifications import notify_article_public_result
 from utils.api import APIView, validate_serializer
 
 from ..models import (BrainGameQuestion,
@@ -487,6 +488,9 @@ class AdminArticleAPI(APIView):
     @admin_role_required
     def get(self, request):
         articles = Article.objects.all()
+        public_request = request.GET.get("public_request")
+        if public_request:
+            articles = articles.filter(public_request_status=public_request)
         article_id = request.GET.get("id")
         if article_id:
             article = articles.filter(id=article_id).first()
@@ -522,6 +526,9 @@ class AdminArticleAPI(APIView):
         for field in ("title", "content", "category", "visible", "pinned"):
             if field in request.data:
                 setattr(article, field, request.data[field])
+        if "visible" in request.data and bool(request.data["visible"]) and article.public_request_status == "pending":
+            article.public_request_status = "approved"
+            article.public_review_time = now()
         article.save()
         cache.delete_pattern("article_list:*")
         return self.success()
@@ -534,6 +541,39 @@ class AdminArticleAPI(APIView):
         article.delete()
         cache.delete_pattern("article_list:*")
         return self.success()
+
+
+class AdminArticlePublicReviewAPI(APIView):
+    """管理员审核学生笔记的公开申请：通过后笔记变为公开，拒绝则保持仅自己可见。"""
+
+    @admin_role_required
+    def post(self, request):
+        article = Article.objects.filter(id=request.data.get("id")).first()
+        if not article:
+            return self.error("Article does not exist")
+        if article.public_request_status != "pending":
+            return self.error("该笔记没有待审核的公开申请")
+        action = request.data.get("action")
+        if action == "approve":
+            article.visible = True
+            article.public_request_status = "approved"
+        elif action == "reject":
+            article.visible = False
+            article.public_request_status = "rejected"
+        else:
+            return self.error("Invalid action")
+        article.public_review_time = now()
+        article.save(update_fields=["visible", "public_request_status", "public_review_time"])
+        try:
+            notify_article_public_result(article, action == "approve")
+        except Exception:
+            pass
+        cache.delete_pattern("article_list:*")
+        return self.success({
+            "id": article.id,
+            "visible": article.visible,
+            "public_request_status": article.public_request_status,
+        })
 
 
 class AdminExamAPI(APIView):

@@ -573,3 +573,53 @@ class AISettingsAPI(APIView):
                 profile.ai_api_key = key
         profile.save(update_fields=["ai_api_key", "ai_default_model"])
         return self.success(self._serialize(profile))
+
+
+class UserTitleMapAPI(APIView):
+    """公开的用户称号映射：username -> 称号定义，供用户端在各处用户名后显示称号。"""
+
+    def get(self, request):
+        profiles = UserProfile.objects.filter(title__isnull=False).select_related("user", "title")
+        titles = {}
+        users = {}
+        for profile in profiles:
+            title = profile.title
+            if not title:
+                continue
+            titles[str(title.id)] = {"id": title.id, "name": title.name, "icon": title.icon,
+                                     "bg_color": title.bg_color or "#101c2e"}
+            users[profile.user.username] = title.id
+        return self.success({"titles": titles, "users": users})
+
+
+class NotificationAPI(APIView):
+    """当前登录用户的消息通知：列表、未读数、标记已读/全部已读。"""
+
+    @login_required
+    def get(self, request):
+        qs = request.user.notifications.all()
+        unread_count = qs.filter(is_read=False).count()
+        results = [{
+            "id": item.id,
+            "kind": item.kind,
+            "title": item.title,
+            "content": item.content,
+            "link": item.link,
+            "is_read": item.is_read,
+            "create_time": item.create_time.isoformat() if item.create_time else None,
+        } for item in qs[:50]]
+        return self.success({"results": results, "unread_count": unread_count})
+
+    @login_required
+    def post(self, request):
+        if request.data.get("all"):
+            request.user.notifications.filter(is_read=False).update(is_read=True)
+        else:
+            notification = request.user.notifications.filter(id=request.data.get("id")).first()
+            if not notification:
+                return self.error("通知不存在")
+            if not notification.is_read:
+                notification.is_read = True
+                notification.save(update_fields=["is_read"])
+        unread_count = request.user.notifications.filter(is_read=False).count()
+        return self.success({"unread_count": unread_count})

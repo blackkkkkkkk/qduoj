@@ -97,6 +97,21 @@ export default {
       data
     })
   },
+  getTitleList () {
+    return ajax('admin/user_title', 'get')
+  },
+  createTitle (data) {
+    return ajax('admin/user_title', 'post', {data})
+  },
+  updateTitle (data) {
+    return ajax('admin/user_title', 'put', {data})
+  },
+  deleteTitle (id) {
+    return ajax('admin/user_title', 'delete', {params: {id}})
+  },
+  assignTitle (data) {
+    return ajax('admin/user_title/assign', 'post', {data})
+  },
   getLanguages () {
     return ajax('languages', 'get')
   },
@@ -331,6 +346,9 @@ export default {
   },
   updateArticle (data) {
     return ajax('admin/article', 'put', {data})
+  },
+  reviewArticlePublic (data) {
+    return ajax('admin/article/public_review', 'post', {data})
   },
   deleteArticle (id) {
     return ajax('admin/article', 'delete', {params: {id}})

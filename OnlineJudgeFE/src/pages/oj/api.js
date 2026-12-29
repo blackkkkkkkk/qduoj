@@ -13,6 +13,18 @@ export default {
       params
     })
   },
+  getUserTitleMap () {
+    return ajax('user_title_map', 'get')
+  },
+  getNotifications () {
+    return ajax('notifications', 'get')
+  },
+  readNotification (id) {
+    return ajax('notifications', 'post', {data: {id}})
+  },
+  readAllNotifications () {
+    return ajax('notifications', 'post', {data: {all: true}})
+  },
   getAnnouncementList (offset, limit) {
     let params = {
       offset: offset,
@@ -527,7 +539,13 @@ export default {
     return ajax('article/comments', 'post', {data: {article_id: articleId, content}})
   },
   createArticle (data) {
-    return ajax('admin/article', 'post', {data})
+    return ajax('article/publish', 'post', {data})
+  },
+  updateOwnArticle (data) {
+    return ajax('article/publish', 'put', {data})
+  },
+  requestArticlePublic (articleId) {
+    return ajax('article/public_request', 'post', {data: {article_id: articleId}})
   },
   getArticleCategories () {
     return ajax('article_categories', 'get')

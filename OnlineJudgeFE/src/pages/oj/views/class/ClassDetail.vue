@@ -75,7 +75,7 @@
           <p v-if="inviteResult.failed.length">
             失败：
             <span v-for="item in inviteResult.failed" :key="item.username" class="failed">
-              {{ item.username }}（{{ item.reason }}）
+              {{ item.username }}<user-title :username="item.username"></user-title>（{{ item.reason }}）
             </span>
           </p>
         </div>
@@ -203,7 +203,10 @@
           {title: '题目数', key: 'problem_count', width: 90}
         ],
         memberColumns: [
-          {title: '用户名', key: 'username'},
+          {title: '用户名', render: (h, params) => h('span', [
+            params.row.username,
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '姓名', key: 'real_name'},
           {title: '角色', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.is_teacher ? 'blue' : 'green'}
@@ -236,7 +239,10 @@
         ],
         invitations: [],
         invitationColumns: [
-          {title: '用户名', key: 'username'},
+          {title: '用户名', render: (h, params) => h('span', [
+            params.row.username,
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '姓名', key: 'real_name'},
           {title: '邀请时间', width: 180, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
           {title: '操作', width: 120, render: (h, params) => h('Button', {
@@ -308,7 +314,7 @@
       cancelInvitation (row) {
         this.$Modal.confirm({
           title: '撤销邀请',
-          content: `确定撤销对 ${row.username} 的邀请？`,
+          content: `确定撤销对 ${this.$usernameWithTitle(row.username)} 的邀请？`,
           onOk: () => {
             api.cancelClassInvitation(row.id).then(() => {
               this.loadInvitations()
@@ -463,7 +469,7 @@
       removeMember (row) {
         this.$Modal.confirm({
           title: '移除成员',
-          content: `确定把 ${row.username} 移出班级？`,
+          content: `确定把 ${this.$usernameWithTitle(row.username)} 移出班级？`,
           onOk: () => {
             api.removeClassMember(this.classInfo.id, row.user_id).then(() => {
               this.loadMembers()

@@ -160,7 +160,7 @@
           </li>
           <li>
             <p>{{$t('m.Created')}}</p>
-            <p>{{problem.created_by.username}}</p></li>
+            <p>{{problem.created_by.username}}<user-title :username="problem.created_by.username"></user-title></p></li>
           <li v-if="problem.difficulty">
             <p>{{$t('m.Level')}}</p>
             <p>{{problem.difficulty}}</p></li>

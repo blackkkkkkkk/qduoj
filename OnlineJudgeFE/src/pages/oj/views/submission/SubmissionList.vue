@@ -187,8 +187,9 @@
           {
             title: this.$i18n.t('m.Author'),
             align: 'center',
+            width: 210,
             render: (h, params) => {
-              return h('a', {
+              return h('span', {style: {whiteSpace: 'nowrap'}}, [h('a', {
                 style: {
                   'display': 'inline-block',
                   'max-width': '150px'
@@ -202,7 +203,7 @@
                       })
                   }
                 }
-              }, params.row.username)
+              }, params.row.username), h('UserTitle', {props: {username: params.row.username}})])
             }
           }
         ],
@@ -231,9 +232,11 @@
           {
             title: '用户',
             align: 'center',
-            width: 140,
-            render: (h, params) => h('span',
-              params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))
+            width: 210,
+            render: (h, params) => h('span', [
+              params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''),
+              h('UserTitle', {props: {username: params.row.username}})
+            ])
           },
           {
             title: '试卷',

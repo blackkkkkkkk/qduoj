@@ -104,7 +104,10 @@
         submissions: [],
         submissionPaper: {},
         submissionColumns: [
-          {title: '学生', key: 'username'},
+          {title: '学生', render: (h, params) => h('span', [
+            params.row.username,
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '得分', width: 90, key: 'score'},
           {title: '提交时间', width: 170, render: (h, params) => h('span', new Date(params.row.create_time).toLocaleString())},
           {title: '状态', width: 100, render: (h, params) => h('Tag', {
@@ -162,7 +165,10 @@
           {
             title: this.$i18n.t('m.Creator'),
             render: (h, data) => {
-              return h('span', data.row.created_by.username)
+              return h('span', [
+                data.row.created_by.username,
+                h('UserTitle', {props: {username: data.row.created_by.username}})
+              ])
             }
           }
         ]

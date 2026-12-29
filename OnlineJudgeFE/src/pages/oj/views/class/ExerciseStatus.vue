@@ -33,7 +33,7 @@
         <p class="pd-score">
           得分：<b>{{ paperDetail.score }}</b> / {{ paperDetail.total_score }}
           <span v-if="paperDetail.username" style="margin-left: 16px; color: #999">
-            用户：{{ paperDetail.username }}
+            用户：{{ paperDetail.username }}<user-title :username="paperDetail.username"></user-title>
           </span>
         </p>
         <div v-for="(item, index) in paperDetail.items" :key="item.id" class="pd-item">
@@ -61,7 +61,7 @@
       <div v-if="detail" class="detail-body">
         <p class="detail-meta">
           <span>运行 ID：{{ detail.id }}</span>
-          <span>作者：{{ detail.username }}</span>
+          <span>作者：{{ detail.username }}<user-title :username="detail.username"></user-title></span>
           <span>题目：{{ detail.problem__id }} · {{ detail.problem_title }}</span>
           <span>语言：{{ detail.language }}</span>
           <span>结果：{{ resultText(detail.result) }}</span>
@@ -207,8 +207,10 @@
       paperColumnList () {
         return [
           {title: '提交时间', width: 170, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
-          {title: '用户', width: 150, render: (h, params) => h('span',
-            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))},
+          {title: '用户', width: 220, render: (h, params) => h('span', [
+            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''),
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '试卷', render: (h, params) => h('span', params.row.title)},
           {title: '得分', width: 120, render: (h, params) => h('span',
             params.row.score + ' / ' + params.row.total_score)},
@@ -252,8 +254,10 @@
       buildColumns () {
         const columns = [
           {title: '运行 ID', key: 'id', width: 150},
-          {title: '作者', width: 130, render: (h, params) => h('span',
-            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))},
+          {title: '作者', width: 220, render: (h, params) => h('span', [
+            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''),
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '问题', render: (h, params) => h('span',
             params.row.problem__id + ' · ' + params.row.problem_title)},
           {title: '测评结果', width: 110, render: (h, params) => h('Tag', {

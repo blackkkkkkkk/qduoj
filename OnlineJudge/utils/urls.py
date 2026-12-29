@@ -1,8 +1,9 @@
 from django.conf.urls import url
 
-from .views import SimditorImageUploadAPIView, SimditorFileUploadAPIView
+from .views import SimditorImageUploadAPIView, SimditorFileUploadAPIView, UploadedImageDeleteAPIView
 
 urlpatterns = [
     url(r"^upload_image/?$", SimditorImageUploadAPIView.as_view(), name="upload_image"),
+    url(r"^upload_image/delete/?$", UploadedImageDeleteAPIView.as_view(), name="upload_image_delete"),
     url(r"^upload_file/?$", SimditorFileUploadAPIView.as_view(), name="upload_file")
 ]

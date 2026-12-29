@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 144" width="128" height="144" role="img" aria-label="极速秒杀称号徽章">
+<title>极速秒杀 · 赤焰</title>
+<defs>
+  <linearGradient id="neon" x1="0" y1="0" x2="0.8" y2="1">
+    <stop offset="0" stop-color="#FFD7BA"/>
+    <stop offset="0.5" stop-color="#FF4D5E"/>
+    <stop offset="1" stop-color="#B0102A"/>
+  </linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFD7BA"/>
+    <stop offset="0.45" stop-color="#FF4D5E"/>
+    <stop offset="0.7" stop-color="#B0102A"/>
+    <stop offset="1" stop-color="#FFD7BA"/>
+  </linearGradient>
+  <radialGradient id="halo">
+    <stop offset="0" stop-color="#FF4D5E" stop-opacity="0.52"/>
+    <stop offset="0.6" stop-color="#FF4D5E" stop-opacity="0.16"/>
+    <stop offset="1" stop-color="#FF4D5E" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+    <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.28"/>
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+  </linearGradient>
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="2.8" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="bigGlow" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="5" result="blur"/>
+    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <clipPath id="shieldClip"><path d="M64,18 L98,29 L103,41 L98,77 L64,122 L30,77 L25,41 L30,29 Z"/></clipPath>
+</defs>
+<circle cx="64" cy="70" r="58" fill="url(#halo)">
+  <animate attributeName="opacity" values="0.55;1;0.55" dur="3.60s" repeatCount="indefinite"/>
+</circle>
+<g>
+  <animateTransform attributeName="transform" type="rotate" from="0 64 70" to="360 64 70" dur="24s" repeatCount="indefinite"/>
+  <circle cx="64" cy="70" r="56" fill="none" stroke="#FF4D5E" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="5 13" filter="url(#glow)"/>
+  <circle cx="64" cy="14" r="2.2" fill="#FFD7BA" filter="url(#glow)"/>
+</g>
+<g>
+  <animateTransform attributeName="transform" type="rotate" from="360 64 70" to="0 64 70" dur="36.0s" repeatCount="indefinite"/>
+  <circle cx="64" cy="70" r="61" fill="none" stroke="#FF4D5E" stroke-opacity="0.28" stroke-width="0.9" stroke-dasharray="2 18"/>
+</g>
+<path d="M7,20 L7,7 L20,7 M108,7 L121,7 L121,20 M7,124 L7,137 L20,137 M108,137 L121,137 L121,124" fill="none" stroke="#FF4D5E" stroke-opacity="0.45" stroke-width="1.4" stroke-linecap="square"/>
+<path d="M64,8 L106,22 L112,38 L106,80 L64,134 L22,80 L16,38 L22,22 Z" fill="#2C0A10" stroke="url(#edge)" stroke-width="2.8" stroke-linejoin="round" filter="url(#bigGlow)"/>
+<path d="M64,8 L106,22 L112,38 L106,80 L64,134 L22,80 L16,38 L22,22 Z" fill="none" stroke="#FFD7BA" stroke-width="1" stroke-opacity="0.85" stroke-linejoin="round">
+  <animate attributeName="stroke-opacity" values="0.55;1;0.55" dur="3.60s" repeatCount="indefinite"/>
+</path>
+<path d="M64,18 L98,29 L103,41 L98,77 L64,122 L30,77 L25,41 L30,29 Z" fill="none" stroke="#FF4D5E" stroke-opacity="0.5" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="M26,44 L30,44 M98,44 L102,44 M64,134 L64,126" stroke="#FF4D5E" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+<g clip-path="url(#shieldClip)">
+  <rect x="-90" y="0" width="46" height="144" fill="url(#sweep)" transform="skewX(-18)">
+    <animateTransform attributeName="transform" type="translate" from="-40 0" to="290 0" dur="4.4s" begin="1.80s" repeatCount="indefinite" additive="sum"/>
+  </rect>
+</g>
+<g transform="translate(64,64)" filter="url(#glow)">
+<path d="M0,-30 C15,-16 22,-2 17,14 C14,24 7,30 0,30 C-7,30 -14,24 -17,14 C-22,-2 -15,-16 0,-30 Z" fill="url(#neon)" fill-opacity="0.34" stroke="url(#neon)" stroke-width="2.8"/>
+<path d="M3,-16 L-8,4 L1,4 L-3,22 L10,-3 L1,-3 Z" fill="url(#neon)" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="0.8"/>
+</g>
+<path d="M47.0,103.5 L49.7,107 L47.0,110.5 L44.3,107 Z" fill="#FFD7BA" filter="url(#glow)"/>
+<path d="M55.5,103.5 L58.2,107 L55.5,110.5 L52.8,107 Z" fill="#FFD7BA" filter="url(#glow)"/>
+<path d="M64.0,103.5 L66.7,107 L64.0,110.5 L61.3,107 Z" fill="#FFD7BA" filter="url(#glow)"/>
+<path d="M72.5,103.5 L75.2,107 L72.5,110.5 L69.8,107 Z" fill="#FFD7BA" filter="url(#glow)"/>
+<path d="M81.0,103.5 L83.7,107 L81.0,110.5 L78.3,107 Z" fill="#FFD7BA" filter="url(#glow)"/>
+<path d="M10,14.4 L11.152000000000001,16.848 L13.6,18 L11.152000000000001,19.152 L10,21.6 L8.847999999999999,19.152 L6.4,18 L8.847999999999999,16.848 Z" fill="#FFD7BA" filter="url(#glow)"><animate attributeName="opacity" values="0.15;1;0.15" dur="2.4s" begin="1.0s" repeatCount="indefinite"/></path>
+<path d="M118,27.0 L118.96,29.04 L121.0,30 L118.96,30.96 L118,33.0 L117.04,30.96 L115.0,30 L117.04,29.04 Z" fill="#FFD7BA" filter="url(#glow)"><animate attributeName="opacity" values="0.15;1;0.15" dur="3.1s" begin="1.7000000000000002s" repeatCount="indefinite"/></path>
+<path d="M20,115.2 L20.896,117.104 L22.8,118 L20.896,118.896 L20,120.8 L19.104,118.896 L17.2,118 L19.104,117.104 Z" fill="#FFD7BA" filter="url(#glow)"><animate attributeName="opacity" values="0.15;1;0.15" dur="2.7s" begin="2.2s" repeatCount="indefinite"/></path>
+<path d="M112,108.6 L113.088,110.912 L115.4,112 L113.088,113.088 L112,115.4 L110.912,113.088 L108.6,112 L110.912,110.912 Z" fill="#FFD7BA" filter="url(#glow)"><animate attributeName="opacity" values="0.15;1;0.15" dur="2.9s" begin="1.3s" repeatCount="indefinite"/></path>
+</svg>

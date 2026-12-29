@@ -60,9 +60,11 @@
             style: {color: '#2d8cf0'},
             on: {click: () => this.goSolution(params.row)}
           }, params.row.title)},
-          {title: '作者', width: 150, render: (h, params) => h('span',
+          {title: '作者', width: 210, render: (h, params) => h('span', [
             params.row.author.username +
-            (params.row.author.real_name ? '（' + params.row.author.real_name + '）' : ''))},
+            (params.row.author.real_name ? '（' + params.row.author.real_name + '）' : ''),
+            h('UserTitle', {props: {username: params.row.author.username}})
+          ])},
           {title: '点赞', width: 90, key: 'like_count'},
           {title: '评论', width: 90, key: 'comment_count'},
           {title: '发布时间', width: 170, render: (h, params) => h('span',

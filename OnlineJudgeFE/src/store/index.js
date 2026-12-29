@@ -10,6 +10,7 @@ const debug = process.env.NODE_ENV !== 'production'
 
 const rootState = {
   website: {},
+  userTitleMap: {},
   modalStatus: {
     mode: 'login', // or 'register',
     visible: false
@@ -20,6 +21,9 @@ const rootGetters = {
   'website' (state) {
     return state.website
   },
+  'userTitleMap' (state) {
+    return state.userTitleMap
+  },
   'modalStatus' (state) {
     return state.modalStatus
   }
@@ -28,6 +32,9 @@ const rootGetters = {
 const rootMutations = {
   [types.UPDATE_WEBSITE_CONF] (state, payload) {
     state.website = payload.websiteConfig
+  },
+  [types.UPDATE_USER_TITLE_MAP] (state, payload) {
+    state.userTitleMap = payload.titleMap || {}
   },
   [types.CHANGE_MODAL_STATUS] (state, {mode, visible}) {
     if (mode !== undefined) {
@@ -46,6 +53,22 @@ const rootActions = {
         websiteConfig: res.data.data
       })
     })
+  },
+  getUserTitleMap ({commit}) {
+    return api.getUserTitleMap().then(res => {
+      const data = res.data.data || {}
+      const titles = data.titles || {}
+      const users = data.users || {}
+      const titleMap = {}
+      Object.keys(users).forEach(username => {
+        const title = titles[String(users[username])]
+        if (title) {
+          titleMap[username] = title
+        }
+      })
+      commit(types.UPDATE_USER_TITLE_MAP, {titleMap})
+      return titleMap
+    }, () => ({}))
   },
   changeModalStatus ({commit}, payload) {
     commit(types.CHANGE_MODAL_STATUS, payload)

@@ -10,7 +10,7 @@
         <div class="exam-meta">
           考试时间：{{ formatTime(exam.start_time) }} ~ {{ formatTime(exam.end_time) }}
           <span v-if="exam.duration"> · 限时 {{ exam.duration }} 分钟</span>
-          <span> · 发起人：{{ exam.created_by }}</span>
+          <span> · 发起人：{{ exam.created_by }}<user-title :username="exam.created_by"></user-title></span>
         </div>
         <p class="description markdown-body" v-if="exam.description" v-html="exam.description"></p>
 

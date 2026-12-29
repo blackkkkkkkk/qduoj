@@ -50,14 +50,27 @@ class ImportUserSeralizer(serializers.Serializer):
 
 class UserAdminSerializer(serializers.ModelSerializer):
     real_name = serializers.SerializerMethodField()
+    title_id = serializers.SerializerMethodField()
+    title_info = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "username", "email", "admin_type", "problem_permission", "real_name",
-                  "create_time", "last_login", "two_factor_auth", "open_api", "is_disabled"]
+                  "create_time", "last_login", "two_factor_auth", "open_api", "is_disabled",
+                  "title_id", "title_info"]
 
     def get_real_name(self, obj):
         return obj.userprofile.real_name
+
+    def get_title_id(self, obj):
+        return obj.userprofile.title_id
+
+    def get_title_info(self, obj):
+        title = obj.userprofile.title
+        if not title:
+            return None
+        return {"id": title.id, "name": title.name, "icon": title.icon,
+                "bg_color": title.bg_color or "#101c2e"}
 
 
 class UserSerializer(serializers.ModelSerializer):

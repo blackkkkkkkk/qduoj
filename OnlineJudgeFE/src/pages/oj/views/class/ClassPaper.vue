@@ -323,7 +323,10 @@
         saving: false,
         editForm: {},
         scoreColumns: [
-          {title: '用户名', key: 'username'},
+          {title: '用户名', render: (h, params) => h('span', [
+            params.row.username,
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '姓名', key: 'real_name'},
           {title: '角色', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.role === 'teacher' ? 'blue' : 'green'}

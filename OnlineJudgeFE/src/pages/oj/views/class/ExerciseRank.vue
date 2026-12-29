@@ -31,8 +31,10 @@
       columns () {
         const columns = [
           {title: 'Rank', width: 80, render: (h, params) => h('span', params.row.rank)},
-          {title: 'Who', width: 170, render: (h, params) => h('span',
-            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))},
+          {title: 'Who', width: 220, render: (h, params) => h('span', [
+            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''),
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: 'Score', width: 160, render: (h, params) => {
             if (this.ruleType === 'ACM') {
               return h('span', params.row.solved + ' 题 / 罚时 ' + params.row.total_time)

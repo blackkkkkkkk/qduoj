@@ -23,6 +23,7 @@ import * as Setting from '@oj/views/setting'
 import * as Solution from '@oj/views/solution'
 const ExamList = () => import(/* webpackChunkName: "exam" */ '@oj/views/exam/ExamList.vue')
 const ArticleList = () => import(/* webpackChunkName: "article" */ '@oj/views/article/ArticleList.vue')
+const ArticleEditor = () => import(/* webpackChunkName: "article" */ '@oj/views/article/ArticleEditor.vue')
 const ArticleDetail = () => import(/* webpackChunkName: "article" */ '@oj/views/article/ArticleDetail.vue')
 
 export default [
@@ -129,6 +130,18 @@ export default [
     path: '/article',
     meta: {title: '文章中心'},
     component: ArticleList
+  },
+  {
+    name: 'article-publish',
+    path: '/article/publish',
+    meta: {requiresAuth: true, title: '发布文章'},
+    component: ArticleEditor
+  },
+  {
+    name: 'article-edit',
+    path: '/article/edit/:articleID',
+    meta: {requiresAuth: true, title: '编辑文章'},
+    component: ArticleEditor
   },
   {
     name: 'article-detail',

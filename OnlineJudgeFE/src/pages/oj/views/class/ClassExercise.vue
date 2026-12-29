@@ -153,7 +153,7 @@
                    @touchmove="cancelLongPress"
                    @touchcancel="cancelLongPress">
                 <div class="message-head">
-                  <span class="message-author">{{ msg.username }}</span>
+                  <span class="message-author">{{ msg.username }}<user-title :username="msg.username"></user-title></span>
                   <span v-if="msg.is_teacher" class="message-role">教师</span>
                   <span class="message-time">{{ formatTime(msg.create_time) }}</span>
                 </div>
@@ -168,7 +168,7 @@
                      @touchmove="cancelLongPress"
                      @touchcancel="cancelLongPress">
                   <div class="reply-head">
-                    <span class="message-author">{{ reply.username }}</span>
+                    <span class="message-author">{{ reply.username }}<user-title :username="reply.username"></user-title></span>
                     <span v-if="reply.is_teacher" class="message-role">教师</span>
                     <span class="message-time">{{ formatTime(reply.create_time) }}</span>
                   </div>
@@ -181,7 +181,7 @@
                 </div>
                 <div class="reply-box">
                   <Input v-model="msg.replyContent" size="small" maxlength="5000"
-                         :placeholder="'回复 ' + msg.username + '...'" @on-enter="submitReply(msg)"/>
+                         :placeholder="'回复 ' + $usernameWithTitle(msg.username) + '...'" @on-enter="submitReply(msg)"/>
                   <Button type="primary" size="small" style="margin-left: 8px"
                           :loading="msg.replying" @click="submitReply(msg)">回复</Button>
                 </div>
@@ -417,7 +417,10 @@
           }, this.existingIds.indexOf(params.row.id) !== -1 ? '已添加' : '添加')}
         ],
         progressColumns: [
-          {title: '成员', key: 'username'},
+          {title: '成员', render: (h, params) => h('span', [
+            params.row.username,
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '姓名', key: 'real_name'},
           {title: '角色', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.role === 'teacher' ? 'blue' : 'green'}
@@ -432,8 +435,10 @@
         packageTimer: null,
         packageColumns: [
           {title: '提交时间', width: 170, render: (h, params) => h('span', this.formatTime(params.row.create_time))},
-          {title: '用户', width: 130, render: (h, params) => h('span',
-            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''))},
+          {title: '用户', width: 190, render: (h, params) => h('span', [
+            params.row.username + (params.row.real_name ? '（' + params.row.real_name + '）' : ''),
+            h('UserTitle', {props: {username: params.row.username}})
+          ])},
           {title: '压缩包', key: 'file_name', width: 160},
           {title: '状态', width: 100, render: (h, params) => h('Tag', {
             props: {color: params.row.status === 'pending' ? 'orange' : (params.row.status === 'grading' ? 'blue' : 'green')}

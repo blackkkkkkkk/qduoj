@@ -66,8 +66,29 @@
         </div>
       </template>
       <template v-else>
+        <div class="nav-notify" :class="{ active: notifyOpen }" @click.stop>
+          <button type="button" class="nav-bell" title="消息通知" @click.stop="toggleNotify">
+            <svg class="bell-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 22a2.2 2.2 0 0 0 2.2-2.2H9.8A2.2 2.2 0 0 0 12 22Zm7-6.2V10a7 7 0 0 0-5.2-6.8V2.8a1.8 1.8 0 1 0-3.6 0v.4A7 7 0 0 0 5 10v5.8l-1.7 1.7a.8.8 0 0 0 .5 1.4h16.4a.8.8 0 0 0 .5-1.4Z" fill="currentColor"/>
+            </svg>
+            <span v-if="unreadCount > 0" class="notify-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+          </button>
+          <div v-if="notifyOpen" class="notify-panel" @click.stop>
+            <div class="notify-head">
+              <span>消息通知</span>
+              <button v-if="unreadCount > 0" type="button" class="notify-read-all" @click.stop="markAllNotificationsRead">全部已读</button>
+            </div>
+            <div v-if="!notifications.length" class="notify-empty">暂无消息通知</div>
+            <div v-for="item in notifications" :key="item.id" class="notify-item"
+                 :class="{ unread: !item.is_read }" @click.stop="openNotification(item)">
+              <div class="notify-title">{{ item.title }}</div>
+              <div class="notify-content">{{ item.content }}</div>
+              <div class="notify-time">{{ formatNotifyTime(item.create_time) }}</div>
+            </div>
+          </div>
+        </div>
         <Dropdown class="drop-menu" @on-click="handleRoute" placement="bottom" trigger="click">
-          <Button type="text" class="drop-menu-title">{{ user.username }}
+          <Button type="text" class="drop-menu-title">{{ user.username }}<user-title :username="user.username"></user-title>
             <Icon type="arrow-down-b"></Icon>
           </Button>
           <Dropdown-menu slot="list">
@@ -91,6 +112,7 @@
   import { mapGetters, mapActions } from 'vuex'
   import login from '@oj/views/user/Login'
   import register from '@oj/views/user/Register'
+  import api from '@oj/api'
 
   // 课堂工具箱静态资源的缓存版本号。改过 static/classtool 下的页面后递增此值，
   // 浏览器就会重新拉取，而不是继续用本地缓存。
@@ -106,7 +128,11 @@
         hiddenNames: [],
         navResizeTimer: null,
         overflowOpen: false,
-        overflowSubOpen: ''
+        overflowSubOpen: '',
+        notifications: [],
+        unreadCount: 0,
+        notifyOpen: false,
+        notifyPollTimer: null
       }
     },
     mounted () {
@@ -114,10 +140,18 @@
       this.$nextTick(() => this.layoutNav())
       window.addEventListener('resize', this.onNavResize)
       document.addEventListener('click', this.closeOverflow)
+      window.addEventListener('click', this.closeNotifyPanel)
+      this.loadNotifications()
+      this.notifyPollTimer = setInterval(() => this.loadNotifications(), 30000)
     },
     beforeDestroy () {
       window.removeEventListener('resize', this.onNavResize)
       document.removeEventListener('click', this.closeOverflow)
+      window.removeEventListener('click', this.closeNotifyPanel)
+      if (this.notifyPollTimer) {
+        clearInterval(this.notifyPollTimer)
+        this.notifyPollTimer = null
+      }
       if (this.navResizeTimer) {
         clearTimeout(this.navResizeTimer)
         this.navResizeTimer = null
@@ -127,8 +161,15 @@
       'user.username' () {
         this.$nextTick(() => this.layoutNav())
       },
-      isAuthenticated () {
+      isAuthenticated (value) {
         this.$nextTick(() => this.layoutNav())
+        if (value) {
+          this.loadNotifications()
+        } else {
+          this.notifications = []
+          this.unreadCount = 0
+          this.notifyOpen = false
+        }
       },
       'website.website_name' () {
         this.$nextTick(() => this.layoutNav())
@@ -136,6 +177,55 @@
     },
     methods: {
       ...mapActions(['getProfile', 'changeModalStatus']),
+      loadNotifications () {
+        if (!this.isAuthenticated) return
+        api.getNotifications().then(res => {
+          const data = res.data.data || {}
+          this.notifications = data.results || []
+          this.unreadCount = data.unread_count || 0
+        }, () => {})
+      },
+      toggleNotify () {
+        this.notifyOpen = !this.notifyOpen
+        this.closeOverflow()
+        if (this.notifyOpen) this.loadNotifications()
+      },
+      closeNotifyPanel () {
+        this.notifyOpen = false
+      },
+      markAllNotificationsRead () {
+        this.notifications.forEach(item => { item.is_read = true })
+        this.unreadCount = 0
+        api.readAllNotifications().then(res => {
+          const data = res.data.data || {}
+          if (data.unread_count !== undefined) this.unreadCount = data.unread_count
+        }, () => {})
+      },
+      openNotification (item) {
+        const link = item.link
+        this.notifyOpen = false
+        if (!item.is_read) {
+          item.is_read = true
+          this.unreadCount = Math.max(0, this.unreadCount - 1)
+          api.readNotification(item.id).then(res => {
+            const data = res.data.data || {}
+            if (data.unread_count !== undefined) this.unreadCount = data.unread_count
+          }, () => {})
+        }
+        if (!link) return
+        if (link.indexOf('/admin') === 0) {
+          window.open(link, '_blank')
+        } else {
+          this.$router.push(link)
+        }
+      },
+      formatNotifyTime (value) {
+        if (!value) return ''
+        const d = new Date(value)
+        if (isNaN(d.getTime())) return ''
+        const pad = n => (n < 10 ? '0' + n : '' + n)
+        return (d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
+      },
       onNavResize () {
         if (this.navResizeTimer) clearTimeout(this.navResizeTimer)
         this.navResizeTimer = setTimeout(() => {
@@ -153,10 +243,18 @@
           const itemEls = Array.prototype.slice.call(menu.querySelectorAll('[data-nav-key]'))
           if (!itemEls.length) return
           const logoEl = menu.querySelector('.logo')
-          const rightEl = menu.querySelector('.drop-menu') || menu.querySelector('.btn-menu')
+          const rightEls = menu.querySelectorAll('.drop-menu, .btn-menu, .nav-notify')
           const menuWidth = menu.clientWidth
           const logoWidth = logoEl ? logoEl.getBoundingClientRect().width : 0
-          const rightWidth = rightEl ? rightEl.getBoundingClientRect().width : 0
+          let rightWidth = 0
+          rightEls.forEach(el => {
+            if (el.offsetParent === null) return
+            const rect = el.getBoundingClientRect()
+            const style = window.getComputedStyle(el)
+            const ml = style.marginLeft === 'auto' ? 0 : (parseFloat(style.marginLeft) || 0)
+            const mr = style.marginRight === 'auto' ? 0 : (parseFloat(style.marginRight) || 0)
+            rightWidth += rect.width + ml + mr
+          })
           const items = itemEls.map(el => ({
             name: el.getAttribute('data-nav-key'),
             width: el.getBoundingClientRect().width
@@ -193,6 +291,7 @@
       toggleOverflow () {
         this.overflowOpen = !this.overflowOpen
         this.overflowSubOpen = ''
+        this.notifyOpen = false
       },
       closeOverflow () {
         this.overflowOpen = false
@@ -246,8 +345,8 @@
             {name: '/acm-rank', label: t('m.ACM_Rank')},
             {name: '/oi-rank', label: t('m.OI_Rank')}
           ]},
+          {name: '/static/classtool/', label: '工具', icon: 'ios-briefcase'},
           {name: '/anim/animations/?v=20261203b', label: '算法动画', icon: 'ios-film'},
-          {name: '/static/classtool/', label: '教师工具', icon: 'ios-briefcase'},
           {name: 'about', label: t('m.About'), icon: 'information-circled', children: [
             {name: '/about', label: t('m.Judger')},
             {name: '/FAQ', label: t('m.FAQ')}
@@ -316,13 +415,19 @@
       &:after {
         display: none !important;
       }
-      /deep/ .ivu-menu-item,
-      /deep/ .ivu-menu-submenu {
+      /deep/ .ivu-menu-item {
         float: none !important;
         flex: none;
         height: 56px !important;
         line-height: 56px !important;
         padding: 0 16px !important;
+      }
+      /deep/ .ivu-menu-submenu {
+        float: none !important;
+        flex: none;
+        height: 56px !important;
+        line-height: 56px !important;
+        padding: 0 !important;
       }
       /deep/ .ivu-menu-submenu-title {
         height: 56px !important;
@@ -442,9 +547,133 @@
       flex: none;
     }
 
+    .nav-notify {
+      position: relative;
+      flex: none;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      margin-left: auto;
+      margin-right: 4px;
+      .nav-bell {
+        position: relative;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: transparent;
+        color: #4a9cf5;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        &:hover {
+          background: #f0f7ff;
+        }
+      }
+      .bell-svg {
+        width: 24px;
+        height: 24px;
+        display: block;
+      }
+      .notify-badge {
+        position: absolute;
+        top: 2px;
+        right: 0;
+        min-width: 16px;
+        height: 16px;
+        line-height: 16px;
+        padding: 0 4px;
+        box-sizing: border-box;
+        border-radius: 8px;
+        border: 1px solid #fff;
+        background: #f5222d;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        text-align: center;
+      }
+      .notify-panel {
+        position: absolute;
+        top: 56px;
+        right: 0;
+        width: 330px;
+        max-height: 420px;
+        overflow-y: auto;
+        background: #fff;
+        border: 1px solid #eef0f2;
+        border-radius: 8px;
+        box-shadow: 0 6px 24px rgba(16, 24, 40, 0.18);
+        z-index: 1100;
+        text-align: left;
+        line-height: 1.5;
+        color: #333;
+        white-space: normal;
+      }
+      .notify-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 11px 14px;
+        border-bottom: 1px solid #eef0f2;
+        font-size: 15px;
+        font-weight: 600;
+        color: #1f2329;
+        .notify-read-all {
+          border: none;
+          background: transparent;
+          color: #2d8cf0;
+          font-size: 12px;
+          font-weight: 400;
+          cursor: pointer;
+        }
+      }
+      .notify-empty {
+        padding: 32px 14px;
+        text-align: center;
+        color: #9aa3af;
+        font-size: 13px;
+      }
+      .notify-item {
+        padding: 10px 14px;
+        border-bottom: 1px solid #f2f3f5;
+        cursor: pointer;
+        &:hover {
+          background: #f7f9fc;
+        }
+        &.unread {
+          background: #f0f7ff;
+          .notify-title {
+            color: #2d8cf0;
+          }
+        }
+        .notify-title {
+          font-size: 14px;
+          font-weight: 600;
+          color: #1f2329;
+          white-space: normal;
+          word-break: break-word;
+        }
+        .notify-content {
+          font-size: 12px;
+          color: #666;
+          margin-top: 4px;
+          line-height: 1.6;
+          word-break: break-word;
+          white-space: normal;
+        }
+        .notify-time {
+          font-size: 11px;
+          color: #9aa3af;
+          margin-top: 4px;
+        }
+      }
+    }
+
     .drop-menu {
       float: none !important;
-      margin-left: auto;
+      margin-left: 0;
       margin-right: 20px;
       position: static !important;
       right: auto;

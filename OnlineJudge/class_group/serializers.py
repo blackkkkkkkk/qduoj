@@ -371,12 +371,13 @@ class ArticleListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Article
         fields = ("id", "title", "category", "pinned", "create_time", "created_by",
-                  "like_count", "favorite_count", "comment_count")
+                  "like_count", "favorite_count", "comment_count",
+                  "visible", "public_request_status")
 
 
 class ArticleSerializer(ArticleListSerializer):
     class Meta(ArticleListSerializer.Meta):
-        fields = ArticleListSerializer.Meta.fields + ("content", "visible")
+        fields = ArticleListSerializer.Meta.fields + ("content",)
 
 
 class ExamListSerializer(serializers.ModelSerializer):

@@ -356,6 +356,10 @@ class Article(models.Model):
                                    related_name="articles")
     visible = models.BooleanField(default=True)
     pinned = models.BooleanField(default=False)
+    # 学生笔记公开申请："" 未申请 / "pending" 待审核 / "approved" 已通过 / "rejected" 已拒绝
+    public_request_status = models.CharField(max_length=16, default="")
+    public_request_time = models.DateTimeField(null=True, blank=True)
+    public_review_time = models.DateTimeField(null=True, blank=True)
     create_time = models.DateTimeField(auto_now_add=True)
     last_update_time = models.DateTimeField(auto_now=True)
 

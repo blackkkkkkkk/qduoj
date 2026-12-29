@@ -27,6 +27,7 @@ def invalidate_category_cache():
 from django.utils.timezone import now
 
 from account.decorators import login_required, admin_role_required
+from account.notifications import notify_article_public_request
 from account.models import User
 from judge.tasks import judge_task
 from contest.models import Contest
@@ -2483,16 +2484,22 @@ class ArticleListAPI(APIView):
             if cached is not None:
                 self._fill_article_user_state(request, cached["results"])
                 return self.success(cached)
-        articles = Article.objects.filter(visible=True)
+        if filter_type == "my":
+            if not request.user.is_authenticated:
+                return self.success({"results": [], "total": 0})
+            # 我的文章：自己发布的所有笔记都可见（包括未公开的）
+            articles = Article.objects.filter(created_by=request.user).order_by("-create_time")
+        else:
+            articles = Article.objects.filter(visible=True)
+            if request.user.is_authenticated:
+                if filter_type == "favorited":
+                    articles = articles.filter(favorites__user=request.user)
+                elif filter_type == "liked":
+                    articles = articles.filter(likes__user=request.user)
         if category:
             articles = articles.filter(category=category)
         if keyword:
             articles = articles.filter(title__contains=keyword)
-        if request.user.is_authenticated:
-            if filter_type == "favorited":
-                articles = articles.filter(favorites__user=request.user)
-            elif filter_type == "liked":
-                articles = articles.filter(likes__user=request.user)
         from django.db.models import Count
         articles = articles.annotate(
             like_count=Count("likes", distinct=True),
@@ -2522,9 +2529,12 @@ class ArticleAPI(APIView):
     """文章详情。"""
 
     def get(self, request):
-        article = Article.objects.filter(
-            id=to_int(request.GET.get("id")), visible=True).first()
+        article = Article.objects.filter(id=to_int(request.GET.get("id"))).first()
         if not article:
+            return self.error("Article does not exist")
+        is_owner = request.user.is_authenticated and article.created_by_id == request.user.id
+        is_admin = request.user.is_authenticated and request.user.is_admin_role()
+        if not article.visible and not (is_owner or is_admin):
             return self.error("Article does not exist")
         data = ArticleSerializer(article).data
         data["like_count"] = ArticleLike.objects.filter(article=article).count()
@@ -2922,3 +2932,103 @@ class ClassExerciseMessageAPI(APIView):
             return self.error("无权删除他人留言")
         message.delete()
         return self.success()
+
+
+class ArticlePublishAPI(APIView):
+    """所有登录用户都可以发布笔记；学生发布默认仅自己可见，不能自行公开。"""
+
+    @login_required
+    def post(self, request):
+        data = request.data
+        title = str(data.get("title") or "").strip()
+        if len(title) < 5 or len(title) > 100:
+            return self.error("标题长度需为 5~100 个字")
+        content = str(data.get("content") or "")
+        if not content.strip():
+            return self.error("内容不能为空")
+        category = str(data.get("category") or "公告")
+        is_admin = request.user.is_admin_role()
+        wants_public = bool(data.get("visible", True if is_admin else False))
+        if is_admin:
+            visible = wants_public
+            pinned = bool(data.get("pinned", False))
+            request_status = ""
+        else:
+            # 学生不能直接公开：选择公开时只创建待审核的公开申请
+            visible = False
+            pinned = False
+            request_status = "pending" if wants_public else ""
+        article = Article.objects.create(
+            title=title, content=content, category=category,
+            created_by=request.user, visible=visible, pinned=pinned,
+            public_request_status=request_status,
+            public_request_time=now() if request_status == "pending" else None)
+        if request_status == "pending":
+            try:
+                notify_article_public_request(article)
+            except Exception:
+                pass
+        invalidate_article_cache()
+        return self.success({
+            "id": article.id,
+            "visible": article.visible,
+            "public_request_status": article.public_request_status,
+        })
+
+    @login_required
+    def put(self, request):
+        data = request.data
+        article = Article.objects.filter(id=to_int(data.get("id"))).first()
+        if not article:
+            return self.error("Article does not exist")
+        if article.created_by_id != request.user.id and not request.user.is_admin_role():
+            return self.error("只能编辑自己的笔记")
+        title = str(data.get("title") or "").strip()
+        if len(title) < 5 or len(title) > 100:
+            return self.error("标题长度需为 5~100 个字")
+        content = str(data.get("content") or "")
+        if not content.strip():
+            return self.error("内容不能为空")
+        article.title = title
+        article.content = content
+        article.category = str(data.get("category") or article.category or "公告")
+        # 学生编辑自己的笔记不能借机修改公开/置顶状态，公开仍需管理员审核
+        if request.user.is_admin_role():
+            if "pinned" in data:
+                article.pinned = bool(data.get("pinned"))
+            if "visible" in data:
+                article.visible = bool(data.get("visible"))
+        article.save()
+        invalidate_article_cache()
+        return self.success({
+            "id": article.id,
+            "visible": article.visible,
+            "public_request_status": article.public_request_status,
+        })
+
+
+class ArticlePublicRequestAPI(APIView):
+    """作者为自己的未公开笔记申请公开，需管理员审核通过。"""
+
+    @login_required
+    def post(self, request):
+        article_id = to_int(request.data.get("article_id") or request.data.get("id"))
+        article = Article.objects.filter(id=article_id).first()
+        if not article:
+            return self.error("Article does not exist")
+        if article.created_by_id != request.user.id:
+            return self.error("只能为自己的笔记申请公开")
+        if article.visible:
+            return self.error("该笔记已经公开，无需申请")
+        if article.public_request_status == "pending":
+            return self.error("公开申请正在审核中，请耐心等待")
+        article.public_request_status = "pending"
+        article.public_request_time = now()
+        article.public_review_time = None
+        article.save(update_fields=["public_request_status", "public_request_time", "public_review_time"])
+        try:
+            notify_article_public_request(article)
+        except Exception:
+            pass
+        invalidate_article_cache()
+        return self.success({"id": article.id, "public_request_status": article.public_request_status})

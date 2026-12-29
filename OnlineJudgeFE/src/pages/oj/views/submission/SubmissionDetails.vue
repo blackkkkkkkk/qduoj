@@ -12,7 +12,7 @@
             <span>{{$t('m.Time')}}: {{submission.statistic_info.time_cost | submissionTime}}</span>
             <span>{{$t('m.Memory')}}: {{submission.statistic_info.memory_cost | submissionMemory}}</span>
             <span>{{$t('m.Lang')}}: {{submission.language}}</span>
-            <span>{{$t('m.Author')}}: {{submission.username}}</span>
+            <span>{{$t('m.Author')}}: {{submission.username}}<user-title :username="submission.username"></user-title></span>
           </template>
         </div>
       </Alert>

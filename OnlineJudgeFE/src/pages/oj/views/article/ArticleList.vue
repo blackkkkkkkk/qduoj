@@ -12,6 +12,7 @@
           </Select>
           <Select v-model="filterType" style="width: 130px; margin-left: 8px" @on-change="loadArticles(1)">
             <Option value="">全部文章</Option>
+            <Option value="my">我的文章</Option>
             <Option value="favorited">我的收藏</Option>
             <Option value="liked">我点赞的</Option>
           </Select>
@@ -20,13 +21,21 @@
           <div v-for="item in articles" :key="item.id" class="article-row" @click="goDetail(item.id)">
             <div class="article-title">
               <Tag v-if="item.pinned" color="red">置顶</Tag>
+              <Tag v-if="isMyArticle(item)" :color="item.visible ? 'green' : (item.public_request_status === 'pending' ? 'orange' : (item.public_request_status === 'rejected' ? 'red' : 'default'))">
+                {{ visibilityText(item) }}
+              </Tag>
               {{ item.title }}
             </div>
             <div class="article-meta">
               <Tag color="blue">{{ item.category }}</Tag>
-              <span>{{ item.created_by }}</span>
+              <span>{{ item.created_by }}<user-title :username="item.created_by"></user-title></span>
               <span>{{ item.create_time }}</span>
               <span class="stats">❤ {{ item.like_count || 0 }} · ⭐ {{ item.favorite_count || 0 }} · 💬 {{ item.comment_count || 0 }}</span>
+              <Button v-if="!isAdminRole && isMyArticle(item) && !item.visible && item.public_request_status !== 'pending'"
+                      size="small" type="primary" ghost class="apply-btn"
+                      @click.stop="requestPublic(item)">
+                {{ item.public_request_status === 'rejected' ? '重新申请公开' : '申请公开' }}
+              </Button>
             </div>
           </div>
           <div v-if="!articles.length" class="empty">暂无文章</div>
@@ -35,22 +44,6 @@
                     :current.sync="page"></Pagination>
       </Panel>
 
-      <Modal v-model="publishVisible" title="发布文章" :mask-closable="false" width="780">
-        <Input v-model="publishForm.title" placeholder="文章标题" style="margin-bottom: 10px"/>
-        <Select v-model="publishForm.category" placeholder="分类"
-                style="width: 200px; margin-bottom: 10px">
-          <Option v-for="item in categories" :key="item" :value="item">{{ item }}</Option>
-        </Select>
-        <div style="margin-bottom: 10px">
-          置顶 <i-switch v-model="publishForm.pinned"/>
-        </div>
-        <Input v-model="publishForm.content" type="textarea" :rows="12"
-               placeholder="文章内容（支持 HTML / Markdown，可包含图片）"/>
-        <div slot="footer">
-          <Button @click="publishVisible = false">取消</Button>
-          <Button type="primary" :loading="saving" @click="submitPublish">发布</Button>
-        </div>
-      </Modal>
     </div>
   </div>
 </template>
@@ -71,50 +64,27 @@
         category: '',
         filterType: '',
         categories: [],
-        publishVisible: false,
-        saving: false,
-        publishForm: {title: '', category: '', content: '', pinned: false}
       }
     },
     computed: {
       canPublish () {
-        const user = this.$store.getters.user || {}
-        return user.admin_type === 'Admin' || user.admin_type === 'Super Admin'
+        return !!this.$store.getters.isAuthenticated
+      },
+      isAdminRole () {
+        return !!this.$store.getters.isAdminRole
       }
     },
     mounted () {
+      const filter = this.$route.query.filter
+      if (['my', 'favorited', 'liked'].indexOf(filter) !== -1) {
+        this.filterType = filter
+      }
       this.loadCategories()
       this.loadArticles(1)
     },
     methods: {
       openPublish () {
-        this.publishForm = {
-          title: '',
-          category: this.categories[0] || '公告',
-          content: '',
-          pinned: false
-        }
-        this.publishVisible = true
-      },
-      submitPublish () {
-        if (!this.publishForm.title || !this.publishForm.title.trim()) {
-          this.$warning('标题不能为空')
-          return
-        }
-        this.saving = true
-        api.createArticle({
-          title: this.publishForm.title,
-          category: this.publishForm.category,
-          content: this.publishForm.content,
-          pinned: this.publishForm.pinned
-        }).then(() => {
-          this.saving = false
-          this.publishVisible = false
-          this.$info('文章已发布')
-          this.loadArticles(1)
-        }, () => {
-          this.saving = false
-        })
+        this.$router.push({name: 'article-publish'})
       },
       loadCategories () {
         api.getArticleCategories().then(res => {
@@ -134,6 +104,22 @@
           let data = res.data.data || {}
           this.articles = data.results || []
           this.total = data.total || 0
+        }, () => {})
+      },
+      isMyArticle (item) {
+        const user = this.$store.getters.user || {}
+        return !!user.username && item.created_by === user.username
+      },
+      visibilityText (item) {
+        if (item.visible) return '已公开'
+        if (item.public_request_status === 'pending') return '公开申请审核中'
+        if (item.public_request_status === 'rejected') return '公开申请未通过'
+        return '仅自己可见'
+      },
+      requestPublic (item) {
+        api.requestArticlePublic(item.id).then(() => {
+          this.$success('公开申请已提交，请等待管理员审核')
+          this.loadArticles()
         }, () => {})
       },
       goDetail (id) {
@@ -166,6 +152,9 @@
     margin-bottom: 6px;
   }
   .article-meta {
+    .apply-btn {
+      margin-left: 8px;
+    }
     .stats {
       color: #ff7875;
       margin-left: 8px;

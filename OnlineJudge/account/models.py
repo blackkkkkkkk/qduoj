@@ -94,6 +94,8 @@ class UserProfile(models.Model):
     # 教师个人配置的 DeepSeek API Key（仅本人可读写，接口只返回掩码）
     ai_api_key = models.TextField(default="", blank=True)
     ai_default_model = models.CharField(max_length=64, default="Pro")
+    # 超级管理员授予的称号（可自定义名称和图标）
+    title = models.ForeignKey("UserTitle", null=True, blank=True, on_delete=models.SET_NULL, related_name="users")
 
     real_name = models.TextField(null=True)
     avatar = models.TextField(default=f"{settings.AVATAR_URI_PREFIX}/default.png")
@@ -127,3 +129,35 @@ class UserProfile(models.Model):
 
     class Meta:
         db_table = "user_profile"
+
+
+class UserTitle(models.Model):
+    """超级管理员自定义的称号；icon 可以是内置徽章路径或上传的 data URL。"""
+    name = models.CharField(max_length=32, unique=True)
+    icon = models.TextField()
+    bg_color = models.CharField(max_length=16, default="#101c2e")
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="created_titles")
+    create_time = models.DateTimeField(auto_now_add=True)
+    update_time = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "user_title"
+        ordering = ("id",)
+
+
+class UserNotification(models.Model):
+    """站内消息通知（如公开申请待审核、审核结果等）。"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=32, default="")
+    title = models.CharField(max_length=128, default="")
+    content = models.TextField(default="")
+    link = models.CharField(max_length=255, blank=True, default="")
+    is_read = models.BooleanField(default=False)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "user_notification"
+        ordering = ("-create_time", "-id")
+        indexes = [
+            models.Index(fields=["user", "is_read"]),
+        ]

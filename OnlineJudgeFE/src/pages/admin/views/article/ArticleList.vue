@@ -4,6 +4,12 @@
       <div class="toolbar">
         <el-button type="primary" size="small" @click="openCreate">新建文章</el-button>
         <el-button size="small" @click="categoryDialogVisible = true">分类管理</el-button>
+        <el-select v-model="publicFilter" size="small" style="margin-left: 10px; width: 170px"
+                   @change="searchArticles">
+          <el-option label="全部文章" value=""></el-option>
+          <el-option label="待审核公开申请" value="pending"></el-option>
+          <el-option label="公开申请已拒绝" value="rejected"></el-option>
+        </el-select>
       </div>
       <el-table :data="articles" v-loading="loading">
         <el-table-column prop="title" label="标题"></el-table-column>
@@ -14,11 +20,28 @@
             <el-tag v-if="row.pinned" type="danger">置顶</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="create_time" label="创建时间" width="180"></el-table-column>
-        <el-table-column label="操作" width="160">
+        <el-table-column label="公开状态" width="160">
           <template slot-scope="{row}">
-            <el-button size="mini" @click="openEdit(row)">编辑</el-button>
+            <el-tag v-if="row.visible" type="success" size="mini">已公开</el-tag>
+            <el-tag v-else type="info" size="mini">仅自己可见</el-tag>
+            <div v-if="row.public_request_status === 'pending'" style="margin-top: 4px">
+              <el-tag type="warning" size="mini">公开申请待审核</el-tag>
+            </div>
+            <div v-else-if="row.public_request_status === 'rejected'" style="margin-top: 4px">
+              <el-tag type="danger" size="mini">公开申请已拒绝</el-tag>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="create_time" label="创建时间" width="180"></el-table-column>
+        <el-table-column label="操作" width="420">
+          <template slot-scope="{row}">
+            <el-button size="mini" @click="viewArticle(row)">查看</el-button>
+            <el-button size="mini" @click="editArticle(row)">编辑</el-button>
             <el-button size="mini" type="danger" @click="remove(row)">删除</el-button>
+            <template v-if="row.public_request_status === 'pending'">
+              <el-button size="mini" type="success" @click="reviewPublic(row, 'approve')">通过公开</el-button>
+              <el-button size="mini" type="warning" @click="reviewPublic(row, 'reject')">拒绝</el-button>
+            </template>
           </template>
         </el-table-column>
       </el-table>
@@ -44,6 +67,10 @@
         </el-form-item>
         <el-form-item label="置顶">
           <el-switch v-model="form.pinned"></el-switch>
+        </el-form-item>
+        <el-form-item label="公开">
+          <el-switch v-model="form.visible"></el-switch>
+          <span style="margin-left: 8px; color: #909399; font-size: 12px">公开后所有用户可见</span>
         </el-form-item>
         <el-form-item label="内容（富文本）">
           <Simditor v-model="form.content"></Simditor>
@@ -91,10 +118,14 @@
         categoryDialogVisible: false,
         categoryList: [],
         newCategoryName: '',
-        form: {title: '', content: '', category: '公告', pinned: false}
+        publicFilter: '',
+        form: {title: '', content: '', category: '公告', pinned: false, visible: true}
       }
     },
     mounted () {
+      if (this.$route.query.public_request) {
+        this.publicFilter = this.$route.query.public_request
+      }
       this.loadCategories()
       this.loadArticles()
     },
@@ -122,7 +153,7 @@
       },
       loadArticles () {
         this.loading = true
-        api.getAdminArticles({offset: (this.page - 1) * this.limit, limit: this.limit}).then(res => {
+        api.getAdminArticles({offset: (this.page - 1) * this.limit, limit: this.limit, public_request: this.publicFilter || undefined}).then(res => {
           this.loading = false
           let data = res.data.data || {}
           this.articles = data.results || []
@@ -133,16 +164,34 @@
       },
       openCreate () {
         this.editId = null
-        this.form = {title: '', content: '', category: '公告', pinned: false}
+        this.form = {title: '', content: '', category: '公告', pinned: false, visible: true}
         this.dialogVisible = true
       },
       openEdit (row) {
         this.editId = row.id
         api.getAdminArticles({id: row.id}).then(res => {
           let data = res.data.data || {}
-          this.form = {title: data.title, content: data.content, category: data.category, pinned: data.pinned}
+          this.form = {title: data.title, content: data.content, category: data.category, pinned: data.pinned, visible: data.visible !== false}
           this.dialogVisible = true
         }, () => {})
+      },
+      searchArticles () {
+        this.page = 1
+        this.loadArticles()
+      },
+      viewArticle (row) {
+        window.open('/article/' + row.id, '_blank')
+      },
+      editArticle (row) {
+        window.open('/article/edit/' + row.id, '_blank')
+      },
+      reviewPublic (row, action) {
+        const actionText = action === 'approve' ? '通过公开申请' : '拒绝公开申请'
+        this.$confirm(`确定${actionText}《${row.title}》吗？`, '审核公开申请', {type: 'warning'}).then(() => {
+          api.reviewArticlePublic({id: row.id, action}).then(() => {
+            this.loadArticles()
+          }, () => {})
+        }).catch(() => {})
       },
       save () {
         if (!this.form.title) {

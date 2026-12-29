@@ -13,7 +13,7 @@
     <ul class="recent-rank-list" v-else-if="list.length">
       <li v-for="(item, index) in list" :key="item.user.username">
         <span class="recent-rank-index">{{index + 1}}</span>
-        <a class="recent-rank-user" @click="goUser(item.user.username)">{{item.user.username}}</a>
+        <a class="recent-rank-user" @click="goUser(item.user.username)">{{item.user.username}}</a><user-title :username="item.user.username"></user-title>
         <span class="recent-rank-accepted">{{item.accepted_number}} {{$t('m.AC')}}</span>
         <span class="recent-rank-total">{{item.submission_number}} {{$t('m.Total')}}</span>
       </li>

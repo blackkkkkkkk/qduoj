@@ -54,8 +54,8 @@
         { label: 'OI 排名', href: '/oi-rank' }
       ]
     },
+    { key: 'tool', label: '工具', href: CLASSTOOL_URL, icon: 'briefcase' },
     { key: 'anim', label: '算法动画', href: ANIM_URL, icon: 'film' },
-    { key: 'tool', label: '教师工具', href: CLASSTOOL_URL, icon: 'briefcase' },
     {
       key: 'about', label: '关于', icon: 'info', children: [
         { label: '评测机', href: '/about' },
