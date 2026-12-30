@@ -15,6 +15,7 @@ from django.utils.timezone import now
 from account.decorators import admin_role_required
 from account.notifications import notify_article_public_result
 from utils.api import APIView, validate_serializer
+from ..article_utils import normalize_article_tags
 
 from ..models import (BrainGameQuestion,
                            ClassPaper,
@@ -507,10 +508,12 @@ class AdminArticleAPI(APIView):
             return self.error("Title is required")
         from django.core.cache import cache
         cache.delete_pattern("article_list:*")
+        tags = normalize_article_tags(data.get("tags"), data.get("category") or "公告")
         article = Article.objects.create(
             title=title,
             content=str(data.get("content") or ""),
-            category=str(data.get("category") or "公告"),
+            category=tags[0],
+            tags=tags,
             created_by=request.user,
             visible=bool(data.get("visible", True)),
             pinned=bool(data.get("pinned", False)))
@@ -523,9 +526,13 @@ class AdminArticleAPI(APIView):
             return self.error("Article does not exist")
         if request.user.is_admin():
             pass
-        for field in ("title", "content", "category", "visible", "pinned"):
+        for field in ("title", "content", "visible", "pinned"):
             if field in request.data:
                 setattr(article, field, request.data[field])
+        if "tags" in request.data or "category" in request.data:
+            tags = normalize_article_tags(request.data.get("tags"), request.data.get("category") or article.category or "公告")
+            article.tags = tags
+            article.category = tags[0]
         if "visible" in request.data and bool(request.data["visible"]) and article.public_request_status == "pending":
             article.public_request_status = "approved"
             article.public_review_time = now()
@@ -557,13 +564,20 @@ class AdminArticlePublicReviewAPI(APIView):
         if action == "approve":
             article.visible = True
             article.public_request_status = "approved"
+            article.public_reject_reason = ""
         elif action == "reject":
+            reason = str(request.data.get("reason") or "").strip()
+            if not reason:
+                return self.error("拒绝公开申请时请填写拒绝原因")
+            if len(reason) > 500:
+                return self.error("拒绝原因不能超过 500 个字")
             article.visible = False
             article.public_request_status = "rejected"
+            article.public_reject_reason = reason
         else:
             return self.error("Invalid action")
         article.public_review_time = now()
-        article.save(update_fields=["visible", "public_request_status", "public_review_time"])
+        article.save(update_fields=["visible", "public_request_status", "public_review_time", "public_reject_reason"])
         try:
             notify_article_public_result(article, action == "approve")
         except Exception:
@@ -573,6 +587,7 @@ class AdminArticlePublicReviewAPI(APIView):
             "id": article.id,
             "visible": article.visible,
             "public_request_status": article.public_request_status,
+            "public_reject_reason": article.public_reject_reason,
         })
 
 

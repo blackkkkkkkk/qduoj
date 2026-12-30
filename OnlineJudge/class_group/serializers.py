@@ -372,7 +372,7 @@ class ArticleListSerializer(serializers.ModelSerializer):
         model = Article
         fields = ("id", "title", "category", "pinned", "create_time", "created_by",
                   "like_count", "favorite_count", "comment_count",
-                  "visible", "public_request_status")
+                  "visible", "public_request_status", "public_reject_reason", "tags")
 
 
 class ArticleSerializer(ArticleListSerializer):

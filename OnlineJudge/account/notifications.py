@@ -33,6 +33,7 @@ def notify_article_public_result(article, approved):
         kind = "article_public_approved"
     else:
         title = "公开申请未通过"
-        content = "你的笔记《%s》公开申请未通过，仍仅自己可见；你可以修改后重新申请。" % article.title
+        content = "你的笔记《%s》公开申请未通过，拒绝原因：%s。仍仅自己可见；你可以修改后重新申请。" % (
+            article.title, article.public_reject_reason or "未填写")
         kind = "article_public_rejected"
     return _create([article.created_by_id], kind, title, content, "/article/%s" % article.id)

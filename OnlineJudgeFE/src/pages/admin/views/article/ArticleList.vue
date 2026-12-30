@@ -3,7 +3,7 @@
     <Panel title="文章管理">
       <div class="toolbar">
         <el-button type="primary" size="small" @click="openCreate">新建文章</el-button>
-        <el-button size="small" @click="categoryDialogVisible = true">分类管理</el-button>
+        <el-button size="small" @click="categoryDialogVisible = true">标签管理</el-button>
         <el-select v-model="publicFilter" size="small" style="margin-left: 10px; width: 170px"
                    @change="searchArticles">
           <el-option label="全部文章" value=""></el-option>
@@ -13,7 +13,11 @@
       </div>
       <el-table :data="articles" v-loading="loading">
         <el-table-column prop="title" label="标题"></el-table-column>
-        <el-table-column prop="category" label="分类" width="120"></el-table-column>
+        <el-table-column label="标签" width="180">
+          <template slot-scope="{row}">
+            <el-tag v-for="tag in articleTags(row)" :key="tag" size="mini" style="margin: 2px 4px 2px 0">{{ tag }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="created_by" label="作者" width="120"></el-table-column>
         <el-table-column label="置顶" width="90">
           <template slot-scope="{row}">
@@ -60,8 +64,8 @@
         <el-form-item label="标题" required>
           <el-input v-model="form.title"></el-input>
         </el-form-item>
-        <el-form-item label="分类">
-          <el-select v-model="form.category">
+        <el-form-item label="标签（可多选，最多 10 个）">
+          <el-select v-model="form.tags" multiple placeholder="请选择标签" style="width: 100%">
             <el-option v-for="item in categories" :key="item" :label="item" :value="item"></el-option>
           </el-select>
         </el-form-item>
@@ -82,9 +86,9 @@
       </div>
     </el-dialog>
 
-    <el-dialog title="分类管理" :visible.sync="categoryDialogVisible" width="480px">
+    <el-dialog title="标签管理" :visible.sync="categoryDialogVisible" width="480px">
       <div class="category-add">
-        <el-input v-model="newCategoryName" placeholder="分类名称" style="width: 300px"></el-input>
+        <el-input v-model="newCategoryName" placeholder="标签名称" style="width: 300px"></el-input>
         <el-button type="primary" style="margin-left: 8px" @click="addCategory">添加</el-button>
       </div>
       <div class="category-list">
@@ -92,7 +96,7 @@
                 style="margin: 4px 8px 4px 0" @close="removeCategory(item)">
           {{ item.name }}
         </el-tag>
-        <span v-if="!categoryList.length" class="empty-hint">暂无分类</span>
+        <span v-if="!categoryList.length" class="empty-hint">暂无标签</span>
       </div>
     </el-dialog>
   </div>
@@ -119,7 +123,7 @@
         categoryList: [],
         newCategoryName: '',
         publicFilter: '',
-        form: {title: '', content: '', category: '公告', pinned: false, visible: true}
+        form: {title: '', content: '', tags: [], pinned: false, visible: true}
       }
     },
     mounted () {
@@ -164,14 +168,15 @@
       },
       openCreate () {
         this.editId = null
-        this.form = {title: '', content: '', category: '公告', pinned: false, visible: true}
+        this.form = {title: '', content: '', tags: this.categories.length ? [this.categories[0]] : [], pinned: false, visible: true}
         this.dialogVisible = true
       },
       openEdit (row) {
         this.editId = row.id
         api.getAdminArticles({id: row.id}).then(res => {
           let data = res.data.data || {}
-          this.form = {title: data.title, content: data.content, category: data.category, pinned: data.pinned, visible: data.visible !== false}
+          const tags = Array.isArray(data.tags) && data.tags.length ? data.tags.slice() : [data.category || '公告']
+          this.form = {title: data.title, content: data.content, tags, pinned: data.pinned, visible: data.visible !== false}
           this.dialogVisible = true
         }, () => {})
       },
@@ -185,10 +190,31 @@
       editArticle (row) {
         window.open('/article/edit/' + row.id, '_blank')
       },
+      articleTags (row) {
+        return Array.isArray(row.tags) && row.tags.length ? row.tags : (row.category ? [row.category] : [])
+      },
       reviewPublic (row, action) {
-        const actionText = action === 'approve' ? '通过公开申请' : '拒绝公开申请'
-        this.$confirm(`确定${actionText}《${row.title}》吗？`, '审核公开申请', {type: 'warning'}).then(() => {
-          api.reviewArticlePublic({id: row.id, action}).then(() => {
+        if (action === 'reject') {
+          this.$prompt(`请填写拒绝原因（必填），将随拒绝通知一并发送给作者。`, `拒绝公开申请《${row.title}》`, {
+            confirmButtonText: '确定拒绝',
+            cancelButtonText: '取消',
+            inputType: 'textarea',
+            inputPlaceholder: '请写明拒绝原因，最多 500 字',
+            inputValidator: (value) => {
+              const reason = String(value || '').trim()
+              if (!reason) return '请填写拒绝原因'
+              if (reason.length > 500) return '拒绝原因不能超过 500 个字'
+              return true
+            }
+          }).then(({value}) => {
+            api.reviewArticlePublic({id: row.id, action: 'reject', reason: String(value || '').trim()}).then(() => {
+              this.loadArticles()
+            }, () => {})
+          }).catch(() => {})
+          return
+        }
+        this.$confirm(`确定通过《${row.title}》的公开申请吗？`, '审核公开申请', {type: 'warning'}).then(() => {
+          api.reviewArticlePublic({id: row.id, action: 'approve'}).then(() => {
             this.loadArticles()
           }, () => {})
         }).catch(() => {})
@@ -198,8 +224,12 @@
           this.$error('请填写标题')
           return
         }
+        if (!this.form.tags || !this.form.tags.length) {
+          this.$error('请至少选择一个标签')
+          return
+        }
         let func = this.editId ? 'updateArticle' : 'createArticle'
-        let data = {...this.form}
+        let data = {...this.form, category: this.form.tags[0], tags: this.form.tags.slice()}
         if (this.editId) data.id = this.editId
         api[func](data).then(() => {
           this.dialogVisible = false

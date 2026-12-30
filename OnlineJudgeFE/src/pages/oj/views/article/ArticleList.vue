@@ -7,7 +7,7 @@
           <Button v-if="canPublish" type="primary" size="small" icon="ios-create"
                   style="margin-right: 8px" @click="openPublish">发布文章</Button>
           <Select v-model="category" style="width: 150px" @on-change="loadArticles(1)">
-            <Option value="">全部分类</Option>
+            <Option value="">全部标签</Option>
             <Option v-for="item in categories" :key="item" :value="item">{{ item }}</Option>
           </Select>
           <Select v-model="filterType" style="width: 130px; margin-left: 8px" @on-change="loadArticles(1)">
@@ -27,7 +27,7 @@
               {{ item.title }}
             </div>
             <div class="article-meta">
-              <Tag color="blue">{{ item.category }}</Tag>
+              <Tag v-for="tag in articleTags(item)" :key="tag" color="blue">{{ tag }}</Tag>
               <span>{{ item.created_by }}<user-title :username="item.created_by"></user-title></span>
               <span>{{ item.create_time }}</span>
               <span class="stats">❤ {{ item.like_count || 0 }} · ⭐ {{ item.favorite_count || 0 }} · 💬 {{ item.comment_count || 0 }}</span>
@@ -36,6 +36,9 @@
                       @click.stop="requestPublic(item)">
                 {{ item.public_request_status === 'rejected' ? '重新申请公开' : '申请公开' }}
               </Button>
+              <div v-if="!isAdminRole && isMyArticle(item) && item.public_request_status === 'rejected'" class="reject-reason">
+                <b>拒绝原因：</b>{{ item.public_reject_reason || '未填写' }}
+              </div>
             </div>
           </div>
           <div v-if="!articles.length" class="empty">暂无文章</div>
@@ -110,6 +113,9 @@
         const user = this.$store.getters.user || {}
         return !!user.username && item.created_by === user.username
       },
+      articleTags (item) {
+        return Array.isArray(item.tags) && item.tags.length ? item.tags : (item.category ? [item.category] : [])
+      },
       visibilityText (item) {
         if (item.visible) return '已公开'
         if (item.public_request_status === 'pending') return '公开申请审核中'
@@ -152,6 +158,19 @@
     margin-bottom: 6px;
   }
   .article-meta {
+    .reject-reason {
+      display: block;
+      width: 100%;
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 4px;
+      background: #fff2ed;
+      color: #a33a1c;
+      font-size: 12px;
+      line-height: 1.6;
+      word-break: break-word;
+      box-sizing: border-box;
+    }
     .apply-btn {
       margin-left: 8px;
     }

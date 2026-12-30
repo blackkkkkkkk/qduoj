@@ -352,6 +352,8 @@ class Article(models.Model):
     title = models.TextField()
     content = RichTextField()
     category = models.TextField(default="公告")  # 公告 / 教程 / 经验分享
+    # 多标签：文章可同时属于多个标签（category 保留为首标签，兼容旧逻辑）
+    tags = JSONField(default=list)
     created_by = models.ForeignKey(User, on_delete=models.CASCADE,
                                    related_name="articles")
     visible = models.BooleanField(default=True)
@@ -360,6 +362,7 @@ class Article(models.Model):
     public_request_status = models.CharField(max_length=16, default="")
     public_request_time = models.DateTimeField(null=True, blank=True)
     public_review_time = models.DateTimeField(null=True, blank=True)
+    public_reject_reason = models.TextField(default="", blank=True)
     create_time = models.DateTimeField(auto_now_add=True)
     last_update_time = models.DateTimeField(auto_now=True)
 

@@ -101,6 +101,7 @@ from ..serializers import (ClassListSerializer,
                              ArticleSerializer,
                              ExamListSerializer,
                              ExamSerializer)
+from ..article_utils import normalize_article_tags
 
 
 def to_int(value):
@@ -2497,7 +2498,7 @@ class ArticleListAPI(APIView):
                 elif filter_type == "liked":
                     articles = articles.filter(likes__user=request.user)
         if category:
-            articles = articles.filter(category=category)
+            articles = articles.filter(Q(category=category) | Q(tags__contains=[category]))
         if keyword:
             articles = articles.filter(title__contains=keyword)
         from django.db.models import Count
@@ -2946,7 +2947,8 @@ class ArticlePublishAPI(APIView):
         content = str(data.get("content") or "")
         if not content.strip():
             return self.error("内容不能为空")
-        category = str(data.get("category") or "公告")
+        tags = normalize_article_tags(data.get("tags"), data.get("category") or "公告")
+        category = tags[0]
         is_admin = request.user.is_admin_role()
         wants_public = bool(data.get("visible", True if is_admin else False))
         if is_admin:
@@ -2959,7 +2961,7 @@ class ArticlePublishAPI(APIView):
             pinned = False
             request_status = "pending" if wants_public else ""
         article = Article.objects.create(
-            title=title, content=content, category=category,
+            title=title, content=content, category=category, tags=tags,
             created_by=request.user, visible=visible, pinned=pinned,
             public_request_status=request_status,
             public_request_time=now() if request_status == "pending" else None)
@@ -2991,7 +2993,10 @@ class ArticlePublishAPI(APIView):
             return self.error("内容不能为空")
         article.title = title
         article.content = content
-        article.category = str(data.get("category") or article.category or "公告")
+        if "tags" in data or "category" in data:
+            tags = normalize_article_tags(data.get("tags"), data.get("category") or article.category or "公告")
+            article.tags = tags
+            article.category = tags[0]
         # 学生编辑自己的笔记不能借机修改公开/置顶状态，公开仍需管理员审核
         if request.user.is_admin_role():
             if "pinned" in data:
@@ -3025,7 +3030,8 @@ class ArticlePublicRequestAPI(APIView):
         article.public_request_status = "pending"
         article.public_request_time = now()
         article.public_review_time = None
-        article.save(update_fields=["public_request_status", "public_request_time", "public_review_time"])
+        article.public_reject_reason = ""
+        article.save(update_fields=["public_request_status", "public_request_time", "public_review_time", "public_reject_reason"])
         try:
             notify_article_public_request(article)
         except Exception:

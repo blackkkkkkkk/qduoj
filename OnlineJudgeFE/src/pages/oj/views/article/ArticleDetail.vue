@@ -7,7 +7,7 @@
           <span class="title">{{ article.title }}</span>
         </div>
         <div class="article-meta">
-          <Tag color="blue">{{ article.category }}</Tag>
+          <Tag v-for="tag in articleTags" :key="tag" color="blue">{{ tag }}</Tag>
           <span>{{ article.created_by }}<user-title :username="article.created_by"></user-title></span>
           <span>{{ article.create_time }}</span>
         </div>
@@ -18,6 +18,9 @@
           <span v-else-if="article.public_request_status === 'pending'">该笔记仅自己可见，公开申请正在审核中，请耐心等待管理员审核。</span>
           <span v-else-if="article.public_request_status === 'rejected'">该笔记仅自己可见，上次公开申请未通过，可重新申请。</span>
           <span v-else>该笔记仅自己可见，尚未公开。</span>
+          <div v-if="!isAdminRole && article.public_request_status === 'rejected'" class="reject-reason">
+            <b>拒绝原因：</b>{{ article.public_reject_reason || '未填写' }}
+          </div>
           <Button v-if="!isAdminRole && article.public_request_status !== 'pending'" size="small" type="primary"
                   :loading="requesting" @click="requestPublic">
             {{ article.public_request_status === 'rejected' ? '重新申请公开' : '申请公开' }}
@@ -90,6 +93,10 @@
       isOwnArticle () {
         const user = this.$store.getters.user || {}
         return !!user.username && this.article.created_by === user.username
+      },
+      articleTags () {
+        if (Array.isArray(this.article.tags) && this.article.tags.length) return this.article.tags
+        return this.article.category ? [this.article.category] : []
       },
       isAdminRole () {
         return !!this.$store.getters.isAdminRole
@@ -230,6 +237,15 @@
     }
     button {
       margin-left: auto;
+    }
+    .reject-reason {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 4px;
+      background: rgba(252, 85, 49, 0.08);
+      color: #a33a1c;
+      line-height: 1.6;
+      word-break: break-word;
     }
   }
   .article-actions {

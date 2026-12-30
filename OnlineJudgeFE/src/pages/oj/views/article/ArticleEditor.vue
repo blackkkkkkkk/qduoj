@@ -15,11 +15,27 @@
             <option :value="true">{{ isAdminRole ? '公开' : '申请公开（需管理员审核）' }}</option>
           </select>
         </label>
-        <label class="header-field">分类
-          <select v-model="form.category" class="native-select">
-            <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
-          </select>
-        </label>
+        <div class="tag-field" :class="{ open: tagMenuOpen }">
+          <span class="tag-field-label">标签</span>
+          <div class="tag-select-box" title="选择文章标签（可多选）" @click.stop="tagMenuOpen = !tagMenuOpen">
+            <span v-for="tag in form.tags" :key="tag" class="selected-tag">
+              {{ tag }}<span class="tag-remove" @click.stop="removeTag(tag)">×</span>
+            </span>
+            <span v-if="!form.tags.length" class="tag-placeholder">请选择标签</span>
+            <span class="tag-caret">⌄</span>
+          </div>
+          <div v-if="tagMenuOpen" class="tag-dropdown" @click.stop>
+            <div v-if="!categories.length" class="tag-empty">暂无可选标签</div>
+            <label v-for="cat in categories" :key="cat" class="tag-option" :class="{ checked: isTagSelected(cat) }">
+              <input type="checkbox" :checked="isTagSelected(cat)" @change="toggleTag(cat)">
+              <span>{{ cat }}</span>
+            </label>
+            <div class="tag-dropdown-footer">
+              <span>已选 {{ form.tags.length }} / 10</span>
+              <button type="button" @click="tagMenuOpen = false">完成</button>
+            </div>
+          </div>
+        </div>
         <label v-if="isAdminRole" class="pin-toggle"><input v-model="form.pinned" type="checkbox"> 置顶</label>
         <div class="avatar" title="当前用户">
           <img v-if="profile.avatar" :src="profile.avatar" alt="">
@@ -209,7 +225,8 @@
     data () {
       return {
         categories: ['公告', '教程', '经验分享'],
-        form: {title: '', category: '公告', content: '', pinned: false, visible: true},
+        form: {title: '', category: '公告', content: '', pinned: false, visible: true, tags: ['公告']},
+        tagMenuOpen: false,
         visibilityTouched: false,
         mode: 'compare',
         richMode: false,
@@ -295,9 +312,11 @@
         this.loadDraft()
       }
       window.addEventListener('keydown', this.onGlobalKeydown)
+      document.addEventListener('click', this.closeTagMenu)
     },
     beforeDestroy () {
       window.removeEventListener('keydown', this.onGlobalKeydown)
+      document.removeEventListener('click', this.closeTagMenu)
       if (this.toastTimer) clearTimeout(this.toastTimer)
       this.clearToastTimer()
       if (this.cleanupTimer) {
@@ -327,12 +346,44 @@
           this.saveDraft()
         }
       },
+      closeTagMenu () {
+        this.tagMenuOpen = false
+      },
+      isTagSelected (tag) {
+        return (this.form.tags || []).indexOf(tag) !== -1
+      },
+      syncCategoryFromTags () {
+        this.form.category = (this.form.tags && this.form.tags[0]) || '公告'
+      },
+      toggleTag (tag) {
+        const tags = this.form.tags || []
+        const idx = tags.indexOf(tag)
+        if (idx === -1) {
+          if (tags.length >= 10) {
+            this.showToast('最多选择 10 个标签', 'error')
+            return
+          }
+          tags.push(tag)
+        } else {
+          tags.splice(idx, 1)
+        }
+        this.syncCategoryFromTags()
+      },
+      removeTag (tag) {
+        const tags = this.form.tags || []
+        const idx = tags.indexOf(tag)
+        if (idx !== -1) tags.splice(idx, 1)
+        this.syncCategoryFromTags()
+      },
       loadCategories () {
         api.getArticleCategories().then(res => {
           const list = (res.data.data || []).map(item => item.name).filter(Boolean)
           if (list.length) {
             this.categories = list
-            if (list.indexOf(this.form.category) === -1) this.form.category = list[0]
+            if (!this.isEditMode && !this.form.tags.length) {
+              this.form.tags = [list[0]]
+              this.syncCategoryFromTags()
+            }
           }
         }, () => {})
       },
@@ -347,7 +398,10 @@
             return
           }
           this.form.title = data.title || ''
-          this.form.category = data.category || this.form.category
+          this.form.tags = Array.isArray(data.tags) && data.tags.length
+            ? data.tags.slice()
+            : [data.category || this.form.category || '公告']
+          this.syncCategoryFromTags()
           this.form.content = data.content || ''
           this.form.pinned = !!data.pinned
           this.form.visible = data.visible !== false
@@ -370,7 +424,12 @@
           const draft = JSON.parse(raw)
           if (!draft) return false
           this.form.title = draft.title || ''
-          this.form.category = draft.category || this.form.category
+          if (Array.isArray(draft.tags) && draft.tags.length) {
+            this.form.tags = draft.tags.slice()
+          } else {
+            this.form.tags = [draft.category || this.form.category || '公告']
+          }
+          this.syncCategoryFromTags()
           this.form.content = draft.content || ''
           this.form.pinned = !!draft.pinned
           if (draft.visible !== undefined) {
@@ -391,6 +450,7 @@
         const data = {
           title: this.form.title,
           category: this.form.category,
+          tags: (this.form.tags || []).slice(),
           content: this.form.content,
           pinned: !!this.form.pinned,
           visible: !!this.form.visible,
@@ -800,11 +860,16 @@
           this.showToast('请输入文章内容', 'error')
           return
         }
+        if (!this.form.tags || !this.form.tags.length) {
+          this.showToast('请至少选择一个标签', 'error')
+          return
+        }
         if (this.richMode) this.syncRichContent()
         this.publishing = true
         const payload = {
           title,
-          category: this.form.category || (this.categories[0] || '公告'),
+          category: (this.form.tags && this.form.tags[0]) || this.form.category || (this.categories[0] || '公告'),
+          tags: (this.form.tags || []).slice(),
           content: this.form.content,
           pinned: !!this.form.pinned
         }
@@ -861,6 +926,7 @@
   }
   .editor-header {
     flex: none;
+    position: relative;
     height: 72px;
     display: flex;
     align-items: center;
@@ -868,7 +934,7 @@
     background: #fff;
     border-bottom: 1px solid #e8e9eb;
     box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
-    z-index: 3;
+    z-index: 10;
   }
   .brand {
     flex: none;
@@ -942,6 +1008,141 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+  }
+  .tag-field {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .tag-field-label {
+    color: #8a8f99;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .tag-select-box {
+    min-width: 130px;
+    max-width: 240px;
+    height: 32px;
+    padding: 0 24px 0 6px;
+    border: 1px solid #e4e6ea;
+    border-radius: 5px;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    cursor: pointer;
+    position: relative;
+    box-sizing: border-box;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  .selected-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 4px 0 7px;
+    border-radius: 11px;
+    background: #f0f7ff;
+    color: #2d8cf0;
+    border: 1px solid #cfe6ff;
+    font-size: 12px;
+    flex: none;
+  }
+  .tag-remove {
+    margin-left: 3px;
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+    text-align: center;
+    border-radius: 50%;
+    cursor: pointer;
+    color: #7fb5f5;
+    &:hover {
+      background: #d6eaff;
+      color: #1264c4;
+    }
+  }
+  .tag-placeholder {
+    color: #aab2bf;
+    font-size: 13px;
+  }
+  .tag-caret {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    color: #86909c;
+    pointer-events: none;
+  }
+  .tag-dropdown {
+    position: absolute;
+    top: 38px;
+    right: 0;
+    z-index: 2000;
+    min-width: 210px;
+    max-width: 260px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 6px 0;
+    border: 1px solid #e4e6ea;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16);
+  }
+  .tag-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    margin: 0;
+    font-size: 14px;
+    color: #4e5969;
+    font-weight: 400;
+    cursor: pointer;
+    white-space: nowrap;
+    &:hover {
+      background: #f5f8ff;
+    }
+    &.checked {
+      color: #2d8cf0;
+      font-weight: 600;
+    }
+    input {
+      accent-color: #2d8cf0;
+    }
+  }
+  .tag-empty {
+    padding: 14px;
+    color: #a0a7b3;
+    font-size: 12px;
+    text-align: center;
+  }
+  .tag-dropdown-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px 4px;
+    border-top: 1px solid #f0f1f3;
+    margin-top: 4px;
+    color: #86909c;
+    font-size: 12px;
+    button {
+      border: none;
+      background: #2d8cf0;
+      color: #fff;
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
   }
   .visibility-field {
     color: #8a8f99;
