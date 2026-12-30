@@ -1,4 +1,5 @@
 import io
+import logging
 import os
 import re
 import uuid
@@ -10,6 +11,8 @@ from django.http import FileResponse
 from django.db.models import Count, Q
 from django.utils.dateparse import parse_datetime
 from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
 
 
 def invalidate_article_cache():
@@ -35,6 +38,7 @@ from problem.models import Problem
 from submission.models import Submission
 from utils.api import APIView, validate_serializer
 from utils.constants import ContestRuleType
+from utils.shortcuts import rand_str
 
 from ..models import (ClassInfo,
                            ClassMember,
@@ -57,6 +61,7 @@ from ..models import (ClassInfo,
                            BrainGameQuestion,
                            BrainGameScore,
                            Article,
+                           ArticleImage,
                            Exam,
                            ArticleLike,
                            ArticleFavorite,
@@ -102,6 +107,13 @@ from ..serializers import (ClassListSerializer,
                              ExamListSerializer,
                              ExamSerializer)
 from ..article_utils import normalize_article_tags
+from ..article_images import (
+    archive_article_image_paths,
+    cleanup_removed_article_images,
+    cleanup_unused_image,
+    link_uploaded_images_to_article,
+    resolve_uploaded_image_path,
+)
 
 
 def to_int(value):
@@ -2527,7 +2539,7 @@ class ArticleListAPI(APIView):
 
 
 class ArticleAPI(APIView):
-    """文章详情。"""
+    """文章详情与作者删除。"""
 
     def get(self, request):
         article = Article.objects.filter(id=to_int(request.GET.get("id"))).first()
@@ -2548,6 +2560,97 @@ class ArticleAPI(APIView):
             data["liked"] = False
             data["favorited"] = False
         return self.success(data)
+
+    @login_required
+    def delete(self, request):
+        article_id = to_int(request.GET.get("id"))
+        article = Article.objects.filter(id=article_id).first()
+        if not article:
+            return self.error("Article does not exist")
+        if article.created_by_id != request.user.id and not request.user.is_admin_role():
+            return self.error("只能删除自己的笔记")
+        article.delete()
+        invalidate_article_cache()
+        return self.success({"id": article_id})
+
+
+class ArticleImageUploadAPI(APIView):
+    """文章编辑器上传图片：所有登录用户可用，不再走管理员专用接口。"""
+
+    request_parsers = ()
+
+    @login_required
+    def post(self, request):
+        image = request.FILES.get("image")
+        if not image:
+            return self.error("请选择要上传的图片")
+        suffix = os.path.splitext(image.name or "")[-1].lower()
+        if suffix not in (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"):
+            return self.error("仅支持 PNG、JPG、JPEG、GIF、BMP、WEBP 格式的图片")
+        if image.size <= 0:
+            return self.error("图片文件为空，请重新选择")
+
+        article = None
+        article_id = to_int(request.POST.get("article_id"))
+        if article_id:
+            article = Article.objects.filter(id=article_id).first()
+            if not article:
+                return self.error("Article does not exist")
+            if article.created_by_id != request.user.id and not request.user.is_admin_role():
+                return self.error("只能为自己可编辑的文章上传图片")
+
+        img_name = rand_str(10) + suffix
+        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+        target = os.path.join(settings.UPLOAD_DIR, img_name)
+        try:
+            with open(target, "wb") as img_file:
+                for chunk in image.chunks():
+                    img_file.write(chunk)
+        except OSError:
+            logger.exception("Failed to save article image")
+            return self.error("图片保存失败，请稍后重试")
+
+        file_path = settings.UPLOAD_PREFIX.rstrip("/") + "/" + img_name
+        try:
+            ArticleImage.objects.create(
+                article=article, uploaded_by=request.user, file_path=file_path)
+        except Exception:
+            logger.exception("Failed to record uploaded article image")
+            cleanup_unused_image(file_path)
+            return self.error("图片上传失败，请稍后重试")
+        return self.success({"file_path": file_path, "msg": "上传成功"})
+
+
+class ArticleImageDeleteAPI(APIView):
+    """文章编辑器移除图片：仅允许上传者、文章作者或管理员清理。"""
+
+    @login_required
+    def post(self, request):
+        file_path = str(request.data.get("file_path") or "").strip()
+        if not resolve_uploaded_image_path(file_path):
+            return self.error("Invalid file path")
+
+        article_id = to_int(request.data.get("article_id"))
+        article = Article.objects.filter(id=article_id).first() if article_id else None
+        can_edit_article = bool(
+            article and (article.created_by_id == request.user.id or request.user.is_admin_role()))
+        record = ArticleImage.objects.filter(file_path=file_path).first()
+        allowed = (
+            request.user.is_admin_role()
+            or (record and record.uploaded_by_id == request.user.id)
+            or (can_edit_article and file_path in (article.content or ""))
+        )
+        if not allowed:
+            return self.error("无权删除该图片")
+
+        deleted, kept = cleanup_unused_image(
+            file_path, exclude_article_id=article.pk if can_edit_article else None)
+        if kept:
+            return self.success({
+                "deleted": False, "kept": True, "file_path": file_path,
+                "msg": "图片仍被其他文章或题目使用，已保留",
+            })
+        return self.success({"deleted": deleted, "kept": False, "file_path": file_path})
 
 
 class ExamListAPI(APIView):
@@ -2965,6 +3068,7 @@ class ArticlePublishAPI(APIView):
             created_by=request.user, visible=visible, pinned=pinned,
             public_request_status=request_status,
             public_request_time=now() if request_status == "pending" else None)
+        link_uploaded_images_to_article(article)
         if request_status == "pending":
             try:
                 notify_article_public_request(article)
@@ -2991,6 +3095,7 @@ class ArticlePublishAPI(APIView):
         content = str(data.get("content") or "")
         if not content.strip():
             return self.error("内容不能为空")
+        old_image_paths = archive_article_image_paths(article)
         article.title = title
         article.content = content
         if "tags" in data or "category" in data:
@@ -3004,6 +3109,8 @@ class ArticlePublishAPI(APIView):
             if "visible" in data:
                 article.visible = bool(data.get("visible"))
         article.save()
+        link_uploaded_images_to_article(article)
+        cleanup_removed_article_images(old_image_paths, article)
         invalidate_article_cache()
         return self.success({
             "id": article.id,

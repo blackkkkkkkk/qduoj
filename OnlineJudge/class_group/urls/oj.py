@@ -17,7 +17,7 @@ from ..views.oj import (ArticleListAPI, ArticleAPI, ArticleLikeAPI, ArticleFavor
                         ExerciseCenterListAPI, ExerciseCenterAPI, ExerciseCenterDetailAPI,
                         ExerciseCenterProblemAPI, ExerciseCenterSectionAPI,
 ExerciseCenterProblemSectionAPI, ExerciseCenterOrderAPI, ExerciseCenterSectionOrderAPI, ClassExercisePackageGradeAPI, ClassExercisePackageDownloadAPI, ClassExerciseMessageAPI,
-ArticlePublishAPI, ArticlePublicRequestAPI)
+ArticlePublishAPI, ArticlePublicRequestAPI, ArticleImageUploadAPI, ArticleImageDeleteAPI)
 
 urlpatterns = [
     url(r"^my_classes/?$", MyClassListAPI.as_view(), name="my_class_list_api"),
@@ -73,6 +73,8 @@ urlpatterns = [
     url(r"^article/?$", ArticleAPI.as_view(), name="article_api"),
     url(r"^article/publish/?$", ArticlePublishAPI.as_view(), name="article_publish_api"),
     url(r"^article/public_request/?$", ArticlePublicRequestAPI.as_view(), name="article_public_request_api"),
+    url(r"^article/upload_image/?$", ArticleImageUploadAPI.as_view(), name="article_image_upload_api"),
+    url(r"^article/upload_image/delete/?$", ArticleImageDeleteAPI.as_view(), name="article_image_delete_api"),
     url(r"^exams/?$", ExamListAPI.as_view(), name="exam_list_api"),
     url(r"^exam/?$", ExamAPI.as_view(), name="exam_api"),
     url(r"^free_papers/?$", FreePapersAPI.as_view(), name="free_papers_api"),

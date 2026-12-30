@@ -40,6 +40,10 @@
           <Button v-if="isOwnArticle" type="primary" style="margin-left: 8px" @click="editArticle">
             编辑
           </Button>
+          <Button v-if="isOwnArticle" type="error" ghost style="margin-left: 8px"
+                  :loading="deleting" @click="deleteArticle">
+            删除
+          </Button>
         </div>
 
         <div class="comment-section">
@@ -79,7 +83,8 @@
         comments: [],
         commentText: '',
         commentLoading: false,
-        requesting: false
+        requesting: false,
+        deleting: false
       }
     },
     computed: {
@@ -154,6 +159,24 @@
       },
       editArticle () {
         this.$router.push({name: 'article-edit', params: {articleID: this.article.id}})
+      },
+      deleteArticle () {
+        this.$Modal.confirm({
+          title: '删除文章',
+          content: '确定删除这篇文章吗？文章中的图片也会一并删除，且无法恢复。',
+          okText: '确定删除',
+          cancelText: '取消',
+          onOk: () => {
+            this.deleting = true
+            return api.deleteOwnArticle(this.article.id).then(() => {
+              this.deleting = false
+              this.$Message.success('文章已删除')
+              this.$router.replace({name: 'article-list'})
+            }, () => {
+              this.deleting = false
+            })
+          }
+        })
       },
       canDelete (item) {
         const user = this.$store.getters.user || {}

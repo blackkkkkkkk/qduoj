@@ -202,7 +202,7 @@
       </aside>
     </div>
 
-    <input ref="imageInput" type="file" accept="image/png,image/jpeg,image/gif,image/bmp"
+    <input ref="imageInput" type="file" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp"
            class="hidden-file" @change="handleImageFile">
     <input ref="mdInput" type="file" accept=".md,.markdown,.txt"
            class="hidden-file" @change="handleImportFile">
@@ -508,6 +508,8 @@
         const reader = new FileReader()
         reader.onload = () => {
           this.form.content = String(reader.result || '')
+            .replace(/^\uFEFF/, '')
+            .replace(/\r\n?/g, '\n')
           this.updateCursor()
           this.scheduleUploadCleanup()
           this.showToast('已导入 Markdown 文件', 'success')
@@ -565,19 +567,25 @@
       deleteUploadedImage (filePath) {
         const cookieMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)
         const csrfToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : ''
-        fetch('/api/admin/upload_image/delete', {
+        fetch('/api/article/upload_image/delete', {
           method: 'POST',
           credentials: 'same-origin',
           headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
-          body: JSON.stringify({file_path: filePath})
-        }).then(res => res.json()).then(data => {
-          if (data && data.error) {
+          body: JSON.stringify({file_path: filePath, article_id: this.editArticleId || null})
+        }).then(res => res.json().catch(() => ({}))).then(result => {
+          if (!result || result.error) {
             if (this.form.content.indexOf(filePath) === -1 && this.trackedUploads.indexOf(filePath) === -1) {
               this.trackedUploads.push(filePath)
             }
-            this.showToast('服务器图片删除失败：' + (data.data || '未知错误'), 'error')
+            const msg = result && typeof result.data === 'string' ? result.data : '未知错误'
+            this.showToast('服务器图片删除失败：' + msg, 'error')
           } else {
-            this.showToast('已从正文删除图片，并同步删除服务器文件', 'info')
+            const data = result.data || {}
+            if (data.kept) {
+              this.showToast(data.msg || '图片仍被其他内容使用，已保留', 'info')
+            } else {
+              this.showToast('已从正文删除图片，并同步删除服务器文件', 'info')
+            }
           }
         }).catch(() => {
           this.showToast('服务器图片删除失败，请稍后重试', 'error')
@@ -724,12 +732,21 @@
         if (!file) return
         const formData = new FormData()
         formData.append('image', file)
+        if (this.editArticleId) formData.append('article_id', this.editArticleId)
         this.uploadingImage = true
-        fetch('/api/admin/upload_image', {method: 'POST', body: formData, credentials: 'same-origin'})
-          .then(res => res.json())
-          .then(data => {
+        const cookieMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)
+        const csrfToken = cookieMatch ? decodeURIComponent(cookieMatch[1]) : ''
+        fetch('/api/article/upload_image', {
+          method: 'POST',
+          body: formData,
+          credentials: 'same-origin',
+          headers: {'X-CSRFToken': csrfToken}
+        })
+          .then(res => res.json().catch(() => ({})).then(body => ({ok: res.ok, body})))
+          .then(({ok, body}) => {
             this.uploadingImage = false
-            if (data && data.success && data.file_path) {
+            const data = body && body.data
+            if (ok && data && data.file_path) {
               const alt = (file.name || '图片').replace(/\.[^.]+$/, '')
               if (this.trackedUploads.indexOf(data.file_path) === -1) {
                 this.trackedUploads.push(data.file_path)
@@ -743,7 +760,9 @@
               }
               this.showToast('图片上传成功', 'success')
             } else {
-              this.showToast((data && data.msg) || '图片上传失败', 'error')
+              const msg = (body && typeof body.data === 'string' && body.data) ||
+                (data && data.msg) || (body && body.msg) || '图片上传失败'
+              this.showToast(msg, 'error')
             }
           })
           .catch(() => {

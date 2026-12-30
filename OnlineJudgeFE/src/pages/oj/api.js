@@ -544,6 +544,9 @@ export default {
   updateOwnArticle (data) {
     return ajax('article/publish', 'put', {data})
   },
+  deleteOwnArticle (id) {
+    return ajax('article', 'delete', {params: {id}})
+  },
   requestArticlePublic (articleId) {
     return ajax('article/public_request', 'post', {data: {article_id: articleId}})
   },

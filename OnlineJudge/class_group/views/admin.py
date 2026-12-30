@@ -16,6 +16,11 @@ from account.decorators import admin_role_required
 from account.notifications import notify_article_public_result
 from utils.api import APIView, validate_serializer
 from ..article_utils import normalize_article_tags
+from ..article_images import (
+    archive_article_image_paths,
+    cleanup_removed_article_images,
+    link_uploaded_images_to_article,
+)
 
 from ..models import (BrainGameQuestion,
                            ClassPaper,
@@ -524,6 +529,7 @@ class AdminArticleAPI(APIView):
         article = Article.objects.filter(id=request.data.get("id")).first()
         if not article:
             return self.error("Article does not exist")
+        old_image_paths = archive_article_image_paths(article)
         if request.user.is_admin():
             pass
         for field in ("title", "content", "visible", "pinned"):
@@ -537,6 +543,8 @@ class AdminArticleAPI(APIView):
             article.public_request_status = "approved"
             article.public_review_time = now()
         article.save()
+        link_uploaded_images_to_article(article)
+        cleanup_removed_article_images(old_image_paths, article)
         cache.delete_pattern("article_list:*")
         return self.success()
 

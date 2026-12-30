@@ -1,11 +1,13 @@
 from django.db import models
 from django.db.models import JSONField
+from django.db.models.signals import post_delete, pre_delete
+from django.dispatch import receiver
 from django.utils.timezone import now
 
 from account.models import User
 from problem.models import Problem
 from utils.constants import ContestRuleType
-from utils.models import RichTextField
+from utils.models import RichTextField, MarkdownRichTextField
 
 
 class ClassMemberRole:
@@ -350,7 +352,7 @@ class BrainGameScore(models.Model):
 class Article(models.Model):
     """文章中心：公告 / 教程 / 经验分享。"""
     title = models.TextField()
-    content = RichTextField()
+    content = MarkdownRichTextField()
     category = models.TextField(default="公告")  # 公告 / 教程 / 经验分享
     # 多标签：文章可同时属于多个标签（category 保留为首标签，兼容旧逻辑）
     tags = JSONField(default=list)
@@ -374,6 +376,20 @@ class Article(models.Model):
             models.Index(fields=["category"], name="idx_article_cat"),
             models.Index(fields=["visible"], name="idx_article_vis"),
         ]
+
+
+class ArticleImage(models.Model):
+    """文章编辑器上传的图片：记录上传者及所属文章，删除文章时据此清理文件。"""
+    article = models.ForeignKey(Article, null=True, blank=True, on_delete=models.CASCADE,
+                                related_name="uploaded_images")
+    uploaded_by = models.ForeignKey(User, on_delete=models.CASCADE,
+                                    related_name="article_uploaded_images")
+    file_path = models.CharField(max_length=255, unique=True)
+    create_time = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "article_image"
+        ordering = ("-create_time",)
 
 
 class Exam(models.Model):
@@ -463,3 +479,22 @@ class ClassExerciseMessage(models.Model):
     class Meta:
         db_table = "class_exercise_message"
         ordering = ("create_time", "id")
+
+
+@receiver(pre_delete, sender=Article)
+def archive_article_images_before_delete(sender, instance, **kwargs):
+    from .article_images import archive_article_image_paths
+
+    instance._article_image_cleanup_paths = archive_article_image_paths(instance)
+    instance._article_image_cleanup_id = instance.pk
+
+
+@receiver(post_delete, sender=Article)
+def cleanup_article_images_after_delete(sender, instance, **kwargs):
+    from .article_images import cleanup_deleted_article_images
+    from django.db import transaction
+
+    paths = getattr(instance, "_article_image_cleanup_paths", [])
+    article_id = getattr(instance, "_article_image_cleanup_id", None)
+    if paths:
+        transaction.on_commit(lambda: cleanup_deleted_article_images(paths, article_id))
