@@ -123,6 +123,18 @@ def to_int(value):
         return None
 
 
+def get_viewable_article(article_id, user):
+    """文章详情及互动接口统一可见性：公开文章所有人可见，私有文章仅作者和管理员可见。"""
+    article = Article.objects.filter(id=to_int(article_id)).first()
+    if not article:
+        return None
+    is_owner = user.is_authenticated and article.created_by_id == user.id
+    is_admin = user.is_authenticated and user.is_admin_role()
+    if not article.visible and not (is_owner or is_admin):
+        return None
+    return article
+
+
 def parse_dt(value):
     """validate_serializer 把 request.data 换成序列化后的字符串，时间需要重新解析。"""
     if not value:
@@ -2542,12 +2554,8 @@ class ArticleAPI(APIView):
     """文章详情与作者删除。"""
 
     def get(self, request):
-        article = Article.objects.filter(id=to_int(request.GET.get("id"))).first()
+        article = get_viewable_article(request.GET.get("id"), request.user)
         if not article:
-            return self.error("Article does not exist")
-        is_owner = request.user.is_authenticated and article.created_by_id == request.user.id
-        is_admin = request.user.is_authenticated and request.user.is_admin_role()
-        if not article.visible and not (is_owner or is_admin):
             return self.error("Article does not exist")
         data = ArticleSerializer(article).data
         data["like_count"] = ArticleLike.objects.filter(article=article).count()
@@ -2769,8 +2777,7 @@ class ArticleLikeAPI(APIView):
 
     @login_required
     def post(self, request):
-        article = Article.objects.filter(id=to_int(request.data.get("article_id")),
-                                         visible=True).first()
+        article = get_viewable_article(request.data.get("article_id"), request.user)
         if not article:
             return self.error("Article does not exist")
         like, created = ArticleLike.objects.get_or_create(article=article, user=request.user)
@@ -2789,8 +2796,7 @@ class ArticleFavoriteAPI(APIView):
 
     @login_required
     def post(self, request):
-        article = Article.objects.filter(id=to_int(request.data.get("article_id")),
-                                         visible=True).first()
+        article = get_viewable_article(request.data.get("article_id"), request.user)
         if not article:
             return self.error("Article does not exist")
         favorite, created = ArticleFavorite.objects.get_or_create(
@@ -2809,8 +2815,7 @@ class ArticleCommentsAPI(APIView):
     """文章评论列表 / 发表评论。"""
 
     def get(self, request):
-        article = Article.objects.filter(id=to_int(request.GET.get("article_id")),
-                                         visible=True).first()
+        article = get_viewable_article(request.GET.get("article_id"), request.user)
         if not article:
             return self.error("Article does not exist")
         comments = ArticleComment.objects.filter(article=article).select_related(
@@ -2826,8 +2831,7 @@ class ArticleCommentsAPI(APIView):
 
     @login_required
     def post(self, request):
-        article = Article.objects.filter(id=to_int(request.data.get("article_id")),
-                                         visible=True).first()
+        article = get_viewable_article(request.data.get("article_id"), request.user)
         if not article:
             return self.error("Article does not exist")
         content = str(request.data.get("content") or "").strip()

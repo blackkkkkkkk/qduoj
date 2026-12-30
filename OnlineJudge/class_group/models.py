@@ -482,19 +482,37 @@ class ClassExerciseMessage(models.Model):
 
 
 @receiver(pre_delete, sender=Article)
-def archive_article_images_before_delete(sender, instance, **kwargs):
+def archive_article_delete_state(sender, instance, **kwargs):
     from .article_images import archive_article_image_paths
 
     instance._article_image_cleanup_paths = archive_article_image_paths(instance)
     instance._article_image_cleanup_id = instance.pk
+    review_snapshot = None
+    if instance.public_request_status == "pending":
+        review_snapshot = {
+            "article_id": instance.pk,
+            "username": instance.created_by.username,
+            "title": instance.title,
+        }
+    instance._article_public_review_snapshot = review_snapshot
 
 
 @receiver(post_delete, sender=Article)
-def cleanup_article_images_after_delete(sender, instance, **kwargs):
+def finalize_article_delete(sender, instance, **kwargs):
     from .article_images import cleanup_deleted_article_images
     from django.db import transaction
 
     paths = getattr(instance, "_article_image_cleanup_paths", [])
     article_id = getattr(instance, "_article_image_cleanup_id", None)
-    if paths:
-        transaction.on_commit(lambda: cleanup_deleted_article_images(paths, article_id))
+    review_snapshot = getattr(instance, "_article_public_review_snapshot", None)
+    if not paths and not review_snapshot:
+        return
+
+    def cleanup():
+        if paths:
+            cleanup_deleted_article_images(paths, article_id)
+        if review_snapshot:
+            from account.notifications import withdraw_article_public_request
+            withdraw_article_public_request(**review_snapshot)
+
+    transaction.on_commit(cleanup)

@@ -39,14 +39,22 @@ export function renderMarkdown (text) {
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
 
-  // 保留 Markdown 中安全的原始 <img> 标签（跳过代码块/行内代码中的内容）
+  // 保留 Markdown 中安全的原始 <img> 标签和无属性的下划线/高亮/上下标标签
+  // （跳过代码块/行内代码中的内容）
   const rawImages = []
-  text = text.replace(/```[\s\S]*?```|`[^`\n]+`|<img\b[^>]*>/gi, (match) => {
-    if (!/^<img\b/i.test(match)) return match
-    const safe = sanitizeRawImg(match)
-    if (!safe) return ''
-    rawImages.push(safe)
-    return '@@OJRAWIMG' + (rawImages.length - 1) + '@@'
+  const rawInlineTags = []
+  text = text.replace(/```[\s\S]*?```|`[^`\n]+`|<img\b[^>]*>|<\/?(?:u|mark|sub|sup)\s*>/gi, (match) => {
+    if (/^`/.test(match)) return match
+    if (/^<img\b/i.test(match)) {
+      const safe = sanitizeRawImg(match)
+      if (!safe) return ''
+      rawImages.push(safe)
+      return '@@OJRAWIMG' + (rawImages.length - 1) + '@@'
+    }
+    const tag = match.match(/^<(\/?)(u|mark|sub|sup)\s*>$/i)
+    if (!tag) return ''
+    rawInlineTags.push('<' + tag[1] + tag[2].toLowerCase() + '>')
+    return '@@OJRAWINLINE' + (rawInlineTags.length - 1) + '@@'
   })
 
   let html = marked(text, {
@@ -67,5 +75,6 @@ export function renderMarkdown (text) {
       '<div class="md-table-wrap"><table class="md-table">$1</table></div>')
 
   html = html.replace(/@@OJRAWIMG(\d+)@@/g, (match, index) => rawImages[Number(index)] || '')
+  html = html.replace(/@@OJRAWINLINE(\d+)@@/g, (match, index) => rawInlineTags[Number(index)] || '')
   return html
 }

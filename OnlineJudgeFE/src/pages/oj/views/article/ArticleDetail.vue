@@ -27,7 +27,7 @@
           </Button>
         </div>
 
-        <div class="article-content markdown-body" v-html="formattedContent"></div>
+        <div class="article-content markdown-body" v-html="formattedContent" v-highlight></div>
 
         <div class="article-actions">
           <Button :type="article.liked ? 'error' : 'default'" @click="toggleLike">

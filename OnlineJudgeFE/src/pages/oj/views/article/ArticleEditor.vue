@@ -64,12 +64,25 @@
         </div>
 
         <div class="format-toolbar">
+          <Dropdown trigger="click" class="fmt-dropdown heading-dropdown" @on-click="handleHeading">
+            <button type="button" class="fmt-btn" title="标题级别">H 标题 <span class="caret">⌄</span></button>
+            <Dropdown-menu slot="list">
+              <Dropdown-item name="p">正文</Dropdown-item>
+              <Dropdown-item name="h1" divided>标题 1</Dropdown-item>
+              <Dropdown-item name="h2">标题 2</Dropdown-item>
+              <Dropdown-item name="h3">标题 3</Dropdown-item>
+              <Dropdown-item name="h4">标题 4</Dropdown-item>
+              <Dropdown-item name="h5">标题 5</Dropdown-item>
+              <Dropdown-item name="h6">标题 6</Dropdown-item>
+            </Dropdown-menu>
+          </Dropdown>
           <button type="button" class="fmt-btn fmt-letter fmt-bold" title="粗体" @mousedown.prevent="applyBold">B</button>
           <button type="button" class="fmt-btn fmt-letter fmt-italic" title="斜体" @mousedown.prevent="applyItalic">I</button>
-          <button type="button" class="fmt-btn fmt-letter" title="标题" @mousedown.prevent="applyHeading">H</button>
+          <button type="button" class="fmt-btn fmt-letter fmt-underline" title="下划线" @mousedown.prevent="applyUnderline">U</button>
           <button type="button" class="fmt-btn fmt-letter fmt-strike" title="删除线" @mousedown.prevent="applyStrike">S</button>
+          <button type="button" class="fmt-btn fmt-code" title="行内代码" @mousedown.prevent="applyInlineCode">‹/›</button>
           <span class="fmt-divider"></span>
-          <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleList">
+          <Dropdown trigger="click" class="fmt-dropdown list-dropdown" @on-click="handleList">
             <button type="button" class="fmt-btn">☰ 列表 <span class="caret">⌄</span></button>
             <Dropdown-menu slot="list">
               <Dropdown-item name="ul">无序列表</Dropdown-item>
@@ -77,31 +90,41 @@
               <Dropdown-item name="task">待办列表</Dropdown-item>
             </Dropdown-menu>
           </Dropdown>
-          <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleCodeMenu">
+          <button type="button" class="fmt-btn" title="引用" @mousedown.prevent="handleFormatMenu('quote')">❝ 引用</button>
+          <Dropdown trigger="click" class="fmt-dropdown code-dropdown" @on-click="handleCodeMenu">
             <button type="button" class="fmt-btn">‹/› 代码块 <span class="caret">⌄</span></button>
             <Dropdown-menu slot="list">
-              <Dropdown-item name="block">代码块</Dropdown-item>
               <Dropdown-item name="inline">行内代码</Dropdown-item>
+              <Dropdown-item name="block" divided>代码块（自动识别）</Dropdown-item>
+              <Dropdown-item name="block-text">代码块（纯文本）</Dropdown-item>
+              <Dropdown-item name="block-cpp">C++</Dropdown-item>
+              <Dropdown-item name="block-java">Java</Dropdown-item>
+              <Dropdown-item name="block-python">Python</Dropdown-item>
+              <Dropdown-item name="block-javascript">JavaScript</Dropdown-item>
+              <Dropdown-item name="block-typescript">TypeScript</Dropdown-item>
+              <Dropdown-item name="block-csharp">C#</Dropdown-item>
+              <Dropdown-item name="block-go">Go</Dropdown-item>
+              <Dropdown-item name="block-rust">Rust</Dropdown-item>
+              <Dropdown-item name="block-php">PHP</Dropdown-item>
+              <Dropdown-item name="block-sql">SQL</Dropdown-item>
+              <Dropdown-item name="block-bash">Bash</Dropdown-item>
+              <Dropdown-item name="block-html">HTML / XML</Dropdown-item>
+              <Dropdown-item name="block-css">CSS</Dropdown-item>
+              <Dropdown-item name="block-json">JSON</Dropdown-item>
+              <Dropdown-item name="block-more">更多语言…</Dropdown-item>
             </Dropdown-menu>
           </Dropdown>
-          <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleFormatMenu">
-            <button type="button" class="fmt-btn">更多格式 <span class="caret">⌄</span></button>
-            <Dropdown-menu slot="list">
-              <Dropdown-item name="quote">引用</Dropdown-item>
-              <Dropdown-item name="divider">分割线</Dropdown-item>
-              <Dropdown-item name="table">表格</Dropdown-item>
-            </Dropdown-menu>
-          </Dropdown>
+          <button type="button" class="fmt-btn" title="插入表格" @mousedown.prevent="handleFormatMenu('table')">▦ 表格</button>
+          <button type="button" class="fmt-btn" title="插入分割线" @mousedown.prevent="handleFormatMenu('divider')">— 分割线</button>
           <span class="fmt-divider"></span>
           <button type="button" class="fmt-btn fmt-icon" title="插入图片" :disabled="uploadingImage" @mousedown.prevent="chooseImage">▧</button>
           <button type="button" class="fmt-btn fmt-icon" title="插入链接" @mousedown.prevent="insertLink">⛓</button>
-          <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleInsertMenu">
-            <button type="button" class="fmt-btn">更多插入 <span class="caret">⌄</span></button>
+          <Dropdown trigger="click" class="fmt-dropdown more-format-dropdown" @on-click="handleMoreFormat">
+            <button type="button" class="fmt-btn">更多格式 <span class="caret">⌄</span></button>
             <Dropdown-menu slot="list">
-              <Dropdown-item name="link">链接</Dropdown-item>
-              <Dropdown-item name="image">图片</Dropdown-item>
-              <Dropdown-item name="task">待办项</Dropdown-item>
-              <Dropdown-item name="quote">引用</Dropdown-item>
+              <Dropdown-item name="highlight">高亮</Dropdown-item>
+              <Dropdown-item name="subscript">下标</Dropdown-item>
+              <Dropdown-item name="superscript">上标</Dropdown-item>
             </Dropdown-menu>
           </Dropdown>
           <span class="fmt-divider"></span>
@@ -124,7 +147,7 @@
                       @keydown.tab.prevent="insertTab"></textarea>
           </div>
           <div v-show="mode !== 'edit'" ref="preview" class="preview-pane">
-            <div v-if="form.content" class="markdown-body preview-content" v-html="previewHtml"></div>
+            <div v-if="form.content" class="markdown-body preview-content" v-html="previewHtml" v-highlight></div>
             <div v-else class="preview-empty">
               <div class="preview-empty-icon">⌘</div>
               <p>预览区域</p>
@@ -139,7 +162,7 @@
                  @input="syncRichContent" @keyup="syncRichContent"></div>
           </div>
           <div v-show="mode !== 'edit'" class="preview-pane rich-preview">
-            <div class="markdown-body preview-content" v-html="form.content"></div>
+            <div class="markdown-body preview-content" v-html="form.content" v-highlight></div>
           </div>
         </div>
 
@@ -219,6 +242,14 @@
   import {mapGetters} from 'vuex'
 
   const DRAFT_PREFIX = 'oj_article_draft_'
+
+  function escapeHtml (text) {
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+  }
 
   export default {
     name: 'ArticleEditor',
@@ -660,6 +691,44 @@
           }
         })
       },
+      insertMarkdownBlock (template, placeholder) {
+        const el = this.$refs.editor
+        if (!el) return
+        const value = this.form.content || ''
+        const start = el.selectionStart
+        const end = el.selectionEnd
+        const selected = value.slice(start, end)
+        const hasPlaceholder = placeholder !== null && placeholder !== undefined
+        const body = hasPlaceholder ? (selected || placeholder) : ''
+        const block = hasPlaceholder ? template.replace('@@BODY@@', body) : template
+        const before = value.slice(0, start)
+        const after = value.slice(end)
+        let leading = ''
+        if (before && !/\n$/.test(before)) leading = '\n\n'
+        else if (before && !/\n\n$/.test(before)) leading = '\n'
+        let trailing = ''
+        if (after && !/^\n/.test(after)) trailing = '\n\n'
+        else if (after && !/^\n\n/.test(after)) trailing = '\n'
+        this.form.content = before + leading + block + trailing + after
+        this.scheduleUploadCleanup()
+        let selStart
+        let selEnd
+        if (hasPlaceholder) {
+          const bodyOffset = leading.length + template.indexOf('@@BODY@@')
+          selStart = start + bodyOffset
+          selEnd = selStart + body.length
+        } else {
+          selStart = start + leading.length + block.length
+          selEnd = selStart
+        }
+        this.$nextTick(() => {
+          if (this.$refs.editor) {
+            this.$refs.editor.focus()
+            this.$refs.editor.setSelectionRange(selStart, selEnd)
+            this.updateCursor()
+          }
+        })
+      },
       applyBold () {
         if (this.richMode) return this.execRich('bold')
         this.wrapSelection('**', '**', '粗体文字')
@@ -668,9 +737,69 @@
         if (this.richMode) return this.execRich('italic')
         this.wrapSelection('*', '*', '斜体文字')
       },
-      applyHeading () {
-        if (this.richMode) return this.execRich('formatBlock', '<h3>')
-        this.prefixLines('### ', '标题')
+      handleHeading (name) {
+        const level = name === 'p' ? 0 : Number(String(name).slice(1))
+        this.applyHeadingLevel(level)
+      },
+      applyHeadingLevel (level) {
+        if (this.richMode) {
+          return this.execRich('formatBlock', level > 0 ? '<h' + level + '>' : '<p>')
+        }
+        const el = this.$refs.editor
+        if (!el) return
+        const value = this.form.content || ''
+        const start = el.selectionStart
+        const end = el.selectionEnd
+        const lineStart = value.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = value.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = value.length
+        const block = value.slice(lineStart, lineEnd)
+        let newBlock
+        if (!block.trim()) {
+          if (level === 0) return
+          newBlock = '#'.repeat(level) + ' 标题'
+        } else {
+          newBlock = block.split('\n').map((line) => {
+            if (!line.trim() || /^( {4}|\t)/.test(line)) return line
+            const heading = line.match(/^\s{0,3}#{1,6}\s+(.*)$/)
+            const text = heading ? heading[1] : line
+            if (level === 0) return text
+            return '#'.repeat(level) + ' ' + text.replace(/^\s{0,3}/, '')
+          }).join('\n')
+        }
+        this.form.content = value.slice(0, lineStart) + newBlock + value.slice(lineEnd)
+        this.scheduleUploadCleanup()
+        const pos = lineStart + newBlock.length
+        this.$nextTick(() => {
+          if (this.$refs.editor) {
+            this.$refs.editor.focus()
+            this.$refs.editor.setSelectionRange(pos, pos)
+            this.updateCursor()
+          }
+        })
+      },
+      applyUnderline () {
+        if (this.richMode) return this.execRich('underline')
+        this.wrapSelection('<u>', '</u>', '下划线文字')
+      },
+      applyInlineCode () {
+        if (this.richMode) {
+          const selection = window.getSelection ? window.getSelection().toString() : ''
+          return this.execRich('insertHTML', '<code>' + escapeHtml(selection || '代码') + '</code>')
+        }
+        this.wrapSelection('`', '`', '代码')
+      },
+      applyHighlight () {
+        if (this.richMode) return this.execRich('hiliteColor', '#fff3a3')
+        this.wrapSelection('<mark>', '</mark>', '高亮文字')
+      },
+      applySubscript () {
+        if (this.richMode) return this.execRich('subscript')
+        this.wrapSelection('<sub>', '</sub>', '下标')
+      },
+      applySuperscript () {
+        if (this.richMode) return this.execRich('superscript')
+        this.wrapSelection('<sup>', '</sup>', '上标')
       },
       applyStrike () {
         if (this.richMode) return this.execRich('strikeThrough')
@@ -686,13 +815,47 @@
         else if (name === 'task') this.prefixLines('- [ ] ', '待办事项')
         else this.prefixLines('- ', '列表项')
       },
-      handleCodeMenu (name) {
+      codePlaceholder (language) {
+        const lang = String(language || '').toLowerCase()
+        if (['python', 'bash', 'shell', 'ruby', 'r', 'yaml', 'dockerfile', 'makefile'].indexOf(lang) !== -1) return '# 在这里写代码'
+        if (lang === 'sql') return '-- 在这里写代码'
+        if (['html', 'xml'].indexOf(lang) !== -1) return '<!-- 在这里写代码 -->'
+        if (lang === 'css') return '/* 在这里写代码 */'
+        if (lang === 'json') return '{"key": "value"}'
+        if (lang === 'markdown') return '# 标题'
+        if (!lang || lang === 'text') return '在这里写代码'
+        return '// 在这里写代码'
+      },
+      insertCodeBlock (language) {
+        const lang = String(language || '')
+        const fenceLang = lang === 'auto' ? '' : lang
+        const placeholder = lang === 'auto' ? '// 在这里写代码' : this.codePlaceholder(lang)
         if (this.richMode) {
-          if (name === 'block') return this.execRich('formatBlock', '<pre>')
-          return this.execRich('insertHTML', '<code>代码</code>')
+          const richClass = lang && lang !== 'auto' ? ' class="lang-' + lang + '"' : ''
+          return this.execRich('insertHTML', '<pre><code' + richClass + '>' + escapeHtml(placeholder) + '</code></pre><p><br></p>')
         }
-        if (name === 'inline') this.wrapSelection('`', '`', '代码')
-        else this.wrapSelection('```\n', '\n```', '// 在这里写代码')
+        this.insertMarkdownBlock('```' + fenceLang + '\n@@BODY@@\n```', placeholder)
+      },
+      handleCodeMenu (name) {
+        if (name === 'inline') {
+          return this.applyInlineCode()
+        }
+        let lang = ''
+        if (name.indexOf('block-') === 0) {
+          lang = name.slice(6)
+          if (lang === 'more') {
+            const custom = window.prompt('请输入代码语言标识（例如 kotlin、typescript、rust）', '')
+            if (!custom) return
+            lang = String(custom).trim().toLowerCase()
+            if (!/^[a-z0-9_+#.-]+$/.test(lang)) {
+              this.showToast('语言标识只能包含字母、数字及 + # _ . -', 'error')
+              return
+            }
+          }
+        } else if (name === 'block') {
+          lang = 'auto'
+        }
+        this.insertCodeBlock(lang)
       },
       handleFormatMenu (name) {
         if (this.richMode) {
@@ -704,16 +867,15 @@
         if (name === 'quote') {
           this.prefixLines('> ', '引用内容')
         } else if (name === 'divider') {
-          this.insertText('\n---\n')
+          this.insertMarkdownBlock('---', null)
         } else if (name === 'table') {
-          this.insertText('| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n')
+          this.insertMarkdownBlock('| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |', null)
         }
       },
-      handleInsertMenu (name) {
-        if (name === 'link') return this.insertLink()
-        if (name === 'image') return this.chooseImage()
-        if (name === 'task') return this.prefixLines('- [ ] ', '待办事项')
-        if (name === 'quote') return this.prefixLines('> ', '引用内容')
+      handleMoreFormat (name) {
+        if (name === 'highlight') return this.applyHighlight()
+        if (name === 'subscript') return this.applySubscript()
+        if (name === 'superscript') return this.applySuperscript()
       },
       insertLink () {
         const url = window.prompt('请输入链接地址', 'https://')
@@ -1325,9 +1487,15 @@
     font-size: 17px;
     padding: 0 10px;
   }
-  .fmt-bold { font-family: Georgia, serif; }
-  .fmt-italic { font-family: Georgia, serif; font-style: italic; }
-  .fmt-strike { text-decoration: line-through; }
+    .fmt-bold { font-family: Georgia, serif; }
+    .fmt-italic { font-family: Georgia, serif; font-style: italic; }
+    .fmt-underline { font-family: Georgia, serif; text-decoration: underline; }
+    .fmt-strike { text-decoration: line-through; }
+    .fmt-code {
+      font-family: Consolas, Monaco, 'Courier New', monospace;
+      font-size: 14px;
+      padding: 0 7px;
+    }
   .fmt-icon {
     font-size: 21px;
     padding: 0 8px;
