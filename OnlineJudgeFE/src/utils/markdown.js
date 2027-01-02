@@ -12,6 +12,48 @@ function sanitizeRawImg (tag) {
   return safe
 }
 
+function decodeHtmlEntities (text) {
+  return String(text || '')
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (match, code) => String.fromCodePoint(parseInt(code, 10)))
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+}
+
+function headingSlug (text) {
+  return String(text || '')
+    .trim()
+    .toLowerCase()
+    .replace(/@@OJRAW(?:IMG|INLINE)\d+@@/g, '')
+    .replace(/[^\w\u3400-\u9fff\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function addHeadingIds (html) {
+  const used = Object.create(null)
+  return html.replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (match, level, inner) => {
+    const plain = decodeHtmlEntities(
+      String(inner || '').replace(/<[^>]*>/g, '').replace(/@@OJRAW(?:IMG|INLINE)\d+@@/g, '')
+    )
+    const base = headingSlug(plain) || 'section'
+    let id = base
+    let suffix = 1
+    while (used[id]) {
+      id = base + '-' + suffix
+      suffix += 1
+    }
+    used[id] = true
+    return '<h' + level + ' id="' + id + '">' + inner + '</h' + level + '>'
+  })
+}
+
 /**
  * Markdown 渲染：
  * - 使用成熟的 marked 解析器（表格、引用块、围栏代码块、标题、列表、分割线等）
@@ -66,13 +108,15 @@ export function renderMarkdown (text) {
     smartypants: false
   })
 
-  // 保持与旧样式兼容：去除标题重复 id，代码块/表格加原有 class
+  // 保持与旧样式兼容：代码块/表格加原有 class
   html = html
-    .replace(/<h([1-6]) id="[^"]*">/g, '<h$1>')
     .replace(/<pre>/g, '<pre class="md-code">')
     .replace(/<table>/g, '<table class="md-table">')
     .replace(/<table class="md-table">([\s\S]*?)<\/table>/g,
       '<div class="md-table-wrap"><table class="md-table">$1</table></div>')
+
+  // 为标题生成可用的锚点 id（兼容中文目录链接）；旧解析器对中文标题会生成空 id
+  html = addHeadingIds(html)
 
   html = html.replace(/@@OJRAWIMG(\d+)@@/g, (match, index) => rawImages[Number(index)] || '')
   html = html.replace(/@@OJRAWINLINE(\d+)@@/g, (match, index) => rawInlineTags[Number(index)] || '')

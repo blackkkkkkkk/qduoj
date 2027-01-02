@@ -27,7 +27,8 @@
           </Button>
         </div>
 
-        <div class="article-content markdown-body" v-html="formattedContent" v-highlight></div>
+        <div ref="articleContent" class="article-content markdown-body"
+             v-html="formattedContent" v-highlight @click="handleContentClick"></div>
 
         <div class="article-actions">
           <Button :type="article.liked ? 'error' : 'default'" @click="toggleLike">
@@ -120,6 +121,81 @@
           this.$Message.error('文章不存在或已下架')
           this.$router.push({name: 'article-list'})
         })
+      },
+      handleContentClick (event) {
+        let element = event.target
+        if (element && element.nodeType !== 1) element = element.parentElement
+        const anchor = element && element.closest ? element.closest('a[href]') : null
+        if (!anchor) return
+        const href = anchor.getAttribute('href') || ''
+        if (href.charAt(0) !== '#') return
+        const target = this.findAnchorTarget(href.slice(1))
+        if (!target) return
+        event.preventDefault()
+        this.scrollToAnchor(target)
+        try {
+          const hashTarget = target.id || decodeURIComponent(href.slice(1))
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + encodeURIComponent(hashTarget))
+          }
+        } catch (e) {
+          // ignore malformed hash
+        }
+      },
+      findAnchorTarget (fragment) {
+        const content = this.$refs.articleContent
+        if (!content) return null
+        let decoded = String(fragment || '')
+        try {
+          decoded = decodeURIComponent(decoded)
+        } catch (e) {
+          // keep raw fragment
+        }
+        if (!decoded) return null
+        let target = document.getElementById(decoded)
+        if (target && content.contains(target)) return target
+        const named = document.getElementsByName(decoded)
+        for (let i = 0; i < named.length; i++) {
+          if (content.contains(named[i])) return named[i]
+        }
+        const wanted = this.anchorKeys(decoded)
+        if (!wanted.length) return null
+        const headings = content.querySelectorAll('h1,h2,h3,h4,h5,h6')
+        for (let i = 0; i < headings.length; i++) {
+          const heading = headings[i]
+          const candidates = this.anchorKeys(heading.id || '').concat(this.anchorKeys(heading.textContent || ''))
+          if (candidates.some(key => wanted.indexOf(key) !== -1)) return heading
+        }
+        return null
+      },
+      anchorKeys (value) {
+        const raw = String(value || '').trim()
+        if (!raw) return []
+        const variants = [
+          raw,
+          raw.replace(/^\d+(?:\.\d+)*[.、]?\s*/, ''),
+          raw.replace(/^[一二三四五六七八九十百千]+[、.．]\s*/, ''),
+          raw.replace(/^第[一二三四五六七八九十百千\d]+[章节部分条]?\s*/, '')
+        ]
+        const keys = []
+        variants.forEach((item) => {
+          const key = this.normalizeAnchorKey(item)
+          if (key && keys.indexOf(key) === -1) keys.push(key)
+        })
+        return keys
+      },
+      normalizeAnchorKey (value) {
+        return String(value || '')
+          .toLowerCase()
+          .replace(/<[^>]*>/g, '')
+          .replace(/@@OJRAW(?:IMG|INLINE)\d+@@/g, '')
+          .replace(/[^\w\u3400-\u9fff]+/g, '')
+      },
+      scrollToAnchor (target) {
+        const header = document.querySelector('#header')
+        const offset = (header ? header.getBoundingClientRect().height : 56) + 18
+        const top = target.getBoundingClientRect().top + window.pageYOffset - offset
+        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
       },
       lazyImages () {
         document.querySelectorAll('.article-content img').forEach(img => {
@@ -241,6 +317,9 @@
     line-height: 1.8;
     /deep/ img {
       max-width: 100%;
+    }
+    /deep/ h1, /deep/ h2, /deep/ h3, /deep/ h4, /deep/ h5, /deep/ h6 {
+      scroll-margin-top: 78px;
     }
   }
   .private-notice {
