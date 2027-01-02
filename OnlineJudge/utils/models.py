@@ -22,7 +22,7 @@ class MarkdownRichTextField(models.TextField):
     """
 
     HTML_START_RE = re.compile(
-        r"^\s*<(p|div|h[1-6]|ul|ol|li|pre|blockquote|table|strong|em|code|br|span|img)\b",
+        r"^\s*<(p|div|h[1-6]|ul|ol|li|pre|blockquote|table|strong|em|code|br|span|img|a|font|hr)\b",
         re.IGNORECASE)
 
     def get_prep_value(self, value):

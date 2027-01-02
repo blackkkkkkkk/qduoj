@@ -68,7 +68,7 @@ export function renderMarkdown (text) {
     .replace(/\r\n?/g, '\n')
 
   // 已是 HTML 的内容直接渲染，避免被转义成源码
-  if (/^\s*<(p|div|h[1-6]|ul|ol|li|pre|blockquote|table|strong|em|code|br|span)\b/i.test(text)) {
+  if (/^\s*<(p|div|h[1-6]|ul|ol|li|pre|blockquote|table|strong|em|code|br|span|img|a|font|hr)\b/i.test(text)) {
     return text
   }
 

@@ -83,7 +83,7 @@ class XSSHtml(HTMLParser):
             self.start.append(tag)
         attdict = {}
         for attr in attrs:
-            attdict[attr[0]] = attr[1]
+            attdict[attr[0]] = attr[1] if attr[1] is not None else ""
 
         attdict = self._wash_attr(attdict, tag)
         if hasattr(self, "node_%s" % tag):
@@ -142,7 +142,7 @@ class XSSHtml(HTMLParser):
         return attrs
 
     def _true_url(self, url):
-        prog = re.compile(r"(^(http|https|ftp)://.+)|(^/)", re.I | re.S)
+        prog = re.compile(r"(^(http|https|ftp)://.+)|(^/)|(^#)", re.I | re.S)
         if prog.match(url):
             return url
         else:

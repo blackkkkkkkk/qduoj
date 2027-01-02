@@ -28,7 +28,7 @@
         </div>
 
         <div ref="articleContent" class="article-content markdown-body"
-             v-html="formattedContent" v-highlight @click="handleContentClick"></div>
+             v-html="formattedContent" v-katex v-highlight @click="handleContentClick"></div>
 
         <div class="article-actions">
           <Button :type="article.liked ? 'error' : 'default'" @click="toggleLike">
@@ -116,7 +116,10 @@
       loadArticle () {
         api.getArticle(this.$route.params.articleID).then(res => {
           this.article = res.data.data || {}
-          this.$nextTick(() => this.lazyImages())
+          this.$nextTick(() => {
+            this.lazyImages()
+            this.wrapArticleTables()
+          })
         }, () => {
           this.$Message.error('文章不存在或已下架')
           this.$router.push({name: 'article-list'})
@@ -200,6 +203,23 @@
       lazyImages () {
         document.querySelectorAll('.article-content img').forEach(img => {
           img.setAttribute('loading', 'lazy')
+        })
+      },
+      wrapArticleTables () {
+        const content = this.$refs.articleContent
+        if (!content) return
+        content.querySelectorAll('table').forEach(table => {
+          const parent = table.parentElement
+          if (!parent || parent.classList.contains('md-table-wrap') ||
+              parent.classList.contains('article-table-wrap')) return
+          if (table.tBodies.length && table.tBodies[0].rows.length &&
+              table.tBodies[0].rows[0].querySelector('th')) {
+            table.classList.add('has-tbody-head')
+          }
+          const wrap = document.createElement('div')
+          wrap.className = 'article-table-wrap'
+          parent.insertBefore(wrap, table)
+          wrap.appendChild(table)
         })
       },
       loadComments () {
@@ -296,6 +316,7 @@
 <style scoped lang="less">
   #main {
     flex: auto;
+    min-width: 0;
   }
   .back {
     margin-right: 10px;

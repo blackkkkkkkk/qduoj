@@ -1,5 +1,12 @@
 <template>
-  <pre v-highlight="code"><code :class="language" :style="styleObject"></code></pre>
+  <div class="oj-code-block" :style="styleObject">
+    <div class="oj-code-scroll">
+      <div class="oj-code-gutter" aria-hidden="true">
+        <span v-for="line in lineCount" :key="line">{{ line }}</span>
+      </div>
+      <pre v-highlight="code"><code :class="language"></code></pre>
+    </div>
+  </div>
 </template>
 
 <script>
@@ -25,6 +32,16 @@
         default: 'green'
       }
     },
+    computed: {
+      normalizedCode () {
+        return String(this.code || '')
+          .replace(/\r\n?/g, '\n')
+          .replace(/\n$/, '')
+      },
+      lineCount () {
+        return Math.max(1, this.normalizedCode.split('\n').length)
+      }
+    },
     watch: {
       'borderColor' (newVal, oldVal) {
         this.styleObject['border-left'] = '2.5px solid ' + newVal
@@ -32,14 +49,3 @@
     }
   }
 </script>
-
-<style scoped lang="less">
-  pre {
-    padding: 0;
-    display: block;
-    code {
-      padding: 20px;
-      font-size: 1.1em;
-    }
-  }
-</style>

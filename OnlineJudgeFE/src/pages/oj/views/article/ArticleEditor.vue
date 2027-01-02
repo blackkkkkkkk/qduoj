@@ -1,5 +1,5 @@
 <template>
-  <div class="article-editor-page">
+  <div class="article-editor-page" :class="{ 'is-wide': wideMode }">
     <header class="editor-header">
       <div class="brand" @click="goBack">{{ website.website_name || '信息学oj' }}</div>
       <button type="button" class="back-btn" @click="goBack"><span class="back-arrow">‹</span> 返回</button>
@@ -63,7 +63,7 @@
           </button>
         </div>
 
-        <div class="format-toolbar">
+        <div v-if="!richMode" class="format-toolbar">
           <Dropdown trigger="click" class="fmt-dropdown heading-dropdown" @on-click="handleHeading">
             <button type="button" class="fmt-btn" title="标题级别">H 标题 <span class="caret">⌄</span></button>
             <Dropdown-menu slot="list">
@@ -139,6 +139,202 @@
           </Dropdown>
         </div>
 
+        <div v-else class="format-toolbar rich-toolbar">
+          <div class="rich-group">
+            <button type="button" class="fmt-btn rich-btn" title="撤销" @mousedown.prevent="applyRichCommand('undo')">
+              <Icon type="ios-undo"></Icon>
+              <span class="rich-label">撤销</span>
+            </button>
+            <button type="button" class="fmt-btn rich-btn" title="重做" @mousedown.prevent="applyRichCommand('redo')">
+              <Icon type="ios-redo"></Icon>
+              <span class="rich-label">重做</span>
+            </button>
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="restoreRichHistory">
+              <button type="button" class="fmt-btn rich-btn" title="历史版本">
+                <Icon type="ios-time-outline"></Icon>
+                <span class="rich-label">历史<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list" class="rich-history-menu">
+                <Dropdown-item v-for="(item, index) in richHistory" :key="index" :name="String(index)">{{ item.label }}</Dropdown-item>
+                <Dropdown-item v-if="!richHistory.length" disabled>暂无历史记录</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+          </div>
+          <span class="fmt-divider"></span>
+          <div class="rich-group">
+            <Dropdown trigger="click" class="fmt-dropdown heading-dropdown" @on-click="handleHeading">
+              <button type="button" class="fmt-btn rich-btn" title="格式">
+                <span class="rich-glyph">H</span>
+                <span class="rich-label">格式<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list">
+                <Dropdown-item name="p">正文</Dropdown-item>
+                <Dropdown-item name="h1" divided>标题 1</Dropdown-item>
+                <Dropdown-item name="h2">标题 2</Dropdown-item>
+                <Dropdown-item name="h3">标题 3</Dropdown-item>
+                <Dropdown-item name="h4">标题 4</Dropdown-item>
+                <Dropdown-item name="h5">标题 5</Dropdown-item>
+                <Dropdown-item name="h6">标题 6</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+            <button type="button" class="fmt-btn rich-btn" title="加粗" @mousedown.prevent="applyBold">
+              <span class="rich-glyph rich-bold">B</span>
+              <span class="rich-label">加粗</span>
+            </button>
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleRichColor">
+              <button type="button" class="fmt-btn rich-btn" title="文字颜色">
+                <span class="rich-glyph rich-color-a">A</span>
+                <span class="rich-label">颜色<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list" class="rich-color-menu">
+                <Dropdown-item v-for="color in richForeColors" :key="'fore-' + color.value" :name="'fore:' + color.value">
+                  <span class="rich-color-dot" :style="{ background: color.value }"></span>{{ color.label }}
+                </Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleRichColor">
+              <button type="button" class="fmt-btn rich-btn" title="背景颜色">
+                <Icon type="ios-color-filter"></Icon>
+                <span class="rich-label">背景<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list" class="rich-color-menu">
+                <Dropdown-item v-for="color in richBackColors" :key="'back-' + color.value" :name="'back:' + color.value">
+                  <span class="rich-color-dot" :style="{ background: color.value }"></span>{{ color.label }}
+                </Dropdown-item>
+                <Dropdown-item name="back:transparent" divided>无背景</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleMoreFormat">
+              <button type="button" class="fmt-btn rich-btn" title="其他格式">
+                <Icon type="ios-more"></Icon>
+                <span class="rich-label">其他<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list">
+                <Dropdown-item name="italic">斜体</Dropdown-item>
+                <Dropdown-item name="underline">下划线</Dropdown-item>
+                <Dropdown-item name="strike">删除线</Dropdown-item>
+                <Dropdown-item name="code">行内代码</Dropdown-item>
+                <Dropdown-item name="highlight">高亮</Dropdown-item>
+                <Dropdown-item name="subscript">下标</Dropdown-item>
+                <Dropdown-item name="superscript">上标</Dropdown-item>
+                <Dropdown-item name="clear" divided>清除格式</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+          </div>
+          <span class="fmt-divider"></span>
+          <div class="rich-group">
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleList">
+              <button type="button" class="fmt-btn rich-btn" title="列表">
+                <Icon type="ios-list"></Icon>
+                <span class="rich-label">列表<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list">
+                <Dropdown-item name="ul">无序列表</Dropdown-item>
+                <Dropdown-item name="ol">有序列表</Dropdown-item>
+                <Dropdown-item name="task">待办列表</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="handleRichAlign">
+              <button type="button" class="fmt-btn rich-btn" title="对齐方式">
+                <span class="rich-glyph rich-align">≡</span>
+                <span class="rich-label">对齐<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list">
+                <Dropdown-item name="left">左对齐</Dropdown-item>
+                <Dropdown-item name="center">居中对齐</Dropdown-item>
+                <Dropdown-item name="right">右对齐</Dropdown-item>
+                <Dropdown-item name="justify">两端对齐</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+            <button type="button" class="fmt-btn rich-btn" title="水平线" @mousedown.prevent="handleFormatMenu('divider')">
+              <span class="rich-glyph">—</span>
+              <span class="rich-label">水平线</span>
+            </button>
+            <button type="button" class="fmt-btn rich-btn" title="块引用" @mousedown.prevent="handleFormatMenu('quote')">
+              <span class="rich-glyph rich-quote">❝</span>
+              <span class="rich-label">块引用</span>
+            </button>
+            <Dropdown trigger="click" class="fmt-dropdown code-dropdown" @on-click="handleCodeMenu">
+              <button type="button" class="fmt-btn rich-btn" title="代码">
+                <span class="rich-glyph rich-code-glyph">‹/›</span>
+                <span class="rich-label">代码<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list">
+                <Dropdown-item name="inline">行内代码</Dropdown-item>
+                <Dropdown-item name="block" divided>代码块（自动识别）</Dropdown-item>
+                <Dropdown-item name="block-text">代码块（纯文本）</Dropdown-item>
+                <Dropdown-item name="block-cpp">C++</Dropdown-item>
+                <Dropdown-item name="block-java">Java</Dropdown-item>
+                <Dropdown-item name="block-python">Python</Dropdown-item>
+                <Dropdown-item name="block-javascript">JavaScript</Dropdown-item>
+                <Dropdown-item name="block-typescript">TypeScript</Dropdown-item>
+                <Dropdown-item name="block-csharp">C#</Dropdown-item>
+                <Dropdown-item name="block-go">Go</Dropdown-item>
+                <Dropdown-item name="block-rust">Rust</Dropdown-item>
+                <Dropdown-item name="block-php">PHP</Dropdown-item>
+                <Dropdown-item name="block-sql">SQL</Dropdown-item>
+                <Dropdown-item name="block-bash">Bash</Dropdown-item>
+                <Dropdown-item name="block-html">HTML / XML</Dropdown-item>
+                <Dropdown-item name="block-css">CSS</Dropdown-item>
+                <Dropdown-item name="block-json">JSON</Dropdown-item>
+                <Dropdown-item name="block-more">更多语言…</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+          </div>
+          <span class="fmt-divider"></span>
+          <div class="rich-group">
+            <button type="button" class="fmt-btn rich-btn" title="插入资源下载链接" @mousedown.prevent="insertRichResource">
+              <Icon type="ios-cloud-upload-outline"></Icon>
+              <span class="rich-label">资源绑定</span>
+            </button>
+            <button type="button" class="fmt-btn rich-btn" title="插入表格" @mousedown.prevent="handleFormatMenu('table')">
+              <Icon type="grid"></Icon>
+              <span class="rich-label">表格</span>
+            </button>
+            <button type="button" class="fmt-btn rich-btn" title="插入图片" :disabled="uploadingImage" @mousedown.prevent="chooseImage">
+              <Icon type="image"></Icon>
+              <span class="rich-label">图像</span>
+            </button>
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="insertRichFormula">
+              <button type="button" class="fmt-btn rich-btn" title="插入公式">
+                <span class="rich-glyph rich-sigma">Σ</span>
+                <span class="rich-label">公式<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list">
+                <Dropdown-item name="inline">行内公式</Dropdown-item>
+                <Dropdown-item name="block">块级公式</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+            <button type="button" class="fmt-btn rich-btn" title="插入链接" @mousedown.prevent="insertLink">
+              <Icon type="link"></Icon>
+              <span class="rich-label">链接</span>
+            </button>
+          </div>
+          <span class="fmt-divider"></span>
+          <div class="rich-group">
+            <Dropdown trigger="click" class="fmt-dropdown" @on-click="insertRichTemplate">
+              <button type="button" class="fmt-btn rich-btn" title="插入模板">
+                <Icon type="android-document"></Icon>
+                <span class="rich-label">模板<i class="rich-caret">▾</i></span>
+              </button>
+              <Dropdown-menu slot="list">
+                <Dropdown-item name="tutorial">教程模板</Dropdown-item>
+                <Dropdown-item name="solution">题解模板</Dropdown-item>
+                <Dropdown-item name="notice">通知模板</Dropdown-item>
+                <Dropdown-item name="experiment">实验报告模板</Dropdown-item>
+              </Dropdown-menu>
+            </Dropdown>
+            <button type="button" class="fmt-btn rich-btn" title="插入目录" @mousedown.prevent="insertRichToc">
+              <Icon type="ios-list-outline"></Icon>
+              <span class="rich-label">目录</span>
+            </button>
+            <button type="button" class="fmt-btn rich-btn" :class="{ active: wideMode }" title="宽屏/退出宽屏" @mousedown.prevent="toggleWideMode">
+              <Icon type="android-expand"></Icon>
+              <span class="rich-label">宽屏</span>
+            </button>
+          </div>
+        </div>
+
         <div v-if="!richMode" class="editor-body" :class="mode">
           <div v-show="mode !== 'preview'" class="source-pane">
             <textarea ref="editor" v-model="form.content" class="md-textarea" spellcheck="false"
@@ -147,7 +343,7 @@
                       @keydown.tab.prevent="insertTab"></textarea>
           </div>
           <div v-show="mode !== 'edit'" ref="preview" class="preview-pane">
-            <div v-if="form.content" class="markdown-body preview-content" v-html="previewHtml" v-highlight></div>
+            <div v-if="form.content" class="markdown-body preview-content" v-html="previewHtml" v-katex v-highlight></div>
             <div v-else class="preview-empty">
               <div class="preview-empty-icon">⌘</div>
               <p>预览区域</p>
@@ -161,8 +357,9 @@
             <div ref="richEditor" class="rich-editor" contenteditable="true"
                  @input="syncRichContent" @keyup="syncRichContent"></div>
           </div>
-          <div v-show="mode !== 'edit'" class="preview-pane rich-preview">
-            <div class="markdown-body preview-content" v-html="form.content" v-highlight></div>
+          <div v-show="mode !== 'edit'" ref="richPreview" class="preview-pane rich-preview">
+            <div class="markdown-body preview-content" v-html="form.content" v-katex v-highlight
+                 @click="handlePreviewClick"></div>
           </div>
         </div>
 
@@ -261,10 +458,38 @@
         visibilityTouched: false,
         mode: 'compare',
         richMode: false,
+        wideMode: false,
         publishing: false,
         uploadingImage: false,
         expanded: false,
         tocOpen: false,
+        richRange: null,
+        richHistory: [],
+        richHistoryTimer: null,
+        richForeColors: [
+          { value: '#1f2329', label: '默认黑' },
+          { value: '#f5222d', label: '红色' },
+          { value: '#fa541c', label: '橙色' },
+          { value: '#faad14', label: '金色' },
+          { value: '#52c41a', label: '绿色' },
+          { value: '#13c2c2', label: '青色' },
+          { value: '#1677ff', label: '蓝色' },
+          { value: '#722ed1', label: '紫色' },
+          { value: '#eb2f96', label: '洋红' },
+          { value: '#8c8c8c', label: '灰色' }
+        ],
+        richBackColors: [
+          { value: '#fff1f0', label: '浅红' },
+          { value: '#fff7e6', label: '浅橙' },
+          { value: '#fffbe6', label: '浅黄' },
+          { value: '#f6ffed', label: '浅绿' },
+          { value: '#e6fffb', label: '浅青' },
+          { value: '#e6f4ff', label: '浅蓝' },
+          { value: '#f9f0ff', label: '浅紫' },
+          { value: '#fff0f6', label: '浅粉' },
+          { value: '#f5f5f5', label: '浅灰' },
+          { value: '#ffe58f', label: '明黄' }
+        ],
         cursor: {line: 1, col: 0},
         savedAt: '',
         trackedUploads: [],
@@ -311,10 +536,20 @@
         return (this.previewHtml.match(/<(p|h[1-6]|li|pre|blockquote|td|th)[\s>]/g) || []).length
       },
       tocItems () {
+        if (this.richMode) {
+          const container = document.createElement('div')
+          container.innerHTML = this.form.content || ''
+          return Array.from(container.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+            .map((heading, index) => ({
+              level: parseInt(heading.tagName.slice(1), 10),
+              text: (heading.textContent || '').trim(),
+              line: index + 1
+            }))
+            .filter((item) => item.text)
+        }
         const items = []
         const lines = (this.form.content || '').split('\n')
         lines.forEach((line, index) => {
-          if (this.richMode) return
           const match = line.match(/^(#{1,6})\s+(.+)$/)
           if (match) {
             items.push({level: match[1].length, text: match[2].replace(/[*_`~]/g, '').trim(), line: index + 1})
@@ -344,12 +579,18 @@
       }
       window.addEventListener('keydown', this.onGlobalKeydown)
       document.addEventListener('click', this.closeTagMenu)
+      document.addEventListener('selectionchange', this.onRichSelectionChange)
     },
     beforeDestroy () {
       window.removeEventListener('keydown', this.onGlobalKeydown)
       document.removeEventListener('click', this.closeTagMenu)
+      document.removeEventListener('selectionchange', this.onRichSelectionChange)
       if (this.toastTimer) clearTimeout(this.toastTimer)
       this.clearToastTimer()
+      if (this.richHistoryTimer) {
+        clearTimeout(this.richHistoryTimer)
+        this.richHistoryTimer = null
+      }
       if (this.cleanupTimer) {
         clearTimeout(this.cleanupTimer)
         this.cleanupTimer = null
@@ -560,7 +801,7 @@
       },
       toggleExpand () {
         this.expanded = !this.expanded
-        if (!this.richMode) this.mode = this.expanded ? 'edit' : 'compare'
+        this.mode = this.expanded ? 'edit' : 'compare'
       },
       updateCursor () {
         const el = this.$refs.editor
@@ -784,8 +1025,8 @@
       },
       applyInlineCode () {
         if (this.richMode) {
-          const selection = window.getSelection ? window.getSelection().toString() : ''
-          return this.execRich('insertHTML', '<code>' + escapeHtml(selection || '代码') + '</code>')
+          const selection = this.getRichSelectionText()
+          return this.insertRichHtml('<code>' + escapeHtml(selection || '代码') + '</code>')
         }
         this.wrapSelection('`', '`', '代码')
       },
@@ -809,7 +1050,7 @@
         if (this.richMode) {
           if (name === 'ol') return this.execRich('insertOrderedList')
           if (name === 'ul') return this.execRich('insertUnorderedList')
-          return this.execRich('insertHTML', '<ul><li>待办事项</li></ul>')
+          return this.insertRichHtml('<ul><li>待办事项</li></ul>')
         }
         if (name === 'ol') this.prefixLines('1. ', '列表项')
         else if (name === 'task') this.prefixLines('- [ ] ', '待办事项')
@@ -832,7 +1073,9 @@
         const placeholder = lang === 'auto' ? '// 在这里写代码' : this.codePlaceholder(lang)
         if (this.richMode) {
           const richClass = lang && lang !== 'auto' ? ' class="lang-' + lang + '"' : ''
-          return this.execRich('insertHTML', '<pre><code' + richClass + '>' + escapeHtml(placeholder) + '</code></pre><p><br></p>')
+          const selected = this.getRichSelectionText()
+          return this.insertRichHtml('<pre><code' + richClass + '>' +
+            escapeHtml(selected || placeholder) + '</code></pre><p><br></p>')
         }
         this.insertMarkdownBlock('```' + fenceLang + '\n@@BODY@@\n```', placeholder)
       },
@@ -861,7 +1104,7 @@
         if (this.richMode) {
           if (name === 'quote') return this.execRich('formatBlock', '<blockquote>')
           if (name === 'divider') return this.execRich('insertHorizontalRule')
-          if (name === 'table') return this.execRich('insertHTML', '<table border="1" cellpadding="6" cellspacing="0"><tbody><tr><th>列1</th><th>列2</th><th>列3</th></tr><tr><td>内容</td><td>内容</td><td>内容</td></tr></tbody></table><p><br></p>')
+          if (name === 'table') return this.insertRichTable()
           return
         }
         if (name === 'quote') {
@@ -873,14 +1116,173 @@
         }
       },
       handleMoreFormat (name) {
+        if (name === 'italic') return this.applyItalic()
+        if (name === 'underline') return this.applyUnderline()
+        if (name === 'strike') return this.applyStrike()
+        if (name === 'code') return this.applyInlineCode()
         if (name === 'highlight') return this.applyHighlight()
         if (name === 'subscript') return this.applySubscript()
         if (name === 'superscript') return this.applySuperscript()
+        if (name === 'clear') return this.execRich('removeFormat')
+      },
+      handleRichColor (name) {
+        if (!name) return
+        const splitAt = String(name).indexOf(':')
+        if (splitAt === -1) return
+        const type = name.slice(0, splitAt)
+        const color = name.slice(splitAt + 1)
+        if (type === 'fore') {
+          this.execRich('foreColor', color)
+        } else if (type === 'back') {
+          this.execRich('hiliteColor', color === 'transparent' ? 'transparent' : color)
+        }
+      },
+      handleRichAlign (name) {
+        const commands = {
+          left: 'justifyLeft',
+          center: 'justifyCenter',
+          right: 'justifyRight',
+          justify: 'justifyFull'
+        }
+        if (commands[name]) this.execRich(commands[name])
+      },
+      insertRichTable () {
+        const input = window.prompt('请输入表格行数和列数（含表头行），例如 3x4', '3x3')
+        if (!input) return
+        const match = String(input).trim().match(/^(\d+)\s*[xX×*]\s*(\d+)$/)
+        if (!match) {
+          this.showToast('格式示例：3x4', 'error')
+          return
+        }
+        const rows = Math.min(20, Math.max(1, parseInt(match[1], 10)))
+        const cols = Math.min(12, Math.max(1, parseInt(match[2], 10)))
+        let html = '<table border="1" cellpadding="6" cellspacing="0"><tbody><tr>'
+        for (let col = 1; col <= cols; col += 1) html += '<th>列' + col + '</th>'
+        html += '</tr>'
+        for (let row = 2; row <= rows; row += 1) {
+          html += '<tr>'
+          for (let col = 1; col <= cols; col += 1) html += '<td>内容</td>'
+          html += '</tr>'
+        }
+        html += '</tbody></table><p><br></p>'
+        this.insertRichHtml(html)
+      },
+      insertRichResource () {
+        const input = window.prompt('请输入资源下载链接', 'https://')
+        if (!input) return
+        const url = String(input).trim()
+        if (!/^(https?:\/\/|\/)/i.test(url)) {
+          this.showToast('请输入 http(s) 链接或站内路径', 'error')
+          return
+        }
+        const titleInput = window.prompt('请输入资源名称', '下载资源')
+        if (titleInput === null) return
+        const title = String(titleInput || '').trim() || '下载资源'
+        this.insertRichHtml('<a class="article-resource" href="' + escapeHtml(url) +
+          '" target="_blank" rel="noopener">📎 ' + escapeHtml(title) + '</a>')
+      },
+      insertRichFormula (mode) {
+        const label = mode === 'block' ? '请输入块级公式（LaTeX）' : '请输入行内公式（LaTeX）'
+        const input = window.prompt(label, '')
+        if (!input || !String(input).trim()) return
+        const formula = escapeHtml(String(input).trim())
+        if (mode === 'block') {
+          this.insertRichHtml('<div class="math-block">\\[' + formula + '\\]</div><p><br></p>')
+        } else {
+          this.insertRichHtml('<span class="math-tex">\\(' + formula + '\\)</span>')
+        }
+      },
+      insertRichTemplate (name) {
+        const templates = {
+          tutorial: '<h2>教程标题</h2><p>在这里写本节简介……</p><h3>一、准备工作</h3><p>……</p><h3>二、操作步骤</h3><ol><li>……</li><li>……</li></ol><h3>三、小结</h3><p>……</p><p><br></p>',
+          solution: '<h2>解题思路</h2><p>……</p><h3>算法分析</h3><p>……</p><h3>参考代码</h3><pre><code class="lang-cpp">// 在这里写代码</code></pre><h3>复杂度分析</h3><p>时间复杂度：……</p><p>空间复杂度：……</p><p><br></p>',
+          notice: '<h2>通知标题</h2><p>各位同学：</p><p>……</p><ul><li>……</li><li>……</li></ul><p>特此通知。</p><p><br></p>',
+          experiment: '<h2>实验报告</h2><h3>一、实验目的</h3><p>……</p><h3>二、实验环境</h3><p>……</p><h3>三、实验步骤</h3><ol><li>……</li><li>……</li></ol><h3>四、实验结果与分析</h3><p>……</p><h3>五、总结</h3><p>……</p><p><br></p>'
+        }
+        if (templates[name]) this.insertRichHtml(templates[name])
+      },
+      insertRichToc () {
+        const el = this.$refs.richEditor
+        if (!el) return
+        const headings = Array.from(el.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+        if (!headings.length) {
+          this.showToast('请先添加标题', 'error')
+          return
+        }
+        const names = new Set(headings.map((heading) => heading.getAttribute('name')).filter(Boolean))
+        let counter = 1
+        headings.forEach((heading) => {
+          if (!heading.getAttribute('name')) {
+            let name = ''
+            do {
+              name = 'article-heading-' + counter
+              counter += 1
+            } while (names.has(name))
+            heading.setAttribute('name', name)
+            names.add(name)
+          }
+        })
+        const items = headings.map((heading) => {
+          const level = parseInt(heading.tagName.slice(1), 10)
+          const anchor = heading.getAttribute('name')
+          const text = (heading.textContent || '').trim()
+          return '<li style="margin-left:' + ((level - 1) * 16) + 'px">' +
+            '<a href="#' + anchor + '">' + escapeHtml(text) + '</a></li>'
+        }).join('')
+        const tocHtml = '<div class="article-toc"><div class="article-toc-title">目录</div><ul>' +
+          items + '</ul></div><p><br></p>'
+        this.syncRichContent()
+        this.insertRichHtml(tocHtml)
+      },
+      handlePreviewClick (event) {
+        let element = event.target
+        if (element && element.nodeType !== 1) element = element.parentElement
+        const anchor = element && element.closest ? element.closest('a[href]') : null
+        if (!anchor) return
+        const href = anchor.getAttribute('href') || ''
+        if (href.charAt(0) !== '#') return
+        let key = href.slice(1)
+        try {
+          key = decodeURIComponent(key)
+        } catch (e) {
+          // keep raw key
+        }
+        const container = event.currentTarget
+        let target = document.getElementById(key)
+        if (!target || !container.contains(target)) {
+          target = null
+          const named = document.getElementsByName(key)
+          for (let i = 0; i < named.length; i += 1) {
+            if (container.contains(named[i])) {
+              target = named[i]
+              break
+            }
+          }
+        }
+        if (!target) return
+        event.preventDefault()
+        const pane = container.closest('.preview-pane')
+        if (pane) {
+          const top = pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16
+          pane.scrollTo({top: Math.max(0, top), behavior: 'smooth'})
+        } else {
+          target.scrollIntoView({behavior: 'smooth', block: 'start'})
+        }
       },
       insertLink () {
+        const selectedText = this.richMode ? this.getRichSelectionText() : ''
         const url = window.prompt('请输入链接地址', 'https://')
         if (!url) return
-        if (this.richMode) return this.execRich('createLink', url)
+        if (this.richMode) {
+          let title = selectedText
+          if (!title) {
+            const titleInput = window.prompt('请输入链接显示文字', '链接文字')
+            if (titleInput === null) return
+            title = String(titleInput || '').trim() || '链接文字'
+          }
+          return this.insertRichHtml('<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+            escapeHtml(title) + '</a>')
+        }
         const el = this.$refs.editor
         const selected = el ? (this.form.content || '').slice(el.selectionStart, el.selectionEnd) : ''
         this.insertText('[' + (selected || '链接文字') + '](' + url + ')')
@@ -914,9 +1316,8 @@
                 this.trackedUploads.push(data.file_path)
               }
               if (this.richMode && this.$refs.richEditor) {
-                this.$refs.richEditor.focus()
-                document.execCommand('insertHTML', false, '<img src="' + data.file_path + '" alt="' + alt + '" style="max-width:100%">')
-                this.syncRichContent()
+                this.insertRichHtml('<img src="' + data.file_path + '" alt="' +
+                  escapeHtml(alt) + '" style="max-width:100%">')
               } else {
                 this.insertText('![' + alt + '](' + data.file_path + ')')
               }
@@ -939,28 +1340,250 @@
         if (el) {
           this.form.content = el.innerHTML || ''
           this.scheduleUploadCleanup()
+          this.scheduleRichHistory()
+          this.$nextTick(() => this.wrapRichPreviewTables())
+        }
+      },
+      wrapRichPreviewTables () {
+        const pane = this.$refs.richPreview
+        if (!pane) return
+        pane.querySelectorAll('table').forEach(table => {
+          const parent = table.parentElement
+          if (!parent || parent.classList.contains('md-table-wrap') ||
+              parent.classList.contains('article-table-wrap')) return
+          if (table.tBodies.length && table.tBodies[0].rows.length &&
+              table.tBodies[0].rows[0].querySelector('th')) {
+            table.classList.add('has-tbody-head')
+          }
+          const wrap = document.createElement('div')
+          wrap.className = 'article-table-wrap'
+          parent.insertBefore(wrap, table)
+          wrap.appendChild(table)
+        })
+      },
+      onRichSelectionChange () {
+        if (!this.richMode) return
+        const el = this.$refs.richEditor
+        if (!el) return
+        const selection = window.getSelection ? window.getSelection() : null
+        if (!selection || !selection.rangeCount) return
+        const range = selection.getRangeAt(0)
+        if (el.contains(range.commonAncestorContainer)) {
+          this.richRange = range.cloneRange()
+        }
+      },
+      getRichSelectionText () {
+        if (this.richRange) {
+          try {
+            const text = this.richRange.toString()
+            if (text) return text
+          } catch (e) {
+            // ignore stale range
+          }
+        }
+        const selection = window.getSelection ? window.getSelection() : null
+        return selection ? selection.toString() : ''
+      },
+      scheduleRichHistory () {
+        if (!this.richMode) return
+        if (this.richHistoryTimer) clearTimeout(this.richHistoryTimer)
+        this.richHistoryTimer = setTimeout(() => {
+          this.richHistoryTimer = null
+          this.recordRichHistory()
+        }, 700)
+      },
+      recordRichHistory () {
+        const html = this.form.content || ''
+        if (!html.trim()) return
+        if (this.richHistory.length && this.richHistory[0].html === html) return
+        const text = html
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/&nbsp;/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+        const label = new Date().toLocaleTimeString('zh-CN', {hour12: false}) + ' · ' +
+          (text ? text.slice(0, 26) : '空白')
+        this.richHistory.unshift({html, label})
+        if (this.richHistory.length > 20) this.richHistory.splice(20)
+      },
+      restoreRichHistory (index) {
+        const target = this.richHistory[Number(index)]
+        if (!target) return
+        this.recordRichHistory()
+        if (this.richHistoryTimer) {
+          clearTimeout(this.richHistoryTimer)
+          this.richHistoryTimer = null
+        }
+        const el = this.$refs.richEditor
+        if (el) el.innerHTML = target.html
+        this.form.content = target.html
+        this.richRange = null
+        this.$nextTick(() => this.wrapRichPreviewTables())
+      },
+      applyRichCommand (command) {
+        this.execRich(command)
+      },
+      toggleWideMode () {
+        this.wideMode = !this.wideMode
+        if (this.richMode) this.mode = this.wideMode ? 'edit' : 'compare'
+      },
+      insertRichHtml (html) {
+        const value = String(html || '')
+        if (!value) return
+        // 块级内容交给 execCommand 的段落拆分逻辑；视频保留 inline 插入但附带尾随段落
+        if (/^\s*<(pre|table|div|p|blockquote|ul|ol|h[1-6])\b/i.test(value)) {
+          return this.execRich('insertHTML', value)
+        }
+        return this.insertRichInlineHtml(value)
+      },
+      insertRichInlineHtml (html) {
+        const el = this.$refs.richEditor
+        if (!el) return
+        el.focus()
+        if (this.richRange && el.contains(this.richRange.commonAncestorContainer)) {
+          const saved = window.getSelection ? window.getSelection() : null
+          if (saved) {
+            saved.removeAllRanges()
+            saved.addRange(this.richRange)
+          }
+        }
+        const selection = window.getSelection ? window.getSelection() : null
+        if (!selection || !selection.rangeCount) return
+        let range = selection.getRangeAt(0)
+        if (!el.contains(range.commonAncestorContainer)) return
+        if (range.startContainer === el) {
+          const offset = range.startOffset
+          const prev = offset > 0 ? el.childNodes[offset - 1] : null
+          const next = el.childNodes[offset]
+          const caretRange = document.createRange()
+          if (prev) {
+            caretRange.selectNodeContents(prev)
+            caretRange.collapse(false)
+          } else if (next) {
+            caretRange.selectNodeContents(next)
+            caretRange.collapse(true)
+          } else {
+            const paragraph = document.createElement('p')
+            paragraph.appendChild(document.createElement('br'))
+            el.appendChild(paragraph)
+            caretRange.setStart(paragraph, 0)
+            caretRange.collapse(true)
+          }
+          selection.removeAllRanges()
+          selection.addRange(caretRange)
+          range = caretRange
+        }
+        range.deleteContents()
+        const template = document.createElement('template')
+        template.innerHTML = html
+        const fragment = template.content
+        if (!fragment.childNodes.length) return
+        const lastNode = fragment.lastChild
+        range.insertNode(fragment)
+        const after = document.createRange()
+        after.setStartAfter(lastNode)
+        after.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(after)
+        this.syncRichContent()
+        this.onRichSelectionChange()
+      },
+      findRichBlock (node, root) {
+        let current = node && node.nodeType === 3 ? node.parentNode : node
+        let block = null
+        while (current && current !== root) {
+          if (current.nodeType === 1 && /^(P|DIV|H[1-6]|BLOCKQUOTE|LI|PRE|TD|TH|FIGCAPTION)$/.test(current.tagName)) {
+            block = current
+          }
+          current = current.parentNode
+        }
+        return block
+      },
+      prepareRichBlockInsert (el) {
+        const selection = window.getSelection ? window.getSelection() : null
+        if (!selection || !selection.rangeCount) return
+        let range = selection.getRangeAt(0)
+        if (!el.contains(range.commonAncestorContainer)) return
+        if (!range.collapsed) {
+          try {
+            document.execCommand('delete')
+          } catch (e) {
+            // ignore unsupported commands
+          }
+          range = selection.rangeCount ? selection.getRangeAt(0) : null
+          if (!range) return
+        }
+        if (range.startContainer === el) {
+          const next = el.childNodes[range.startOffset]
+          let caretRange = document.createRange()
+          if (next) {
+            caretRange.selectNodeContents(next)
+            caretRange.collapse(true)
+          } else {
+            const paragraph = document.createElement('p')
+            paragraph.appendChild(document.createElement('br'))
+            el.appendChild(paragraph)
+            caretRange.setStart(paragraph, 0)
+            caretRange.collapse(true)
+          }
+          selection.removeAllRanges()
+          selection.addRange(caretRange)
+          range = caretRange
+        }
+        const block = this.findRichBlock(range.startContainer, el)
+        if (!block) return
+        const probe = document.createRange()
+        probe.selectNodeContents(block)
+        try {
+          probe.setEnd(range.startContainer, range.startOffset)
+        } catch (e) {
+          return
+        }
+        if (probe.toString().trim() === '') return
+        try {
+          document.execCommand('insertParagraph')
+        } catch (e) {
+          // ignore unsupported commands
         }
       },
       execRich (command, value) {
         const el = this.$refs.richEditor
         if (!el) return
         el.focus()
+        if (this.richRange && el.contains(this.richRange.commonAncestorContainer)) {
+          const selection = window.getSelection ? window.getSelection() : null
+          if (selection) {
+            selection.removeAllRanges()
+            selection.addRange(this.richRange)
+          }
+        }
+        if (command === 'insertHTML' && typeof value === 'string' &&
+            /^\s*<(pre|table|div|p|blockquote|ul|ol|h[1-6])\b/i.test(value)) {
+          this.prepareRichBlockInsert(el)
+        }
         try {
           document.execCommand(command, false, value)
         } catch (e) {
           // ignore unsupported commands
         }
         this.syncRichContent()
+        this.onRichSelectionChange()
       },
       toggleRichMode () {
         if (!this.richMode) {
           this.richMode = true
+          this.wideMode = false
+          this.richRange = null
+          if (this.mode === 'preview') this.mode = 'compare'
+          this.richHistory = []
           this.$nextTick(() => {
             const el = this.$refs.richEditor
             if (!el) return
             const content = this.form.content || ''
             el.innerHTML = /^\s*</.test(content) ? content : renderMarkdown(content)
             this.form.content = el.innerHTML
+            this.recordRichHistory()
+            this.$nextTick(() => this.wrapRichPreviewTables())
           })
         } else {
           this.exitRichMode()
@@ -969,8 +1592,14 @@
       exitRichMode () {
         if (!this.richMode) return
         this.syncRichContent()
+        if (this.richHistoryTimer) {
+          clearTimeout(this.richHistoryTimer)
+          this.richHistoryTimer = null
+        }
         this.form.content = this.htmlToMarkdown(this.form.content || '')
         this.richMode = false
+        this.wideMode = false
+        this.richRange = null
         this.scheduleUploadCleanup()
         this.$nextTick(() => this.updateCursor())
       },
@@ -1021,14 +1650,21 @@
         return walk(doc.body.firstElementChild || doc.body).replace(/\n{3,}/g, '\n\n').trim()
       },
       scrollToHeading (index) {
-        if (this.richMode) return
         if (this.mode === 'edit') this.mode = 'compare'
         this.$nextTick(() => {
-          const pane = this.$refs.preview
+          const pane = this.richMode ? this.$refs.richPreview : this.$refs.preview
           if (!pane) return
           const headings = pane.querySelectorAll('.preview-content h1, .preview-content h2, .preview-content h3, .preview-content h4, .preview-content h5, .preview-content h6')
           if (headings[index]) headings[index].scrollIntoView({behavior: 'smooth', block: 'start'})
         })
+      },
+      ensureRichHtmlContent (html) {
+        const content = String(html || '')
+        if (!content.trim()) return content
+        if (/^\s*<(p|div|h[1-6]|ul|ol|li|pre|blockquote|table|hr)\b/i.test(content)) {
+          return content
+        }
+        return '<div class="article-rich-content">' + content + '</div>'
       },
       publish () {
         if (this.publishing) return
@@ -1047,11 +1683,12 @@
         }
         if (this.richMode) this.syncRichContent()
         this.publishing = true
+        const content = this.richMode ? this.ensureRichHtmlContent(this.form.content) : this.form.content
         const payload = {
           title,
           category: (this.form.tags && this.form.tags[0]) || this.form.category || (this.categories[0] || '公告'),
           tags: (this.form.tags || []).slice(),
-          content: this.form.content,
+          content,
           pinned: !!this.form.pinned
         }
         if (!this.isEditMode || this.isAdminRole) {
@@ -1101,6 +1738,21 @@
     background: #f5f6f7;
     color: #222226;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+    &.is-wide {
+      .editor-header {
+        display: none;
+      }
+      .editor-workspace {
+        padding: 0;
+      }
+      .editor-rail {
+        display: none;
+      }
+      .editor-card {
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
   }
   .hidden-file {
     display: none;
@@ -1460,6 +2112,102 @@
     position: relative;
     z-index: 5;
   }
+  .rich-toolbar {
+    align-items: center;
+    gap: 0;
+    padding: 4px 12px 6px;
+    background: #f7f8fa;
+    .rich-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .rich-btn {
+      height: 52px;
+      min-width: 46px;
+      padding: 4px 6px;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 11px;
+      line-height: 1;
+      border-radius: 5px;
+      &:hover {
+        background: #e9edf2;
+        color: #2d8cf0;
+      }
+      &.active {
+        color: #2d8cf0;
+        background: #e8f3ff;
+      }
+      .ivu-icon {
+        height: 20px;
+        font-size: 20px;
+        line-height: 20px;
+      }
+    }
+    .rich-glyph {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 20px;
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 20px;
+    }
+    .rich-bold {
+      font-family: Georgia, serif;
+      font-weight: 800;
+    }
+    .rich-color-a {
+      height: 19px;
+      border-bottom: 2px solid #f5222d;
+      font-family: Georgia, serif;
+      font-weight: 700;
+      line-height: 17px;
+    }
+    .rich-quote {
+      font-size: 23px;
+      line-height: 18px;
+    }
+    .rich-code-glyph {
+      font-family: Consolas, monospace;
+      font-size: 15px;
+    }
+    .rich-sigma {
+      font-family: Georgia, serif;
+      font-size: 22px;
+    }
+    .rich-align {
+      font-size: 22px;
+      font-weight: 400;
+    }
+    .rich-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      white-space: nowrap;
+    }
+    .rich-caret {
+      color: #86909c;
+      font-size: 9px;
+      font-style: normal;
+      line-height: 1;
+    }
+    .fmt-divider {
+      height: 34px;
+      margin: 0 5px;
+      background: #e4e6ea;
+    }
+  }
+  .rich-color-dot {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    vertical-align: middle;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 3px;
+  }
   .fmt-btn {
     height: 34px;
     padding: 0 9px;
@@ -1606,6 +2354,22 @@
         padding: 0;
       }
     }
+    /deep/ .oj-code-block pre {
+      margin: 0;
+      padding: 12px 16px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      border-radius: 0;
+      background: transparent;
+      line-height: 22px;
+    }
+    /deep/ .oj-code-block pre code {
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font-size: 13px;
+      line-height: 22px;
+    }
     /deep/ blockquote {
       margin: 0.8em 0;
       padding: 6px 14px;
@@ -1658,6 +2422,13 @@
   }
   .rich-mode .rich-preview {
     width: 50%;
+  }
+  .rich-mode.edit .rich-pane {
+    width: 100%;
+    border-right: none;
+  }
+  .rich-mode.preview .rich-preview {
+    width: 100%;
   }
   .rich-editor {
     flex: 1 1 auto;
